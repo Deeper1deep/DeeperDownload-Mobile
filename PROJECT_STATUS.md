@@ -9,7 +9,7 @@ Android app (by Deepe) to download videos and files from a pasted link. Original
 - minSdk 26, target/compile 35
 - Arabic is the default language (RTL), English in `values-en`
 - Signing: release keystore is NOT in the repo. CI reads GitHub Secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` (`deeperdownload`), `KEY_PASSWORD`. Never regenerate this key: a different key breaks in-place updates.
-- Update repo: `Deeper1deep/DeeperDownload-Updates` (releases + `latest.json`). Publishing needs secret `UPDATES_REPO_TOKEN` (fine-grained token, Contents: read/write on the Updates repo).
+- Update repo: `Deeper1deep/DeeperDownload-Updates` (releases + `latest.json`). Publishing needs secret `UPDATES_TOKEN` (fine-grained token, Contents: read/write on the Updates repo).
 - Release APK signing certificate SHA-256: `19:AF:7A:0A:AB:E1:53:66:D3:0A:7C:63:22:A4:E6:AE:BF:3A:6B:9C:AB:21:C8:47:DA:54:EE:AE:38:BB:57:94`
 
 ## Done (phase 1: skeleton and CI)
@@ -29,6 +29,6 @@ Android app (by Deepe) to download videos and files from a pasted link. Original
 - In-app update check/install (reads `latest.json`)
 
 ## Next step
-1. Add the four signing secrets (and `UPDATES_REPO_TOKEN` before publishing).
+1. Add the four signing secrets (and `UPDATES_TOKEN` before publishing).
 2. Confirm the first `Build and check` run is green; fix any error it reports.
 3. Run `Signed release` with publish off, check the signature summary, then phase 2 (engine).

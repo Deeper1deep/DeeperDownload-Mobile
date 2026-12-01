@@ -116,7 +116,7 @@ jobs:
       - name: Publish to updates repo
         if: ${{ inputs.publish }}
         env:
-          GH_TOKEN: ${{ secrets.UPDATES_REPO_TOKEN }}
+          GH_TOKEN: ${{ secrets.UPDATES_TOKEN }}
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
           APK: ${{ steps.verify.outputs.apk }}
@@ -124,7 +124,7 @@ jobs:
           SIZE: ${{ steps.verify.outputs.size }}
           CERT: ${{ steps.verify.outputs.cert }}
         run: |
-          if [ -z "$GH_TOKEN" ]; then echo "::error::Missing secret UPDATES_REPO_TOKEN"; exit 1; fi
+          if [ -z "$GH_TOKEN" ]; then echo "::error::Missing secret UPDATES_TOKEN"; exit 1; fi
           TAG="v${VERSION_NAME}"
           URL="https://github.com/${UPDATES_REPO}/releases/download/${TAG}/${APK}"
           cat > latest.json <<EOF
