@@ -2,7 +2,7 @@ name: Build and check
 
 on:
   push:
-    branches: [main]
+    branches: [main, "phase-*"]
   pull_request:
   workflow_dispatch:
 
@@ -39,6 +39,9 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
+      - name: Release build check (unsigned, catches R8 problems)
+        run: ./gradlew --no-daemon assembleRelease
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -54,4 +57,5 @@ jobs:
           path: |
             app/build/reports/**
             app/build/test-results/**
+            app/build/outputs/**/*.txt
           if-no-files-found: ignore

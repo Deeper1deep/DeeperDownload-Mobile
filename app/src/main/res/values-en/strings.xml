@@ -1,29 +1,149 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Deeper Download</string>
-
-    <string name="nav_home">Home</string>
     <string name="nav_downloads">Downloads</string>
+    <string name="nav_browser">Browser</string>
+    <string name="nav_torrent">Torrent</string>
     <string name="nav_settings">Settings</string>
-
-    <string name="home_title">Download any video or file</string>
-    <string name="home_subtitle">Paste a link and we will prepare the available qualities</string>
-    <string name="home_link_label">Video or file link</string>
-    <string name="home_link_hint">https://</string>
-    <string name="home_paste">Paste</string>
-    <string name="home_clear">Clear</string>
-    <string name="home_analyze">Analyze link</string>
-    <string name="home_invalid_link">That link is not valid. It must start with http or https</string>
-    <string name="home_engine_pending">The download engine is not enabled in this version yet. The interface is ready and the engine is the next phase.</string>
-
-    <string name="downloads_empty_title">No downloads yet</string>
-    <string name="downloads_empty_body">Downloads you start will appear here with progress and pause controls.</string>
-
-    <string name="settings_about">About</string>
-    <string name="settings_developer">Developer</string>
-    <string name="settings_developer_name">Deepe</string>
+    <string name="search_hint">Search by name or link</string>
+    <string name="action_search">Search</string>
+    <string name="action_close">Close</string>
+    <string name="action_more">More options</string>
+    <string name="menu_pause_all">Pause all</string>
+    <string name="menu_resume_all">Resume all</string>
+    <string name="filter_all">All</string>
+    <string name="filter_active">Active</string>
+    <string name="filter_completed">Completed</string>
+    <string name="filter_videos">Videos</string>
+    <string name="filter_torrents">Torrents</string>
+    <string name="summary_current_speed">Current speed</string>
+    <string name="summary_active">Active</string>
+    <string name="summary_queued">Queued</string>
+    <string name="summary_completed">Completed</string>
+    <string name="empty_title">No downloads yet</string>
+    <string name="empty_body">Paste a file or page link and its progress will show up here.</string>
+    <string name="empty_filtered_title">Nothing here</string>
+    <string name="empty_filtered_body">Try another filter or a different search.</string>
+    <string name="action_add_link">Add link</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_open">Open</string>
+    <string name="action_share">Share</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_details">Details</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_back">Back</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_clear_selection">Clear selection</string>
+    <string name="selected_count" formatted="true">%1$d selected</string>
+    <string name="status_downloading">Downloading</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_queued">Queued</string>
+    <string name="status_completed">Completed</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_waiting_network">Waiting for network</string>
+    <string name="status_saving">Saving file</string>
+    <string name="error_http" formatted="true">The server refused the request (code %1$d)</string>
+    <string name="error_http_404">The file is no longer on the server (404)</string>
+    <string name="error_network">The connection dropped. Check your network and retry.</string>
+    <string name="error_storage">Not enough space or the file couldn’t be written. Free some space and retry.</string>
+    <string name="error_unknown">Something unexpected stopped this download.</string>
+    <string name="add_title">Add download</string>
+    <string name="add_url_label">File or page link</string>
+    <string name="add_paste">Paste</string>
+    <string name="add_clipboard_empty">The clipboard has no link.</string>
+    <string name="add_analyzing">Checking the link…</string>
+    <string name="add_found_page" formatted="true">Found %1$d files on this page</string>
+    <string name="add_file_name">File name</string>
+    <string name="add_destination">Saved to</string>
+    <string name="add_start">Start download</string>
+    <string name="add_start_n" formatted="true">Download %1$d files</string>
+    <string name="analysis_invalid">That doesn’t look like a link. It should start with http or https.</string>
+    <string name="analysis_network">Couldn’t reach this link. Check your connection.</string>
+    <string name="analysis_http" formatted="true">The server answered with an error (code %1$d).</string>
+    <string name="analysis_no_media">No downloadable files were found on this page.</string>
+    <string name="analysis_stream_only">This page only offers a stream (m3u8/mpd), which this version can’t save as a single file.</string>
+    <string name="cat_video">Video</string>
+    <string name="cat_audio">Audio</string>
+    <string name="cat_document">Document</string>
+    <string name="cat_image">Image</string>
+    <string name="cat_archive">Archive</string>
+    <string name="cat_apk">APK app</string>
+    <string name="cat_torrent">Torrent</string>
+    <string name="cat_other">File</string>
+    <string name="details_title">Download details</string>
+    <string name="details_progress">Progress</string>
+    <string name="details_speed">Speed</string>
+    <string name="details_eta">Time left</string>
+    <string name="details_size">Size</string>
+    <string name="details_unknown_size">Unknown</string>
+    <string name="details_source">Source link</string>
+    <string name="details_destination">Location</string>
+    <string name="details_not_saved_yet">Saved here when finished</string>
+    <string name="details_connections">Connections</string>
+    <string name="details_connections_value" formatted="true">%1$d of %2$d</string>
+    <string name="details_resume_support">Resume support</string>
+    <string name="details_resume_yes">Supported</string>
+    <string name="details_resume_no">Not supported (single connection)</string>
+    <string name="details_resume_unknown">Not known yet</string>
+    <string name="details_speed_limit">Speed limit for this file</string>
+    <string name="speed_unlimited">Unlimited</string>
+    <string name="details_chart_title">Speed since you opened this page</string>
+    <string name="details_history">History</string>
+    <string name="event_added">Download added</string>
+    <string name="event_started">Started</string>
+    <string name="event_paused">Paused</string>
+    <string name="event_resumed">Resumed</string>
+    <string name="event_retry">Retrying automatically</string>
+    <string name="event_network_lost">Network lost</string>
+    <string name="event_failed">Failed</string>
+    <string name="event_completed">Completed</string>
+    <string name="delete_title_done">Delete this download?</string>
+    <string name="delete_body_done">Remove it from the list only, or delete the file from your device too.</string>
+    <string name="delete_title_active">Cancel this download?</string>
+    <string name="delete_body_active">The part already downloaded will be deleted. This can’t be undone.</string>
+    <string name="delete_remove_only">Remove from list</string>
+    <string name="delete_with_file">Delete with file</string>
+    <string name="delete_keep">Keep</string>
+    <string name="delete_selected_title" formatted="true">Delete %1$d downloads?</string>
+    <string name="snack_added">Added to downloads</string>
+    <string name="snack_link_copied">Link copied</string>
+    <string name="snack_file_missing">The file is no longer on this device</string>
+    <string name="snack_no_app">No app can open this file</string>
+    <string name="snack_storage_fallback">Storage permission wasn’t granted, so files go to the app’s own folder.</string>
+    <string name="browser_soon_title">The browser is on its way</string>
+    <string name="browser_soon_body">It arrives in an upcoming update with media detection and ad blocking.</string>
+    <string name="torrent_soon_title">Torrent support is on its way</string>
+    <string name="torrent_soon_body">It arrives in a later update with magnet links and .torrent files.</string>
+    <string name="settings_section_downloads">Downloading</string>
+    <string name="settings_connections">Connections per file</string>
+    <string name="settings_connections_hint">More connections can speed up big files, but some servers limit them.</string>
+    <string name="settings_concurrent">Simultaneous downloads</string>
+    <string name="settings_unlimited">Unlimited</string>
+    <string name="settings_speed_limit">Overall speed limit</string>
+    <string name="settings_folder_per_type">A folder for each type</string>
+    <string name="settings_folder_per_type_hint">Videos, audio, documents and more inside Download/Deeper.</string>
+    <string name="settings_save_location">Save location</string>
+    <string name="settings_section_appearance">Appearance and language</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System language</string>
+    <string name="settings_section_privacy">Privacy</string>
+    <string name="privacy_body">No account, no ads, no tracking. The app sends no data about you to anyone.</string>
+    <string name="settings_section_about">About</string>
     <string name="settings_version">Version</string>
-    <string name="settings_updates">Updates</string>
-    <string name="settings_updates_body">In-app updating will be enabled in a later phase.</string>
-    <string name="settings_copyright">© 2026 Deeper</string>
+    <string name="settings_developer">Developer</string>
+    <string name="settings_fonts">Fonts: IBM Plex Sans Arabic and Inter (SIL OFL)</string>
+    <string name="notif_channel_progress">Active downloads</string>
+    <string name="notif_channel_done">Finished and failed</string>
+    <string name="notif_downloading_one" formatted="true">Downloading %1$s</string>
+    <string name="notif_downloading_many" formatted="true">Downloading %1$d files</string>
+    <string name="notif_queued_only">Waiting for network or a free slot</string>
+    <string name="notif_done_title">Download complete</string>
+    <string name="notif_failed_title">Download failed</string>
+    <string name="notif_pause_all">Pause all</string>
 </resources>

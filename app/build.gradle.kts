@@ -23,10 +23,12 @@ android {
 
     defaultConfig {
         applicationId = "com.deeper.download"
-        minSdk = 26
+        minSdk = 24
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
+        // Only the languages the app is translated into; library locales are dropped.
+        resourceConfigurations += listOf("ar", "en", "fr", "es", "de", "pt", "tr", "ru")
     }
 
     signingConfigs {
@@ -71,6 +73,9 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = false
+    }
 }
 
 dependencies {
@@ -83,7 +88,16 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.core:core-splashscreen:1.0.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    // The Android jar only has empty org.json stubs in unit tests; use the real implementation there.
+    testImplementation("org.json:json:20240303")
 }

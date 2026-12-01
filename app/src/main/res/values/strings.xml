@@ -1,29 +1,150 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Deeper Download</string>
-
-    <string name="nav_home">الرئيسية</string>
-    <string name="nav_downloads">التحميلات</string>
+    <string name="app_name" translatable="false">Deeper Download</string>
+    <string name="nav_downloads">التنزيلات</string>
+    <string name="nav_browser">المتصفح</string>
+    <string name="nav_torrent">التورنت</string>
     <string name="nav_settings">الإعدادات</string>
-
-    <string name="home_title">حمّل أي فيديو أو ملف</string>
-    <string name="home_subtitle">الصق الرابط وهنجهز لك الجودات المتاحة</string>
-    <string name="home_link_label">رابط الفيديو أو الملف</string>
-    <string name="home_link_hint">https://</string>
-    <string name="home_paste">لصق</string>
-    <string name="home_clear">مسح</string>
-    <string name="home_analyze">تحليل الرابط</string>
-    <string name="home_invalid_link">الرابط غير صحيح. لازم يبدأ بـ http أو https</string>
-    <string name="home_engine_pending">محرك التحميل لسه مش متفعّل في الإصدار ده. الواجهة جاهزة وبنضيف المحرك في المرحلة الجاية.</string>
-
-    <string name="downloads_empty_title">مفيش تحميلات لسه</string>
-    <string name="downloads_empty_body">التحميلات اللي تبدأها هتظهر هنا مع التقدم والإيقاف المؤقت.</string>
-
-    <string name="settings_about">عن التطبيق</string>
-    <string name="settings_developer">المطوّر</string>
-    <string name="settings_developer_name">Deepe</string>
+    <string name="search_hint">ابحث بالاسم أو الرابط</string>
+    <string name="action_search">بحث</string>
+    <string name="action_close">إغلاق</string>
+    <string name="action_more">المزيد</string>
+    <string name="menu_pause_all">إيقاف الكل مؤقتًا</string>
+    <string name="menu_resume_all">استئناف الكل</string>
+    <string name="filter_all">الكل</string>
+    <string name="filter_active">نشطة</string>
+    <string name="filter_completed">مكتملة</string>
+    <string name="filter_videos">فيديو</string>
+    <string name="filter_torrents">تورنت</string>
+    <string name="summary_current_speed">السرعة الحالية</string>
+    <string name="summary_active">نشطة</string>
+    <string name="summary_queued">في الانتظار</string>
+    <string name="summary_completed">مكتملة</string>
+    <string name="empty_title">لا توجد تنزيلات بعد</string>
+    <string name="empty_body">الصق رابط ملف أو صفحة وسيظهر تقدّم التنزيل هنا.</string>
+    <string name="empty_filtered_title">لا نتائج</string>
+    <string name="empty_filtered_body">جرّب فلترًا آخر أو عبارة بحث مختلفة.</string>
+    <string name="action_add_link">إضافة رابط</string>
+    <string name="action_pause">إيقاف مؤقت</string>
+    <string name="action_resume">استئناف</string>
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_open">فتح</string>
+    <string name="action_share">مشاركة</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_details">التفاصيل</string>
+    <string name="action_copy">نسخ</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_select_all">تحديد الكل</string>
+    <string name="action_clear_selection">إلغاء التحديد</string>
+    <string name="selected_count" formatted="true">%1$d محدد</string>
+    <string name="status_downloading">جارٍ التنزيل</string>
+    <string name="status_paused">متوقف مؤقتًا</string>
+    <string name="status_queued">في الانتظار</string>
+    <string name="status_completed">اكتمل</string>
+    <string name="status_failed">فشل</string>
+    <string name="status_waiting_network">بانتظار الشبكة</string>
+    <string name="status_saving">جارٍ الحفظ</string>
+    <string name="error_http" formatted="true">رفض الخادم الطلب (الرمز %1$d)</string>
+    <string name="error_http_404">الملف غير موجود على الخادم (404)</string>
+    <string name="error_network">انقطع الاتصال. تحقّق من الشبكة ثم أعد المحاولة.</string>
+    <string name="error_storage">لا توجد مساحة كافية أو تعذّرت الكتابة. حرّر مساحة ثم أعد المحاولة.</string>
+    <string name="error_unknown">حدث خطأ غير متوقع أثناء التنزيل.</string>
+    <string name="add_title">إضافة تنزيل</string>
+    <string name="add_url_label">رابط الملف أو الصفحة</string>
+    <string name="add_paste">لصق</string>
+    <string name="add_clipboard_empty">الحافظة لا تحتوي على رابط.</string>
+    <string name="add_analyzing">جارٍ فحص الرابط…</string>
+    <string name="add_found_page" formatted="true">تم العثور على %1$d ملفات في هذه الصفحة</string>
+    <string name="add_file_name">اسم الملف</string>
+    <string name="add_destination">مكان الحفظ</string>
+    <string name="add_start">بدء التنزيل</string>
+    <string name="add_start_n" formatted="true">تنزيل %1$d ملفات</string>
+    <string name="analysis_invalid">الرابط غير صالح. يجب أن يبدأ بـ http أو https.</string>
+    <string name="analysis_network">تعذّر الوصول إلى الرابط. تحقّق من الاتصال.</string>
+    <string name="analysis_http" formatted="true">رفض الخادم الرابط (الرمز %1$d).</string>
+    <string name="analysis_no_media">لم نجد ملفات قابلة للتنزيل في هذه الصفحة.</string>
+    <string name="analysis_stream_only">هذه الصفحة تعرض بثًا مباشرًا فقط (m3u8/mpd) ولا يمكن تنزيله كملف واحد في هذه النسخة.</string>
+    <string name="cat_video">فيديو</string>
+    <string name="cat_audio">صوت</string>
+    <string name="cat_document">مستند</string>
+    <string name="cat_image">صورة</string>
+    <string name="cat_archive">أرشيف</string>
+    <string name="cat_apk">تطبيق APK</string>
+    <string name="cat_torrent">تورنت</string>
+    <string name="cat_other">ملف</string>
+    <string name="details_title">تفاصيل التنزيل</string>
+    <string name="details_progress">التقدّم</string>
+    <string name="details_speed">السرعة</string>
+    <string name="details_eta">الوقت المتبقي</string>
+    <string name="details_size">الحجم</string>
+    <string name="details_unknown_size">غير معروف</string>
+    <string name="details_source">الرابط المصدر</string>
+    <string name="details_destination">مكان الملف</string>
+    <string name="details_not_saved_yet">يُحفظ هنا عند الاكتمال</string>
+    <string name="details_connections">الاتصالات</string>
+    <string name="details_connections_value" formatted="true">%1$d من %2$d</string>
+    <string name="details_resume_support">دعم الاستئناف</string>
+    <string name="details_resume_yes">مدعوم</string>
+    <string name="details_resume_no">غير مدعوم (اتصال واحد)</string>
+    <string name="details_resume_unknown">لم يُحدد بعد</string>
+    <string name="details_speed_limit">حد السرعة لهذا الملف</string>
+    <string name="speed_unlimited">بلا حد</string>
+    <string name="details_chart_title">السرعة منذ فتح هذه الصفحة</string>
+    <string name="details_history">السجل</string>
+    <string name="event_added">تمت إضافة التنزيل</string>
+    <string name="event_started">بدأ التنزيل</string>
+    <string name="event_paused">أُوقف مؤقتًا</string>
+    <string name="event_resumed">تم الاستئناف</string>
+    <string name="event_retry">إعادة محاولة تلقائية</string>
+    <string name="event_network_lost">انقطعت الشبكة</string>
+    <string name="event_failed">فشل التنزيل</string>
+    <string name="event_completed">اكتمل التنزيل</string>
+    <string name="delete_title_done">حذف هذا التنزيل؟</string>
+    <string name="delete_body_done">يمكنك إزالته من القائمة فقط، أو حذف الملف من الجهاز أيضًا.</string>
+    <string name="delete_title_active">إلغاء هذا التنزيل؟</string>
+    <string name="delete_body_active">سيُحذف الجزء الذي تم تنزيله ولا يمكن التراجع.</string>
+    <string name="delete_remove_only">إزالة من القائمة</string>
+    <string name="delete_with_file">حذف مع الملف</string>
+    <string name="delete_keep">إبقاء</string>
+    <string name="delete_selected_title" formatted="true">حذف %1$d من التنزيلات؟</string>
+    <string name="snack_added">تمت الإضافة إلى التنزيلات</string>
+    <string name="snack_link_copied">تم نسخ الرابط</string>
+    <string name="snack_file_missing">الملف لم يعد موجودًا على الجهاز</string>
+    <string name="snack_no_app">لا يوجد تطبيق يفتح هذا الملف</string>
+    <string name="snack_storage_fallback">لم تُمنح صلاحية التخزين، فسيُحفظ في مجلد التطبيق.</string>
+    <string name="browser_soon_title">المتصفح قيد الإنشاء</string>
+    <string name="browser_soon_body">سيصل في التحديث القادم مع اكتشاف الوسائط وحجب الإعلانات.</string>
+    <string name="torrent_soon_title">التورنت قيد الإنشاء</string>
+    <string name="torrent_soon_body">سيصل في تحديث لاحق مع روابط magnet وملفات .torrent.</string>
+    <string name="settings_section_downloads">التنزيل</string>
+    <string name="settings_connections">الاتصالات لكل ملف</string>
+    <string name="settings_connections_hint">عدد أكبر قد يسرّع الملفات الكبيرة، لكن بعض الخوادم تحدّ منه.</string>
+    <string name="settings_concurrent">التنزيلات المتزامنة</string>
+    <string name="settings_unlimited">غير محدود</string>
+    <string name="settings_speed_limit">حد السرعة العام</string>
+    <string name="settings_folder_per_type">مجلد لكل نوع</string>
+    <string name="settings_folder_per_type_hint">فيديو وصوت ومستندات وغيرها داخل Download/Deeper.</string>
+    <string name="settings_save_location">مكان الحفظ</string>
+    <string name="settings_section_appearance">المظهر واللغة</string>
+    <string name="settings_theme">السمة</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="settings_language">اللغة</string>
+    <string name="language_system">لغة النظام</string>
+    <string name="settings_section_privacy">الخصوصية</string>
+    <string name="privacy_body">بلا حساب، بلا إعلانات، بلا تتبّع. لا يرسل التطبيق أي بيانات عنك إلى أي جهة.</string>
+    <string name="settings_section_about">حول التطبيق</string>
     <string name="settings_version">الإصدار</string>
-    <string name="settings_updates">التحديثات</string>
-    <string name="settings_updates_body">التحديث من داخل التطبيق هيتفعّل في مرحلة لاحقة.</string>
-    <string name="settings_copyright">© 2026 Deeper</string>
+    <string name="settings_developer">المطوّر</string>
+    <string name="settings_fonts">الخطوط: IBM Plex Sans Arabic وInter (رخصة SIL OFL)</string>
+    <string name="notif_channel_progress">التنزيلات الجارية</string>
+    <string name="notif_channel_done">اكتمال التنزيل والأخطاء</string>
+    <string name="notif_downloading_one" formatted="true">جارٍ تنزيل %1$s</string>
+    <string name="notif_downloading_many" formatted="true">جارٍ تنزيل %1$d ملفات</string>
+    <string name="notif_queued_only">في انتظار الشبكة أو الدور</string>
+    <string name="notif_done_title">اكتمل التنزيل</string>
+    <string name="notif_failed_title">فشل التنزيل</string>
+    <string name="notif_pause_all">إيقاف الكل</string>
 </resources>

@@ -1,0 +1,72 @@
+package com.deeper.download.engine
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.ConnectionPool
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** Threads for blocking network and disk work. Grows as needed so many parallel connections never starve each other. */
+object Io {
+    val dispatcher: CoroutineDispatcher = Executors.newCachedThreadPool { runnable ->
+        Thread(runnable, "deeper-io").apply { isDaemon = true }
+    }.asCoroutineDispatcher()
+}
+
+object Http {
+    private const val USER_AGENT =
+        "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+
+    /**
+     * HTTP/1.1 on purpose: with HTTP/2 every parallel request would share one TCP connection,
+     * which defeats downloading one file over several connections.
+     */
+    fun newClient(): OkHttpClient = OkHttpClient.Builder()
+        .protocols(listOf(Protocol.HTTP_1_1))
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .connectionPool(ConnectionPool(40, 5, TimeUnit.MINUTES))
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .addInterceptor { chain ->
+            val request = chain.request()
+            chain.proceed(
+                if (request.header("User-Agent") == null) {
+                    request.newBuilder().header("User-Agent", USER_AGENT).build()
+                } else {
+                    request
+                },
+            )
+        }
+        .build()
+}
+
+/**
+ * Runs the call on the I/O threads and cancels the network request the moment the coroutine is cancelled,
+ * so a blocked read stops right away instead of waiting for a timeout.
+ */
+internal suspend fun <T> Call.executeCancellable(block: (Response) -> T): T = coroutineScope {
+    val call = this@executeCancellable
+    val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            awaitCancellation()
+        } finally {
+            call.cancel()
+        }
+    }
+    try {
+        withContext(Io.dispatcher) { call.execute().use(block) }
+    } finally {
+        watcher.cancel()
+    }
+}
