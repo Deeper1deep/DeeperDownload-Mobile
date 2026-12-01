@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Deeper Download</string>
+
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_downloads">التحميلات</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <string name="home_title">حمّل أي فيديو أو ملف</string>
+    <string name="home_subtitle">الصق الرابط وهنجهز لك الجودات المتاحة</string>
+    <string name="home_link_label">رابط الفيديو أو الملف</string>
+    <string name="home_link_hint">https://</string>
+    <string name="home_paste">لصق</string>
+    <string name="home_clear">مسح</string>
+    <string name="home_analyze">تحليل الرابط</string>
+    <string name="home_invalid_link">الرابط غير صحيح. لازم يبدأ بـ http أو https</string>
+    <string name="home_engine_pending">محرك التحميل لسه مش متفعّل في الإصدار ده. الواجهة جاهزة وبنضيف المحرك في المرحلة الجاية.</string>
+
+    <string name="downloads_empty_title">مفيش تحميلات لسه</string>
+    <string name="downloads_empty_body">التحميلات اللي تبدأها هتظهر هنا مع التقدم والإيقاف المؤقت.</string>
+
+    <string name="settings_about">عن التطبيق</string>
+    <string name="settings_developer">المطوّر</string>
+    <string name="settings_developer_name">Deepe</string>
+    <string name="settings_version">الإصدار</string>
+    <string name="settings_updates">التحديثات</string>
+    <string name="settings_updates_body">التحديث من داخل التطبيق هيتفعّل في مرحلة لاحقة.</string>
+    <string name="settings_copyright">© 2026 Deeper</string>
+</resources>
