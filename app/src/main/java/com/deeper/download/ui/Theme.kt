@@ -7,70 +7,177 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
+import com.deeper.download.R
 
-object DeeperColors {
-    val Background = Color(0xFF080C14)
-    val Surface = Color(0xFF111826)
-    val Elevated = Color(0xFF182234)
-    val Primary = Color(0xFF38BDF8)
-    val Secondary = Color(0xFF818CF8)
-    val TextPrimary = Color(0xFFF1F5F9)
-    val TextSecondary = Color(0xFF94A3B8)
-    val Error = Color(0xFFF87171)
-    val Outline = Color(0xFF263148)
+/** Deeper's own palette. Material's scheme is derived from it, but the extra roles (success, border…) live here. */
+@Immutable
+class DeeperColors(
+    val isDark: Boolean,
+    val background: Color,
+    val surface: Color,
+    val surfaceVariant: Color,
+    val elevated: Color,
+    val primary: Color,
+    val onPrimary: Color,
+    val primaryContainer: Color,
+    val onPrimaryContainer: Color,
+    val secondary: Color,
+    val secondaryContainer: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val textMuted: Color,
+    val border: Color,
+    val success: Color,
+    val warning: Color,
+    val error: Color,
+    val info: Color,
+)
+
+private val DarkPalette = DeeperColors(
+    isDark = true,
+    background = Color(0xFF0B1220),
+    surface = Color(0xFF111C2E),
+    surfaceVariant = Color(0xFF1B2940),
+    elevated = Color(0xFF202F47),
+    primary = Color(0xFF4C9AFF),
+    onPrimary = Color(0xFF06152B),
+    primaryContainer = Color(0xFF173B67),
+    onPrimaryContainer = Color(0xFFD6E7FF),
+    secondary = Color(0xFF39C6B5),
+    secondaryContainer = Color(0xFF16443F),
+    textPrimary = Color(0xFFF2F5FA),
+    textSecondary = Color(0xFFA4B2C5),
+    textMuted = Color(0xFF718198),
+    border = Color(0xFF293950),
+    success = Color(0xFF38C98B),
+    warning = Color(0xFFF4B84A),
+    error = Color(0xFFF16B70),
+    info = Color(0xFF67B7F7),
+)
+
+private val LightPalette = DeeperColors(
+    isDark = false,
+    background = Color(0xFFF5F7FB),
+    surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFEAF0F7),
+    elevated = Color(0xFFFFFFFF),
+    primary = Color(0xFF1769D2),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDCEBFF),
+    onPrimaryContainer = Color(0xFF0B3A75),
+    secondary = Color(0xFF008F83),
+    secondaryContainer = Color(0xFFD4F3EE),
+    textPrimary = Color(0xFF142238),
+    textSecondary = Color(0xFF58677D),
+    textMuted = Color(0xFF8794A7),
+    border = Color(0xFFDCE3ED),
+    success = Color(0xFF168653),
+    warning = Color(0xFFA66B00),
+    error = Color(0xFFC63E48),
+    info = Color(0xFF1769B8),
+)
+
+private val LocalDeeperColors = staticCompositionLocalOf { DarkPalette }
+
+object Deeper {
+    val colors: DeeperColors
+        @Composable @ReadOnlyComposable get() = LocalDeeperColors.current
 }
 
-private val DarkScheme = darkColorScheme(
-    primary = DeeperColors.Primary,
-    onPrimary = Color(0xFF04202E),
-    secondary = DeeperColors.Secondary,
-    onSecondary = Color(0xFF14163A),
-    background = DeeperColors.Background,
-    onBackground = DeeperColors.TextPrimary,
-    surface = DeeperColors.Surface,
-    onSurface = DeeperColors.TextPrimary,
-    surfaceVariant = DeeperColors.Elevated,
-    onSurfaceVariant = DeeperColors.TextSecondary,
-    error = DeeperColors.Error,
-    outline = DeeperColors.Outline,
+private val PlexArabic = FontFamily(
+    Font(R.font.plex_arabic_regular, FontWeight.Normal),
+    Font(R.font.plex_arabic_medium, FontWeight.Medium),
+    Font(R.font.plex_arabic_semibold, FontWeight.SemiBold),
+    Font(R.font.plex_arabic_bold, FontWeight.Bold),
 )
 
-private val LightScheme = lightColorScheme(
-    primary = Color(0xFF0369A1),
-    secondary = Color(0xFF4F46E5),
-    background = Color(0xFFF8FAFC),
-    surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFE8EEF6),
-    onSurfaceVariant = Color(0xFF475569),
-    error = Color(0xFFB91C1C),
+private val Inter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
 )
 
-private val DeeperTypography = Typography(
-    headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold),
-    titleMedium = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
-    labelLarge = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-)
+/** Arabic text uses IBM Plex Sans Arabic; every other language uses Inter. */
+private fun typographyFor(arabic: Boolean): Typography {
+    val family = if (arabic) PlexArabic else Inter
+    fun style(size: Int, weight: FontWeight, line: Int) =
+        TextStyle(fontFamily = family, fontSize = size.sp, fontWeight = weight, lineHeight = line.sp)
+    return Typography(
+        headlineLarge = style(28, FontWeight.SemiBold, 36),
+        headlineMedium = style(24, FontWeight.SemiBold, 32),
+        titleLarge = style(20, FontWeight.SemiBold, 28),
+        titleMedium = style(16, FontWeight.SemiBold, 24),
+        titleSmall = style(14, FontWeight.SemiBold, 20),
+        bodyLarge = style(16, FontWeight.Normal, 24),
+        bodyMedium = style(14, FontWeight.Normal, 20),
+        bodySmall = style(12, FontWeight.Normal, 18),
+        labelLarge = style(14, FontWeight.Medium, 20),
+        labelMedium = style(12, FontWeight.Medium, 16),
+        labelSmall = style(11, FontWeight.Medium, 16),
+    )
+}
+
+/** Sizes, speeds, percentages and times use Inter's fixed-width digits so changing numbers never shift the layout. */
+val NumberStyle = TextStyle(fontFamily = Inter, fontFeatureSettings = "tnum")
 
 private val DeeperShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 @Composable
 fun DeeperTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme,
-        typography = DeeperTypography,
-        shapes = DeeperShapes,
-        content = content,
-    )
+    val dark = isSystemInDarkTheme()
+    val c = if (dark) DarkPalette else LightPalette
+    val language = LocalConfiguration.current.locales.get(0)?.language
+    val arabic = language == "ar" || language == "fa" || language == "ur"
+    val scheme = if (dark) {
+        darkColorScheme(
+            primary = c.primary, onPrimary = c.onPrimary,
+            primaryContainer = c.primaryContainer, onPrimaryContainer = c.onPrimaryContainer,
+            secondary = c.secondary, onSecondary = c.onPrimary,
+            secondaryContainer = c.secondaryContainer, onSecondaryContainer = c.textPrimary,
+            tertiary = c.info,
+            background = c.background, onBackground = c.textPrimary,
+            surface = c.surface, onSurface = c.textPrimary,
+            surfaceVariant = c.surfaceVariant, onSurfaceVariant = c.textSecondary,
+            surfaceContainer = c.surface, surfaceContainerHigh = c.elevated, surfaceContainerHighest = c.elevated,
+            outline = c.border, outlineVariant = c.border,
+            error = c.error, onError = c.onPrimary,
+        )
+    } else {
+        lightColorScheme(
+            primary = c.primary, onPrimary = c.onPrimary,
+            primaryContainer = c.primaryContainer, onPrimaryContainer = c.onPrimaryContainer,
+            secondary = c.secondary, onSecondary = Color.White,
+            secondaryContainer = c.secondaryContainer, onSecondaryContainer = c.textPrimary,
+            tertiary = c.info,
+            background = c.background, onBackground = c.textPrimary,
+            surface = c.surface, onSurface = c.textPrimary,
+            surfaceVariant = c.surfaceVariant, onSurfaceVariant = c.textSecondary,
+            surfaceContainer = c.surface, surfaceContainerHigh = c.elevated, surfaceContainerHighest = c.surfaceVariant,
+            outline = c.border, outlineVariant = c.border,
+            error = c.error, onError = Color.White,
+        )
+    }
+    CompositionLocalProvider(LocalDeeperColors provides c) {
+        MaterialTheme(colorScheme = scheme, typography = typographyFor(arabic), shapes = DeeperShapes, content = content)
+    }
 }

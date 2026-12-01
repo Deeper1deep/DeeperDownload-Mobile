@@ -23,10 +23,12 @@ android {
 
     defaultConfig {
         applicationId = "com.deeper.download"
-        minSdk = 26
+        minSdk = 24
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
+        // Only the languages the app is translated into; library locales are dropped.
+        resourceConfigurations += listOf("ar", "en", "fr", "es", "de", "pt", "tr", "ru")
     }
 
     signingConfigs {
@@ -87,6 +89,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
