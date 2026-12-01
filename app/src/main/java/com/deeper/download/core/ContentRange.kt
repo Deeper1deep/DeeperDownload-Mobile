@@ -16,7 +16,7 @@ data class ContentRange(val start: Long, val end: Long, val total: Long?) {
             return null
         }
 
-        /** Size reported by a `bytes */total` header, as sent with a 416 answer. */
+        /** Size reported by a "bytes star-slash-total" header, as sent with a 416 answer. */
         fun parseUnsatisfiedTotal(header: String?): Long? =
             header?.let { UNSATISFIED.find(it)?.groupValues?.get(1)?.toLongOrNull() }
     }
