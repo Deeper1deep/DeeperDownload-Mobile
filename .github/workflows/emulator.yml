@@ -3,6 +3,12 @@ name: Emulator test
 # Runs the app on a free GitHub-hosted Android emulator and walks the main flow.
 on:
   workflow_dispatch:
+  # A workflow that is not on the default branch yet can only be started by a push.
+  push:
+    branches: ["phase-*"]
+    paths:
+      - ".github/workflows/emulator.yml"
+      - "tools/emulator/**"
 
 permissions:
   contents: read
