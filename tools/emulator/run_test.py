@@ -193,10 +193,26 @@ def open_page():
     time.sleep(1)
     shot("06_browser_page_with_fab")
 
-def media_sheet():
-    tap(wait_for("Download detected media", 20)[0])
+def open_sheet():
+    """Taps the floating button until the media sheet shows (retries, with the tap point logged)."""
+    last = None
+    for attempt in range(1, 4):
+        fab = wait_for("Download detected media", 20)[0]
+        print(f"tap attempt {attempt} on the floating button at ({fab['cx']},{fab['cy']})")
+        tap(fab)
+        try:
+            wait_for("Media on this page", 8)
+            return
+        except AssertionError as e:
+            last = e
+            shot(f"06b_sheet_missing_attempt{attempt}")
+            root = dump()
+            print("screen after tap:", sorted({n["text"] or n["desc"] for n in nodes(root) if n["text"] or n["desc"]}))
+            time.sleep(1)
+    raise last
 
-    wait_for("Media on this page", 20)
+def media_sheet():
+    open_sheet()
     # one button for the mp4 and one per HLS quality
     wait_for("Download", 60, exact=True, count=3)
     time.sleep(1)
