@@ -11,7 +11,6 @@ import com.deeper.download.engine.AnalysisException
 import com.deeper.download.engine.Candidate
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
-import com.deeper.download.engine.Http
 import com.deeper.download.engine.LinkAnalyzer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -34,7 +33,7 @@ sealed interface AddState {
 
 class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
     private val engine = app.deeperApp.engine
-    private val analyzer = LinkAnalyzer(Http.newClient())
+    private val analyzer = LinkAnalyzer(app.deeperApp.httpClient)
 
     val items: StateFlow<List<DownloadItem>> = engine.items
     val speedHistory: StateFlow<List<Long>> = engine.speedHistory

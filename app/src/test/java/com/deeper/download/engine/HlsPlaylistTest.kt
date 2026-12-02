@@ -150,6 +150,6 @@ class HlsPlaylistTest {
     @Test
     fun notAPlaylist() {
         assertNull(HlsPlaylist.parse("<html></html>", base))
-        assertNotNull(HlsPlaylist.parse("﻿#EXTM3U\n", base))
+        assertNotNull(HlsPlaylist.parse("\uFEFF#EXTM3U\n", base))
     }
 }

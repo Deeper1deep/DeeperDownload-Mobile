@@ -80,6 +80,7 @@ fun errorText(code: String?): String = when {
     code.startsWith("http:") -> stringResource(R.string.error_http, code.removePrefix("http:").toIntOrNull() ?: 0)
     code == "network" -> stringResource(R.string.error_network)
     code == "storage" -> stringResource(R.string.error_storage)
+    code == "stream" -> stringResource(R.string.error_stream)
     else -> stringResource(R.string.error_unknown)
 }
 

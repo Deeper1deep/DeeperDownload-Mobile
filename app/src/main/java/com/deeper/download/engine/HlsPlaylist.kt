@@ -55,7 +55,7 @@ sealed interface HlsPlaylist {
     enum class Encryption { NONE, AES_128, UNSUPPORTED }
 
     companion object {
-        fun looksLikePlaylist(text: String): Boolean = text.trimStart('﻿', ' ', '\n', '\r', '\t').startsWith("#EXTM3U")
+        fun looksLikePlaylist(text: String): Boolean = text.trimStart('\uFEFF', ' ', '\n', '\r', '\t').startsWith("#EXTM3U")
 
         /** Reads a playlist. Returns null when the text is not an HLS playlist. */
         fun parse(text: String, baseUrl: String): HlsPlaylist? {

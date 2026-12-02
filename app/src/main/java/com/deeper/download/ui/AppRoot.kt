@@ -29,6 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,6 +62,9 @@ fun AppRoot(
     var detailsId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var prefill by rememberSaveable { mutableStateOf("") }
+    var browserFullscreen by remember { mutableStateOf(false) }
+    val browserVm: BrowserViewModel = viewModel()
+    val view = LocalView.current
     val downloadsList = rememberLazyListState()
     val selection by vm.selection.collectAsStateWithLifecycle()
 
@@ -70,6 +76,12 @@ fun AppRoot(
             detailsId = null
             onIncomingConsumed()
         }
+    }
+
+    LaunchedEffect(browserFullscreen) {
+        val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        if (browserFullscreen) controller.hide(WindowInsetsCompat.Type.systemBars()) else controller.show(WindowInsetsCompat.Type.systemBars())
     }
 
     val opened = detailsId
@@ -91,7 +103,7 @@ fun AppRoot(
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = c.surface) {
+            if (!browserFullscreen) NavigationBar(containerColor = c.surface) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t.ordinal,
@@ -119,7 +131,19 @@ fun AppRoot(
                     onAddLink = { prefill = ""; showAdd = true },
                     onOpenDetails = { detailsId = it },
                 )
-                Tab.Browser -> ComingSoonScreen(stringResource(R.string.browser_soon_title), stringResource(R.string.browser_soon_body))
+                Tab.Browser -> BrowserScreen(
+                    vm = browserVm,
+                    snackbar = snackbar,
+                    onLinkDownload = { link -> prefill = link; showAdd = true },
+                    onAdded = {
+                        val fallback = onDownloadStarted()
+                        scope.launch {
+                            snackbar.showSnackbar(context.getString(R.string.snack_added))
+                            if (fallback) snackbar.showSnackbar(context.getString(R.string.snack_storage_fallback))
+                        }
+                    },
+                    onFullscreen = { browserFullscreen = it },
+                )
                 Tab.Torrent -> ComingSoonScreen(stringResource(R.string.torrent_soon_title), stringResource(R.string.torrent_soon_body))
                 Tab.Settings -> SettingsScreen()
             }

@@ -12,6 +12,7 @@
         android:maxSdkVersion="28" />
 
     <application
+        android:usesCleartextTraffic="true"
         android:name=".DeeperApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

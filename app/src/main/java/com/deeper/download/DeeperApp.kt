@@ -3,7 +3,15 @@ package com.deeper.download
 import android.app.Application
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
+import android.webkit.CookieManager
+import com.deeper.download.browser.ProtectionManager
+import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStore
+import com.deeper.download.engine.Http
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import okhttp3.OkHttpClient
 import com.deeper.download.platform.DownloadEngine
 import com.deeper.download.platform.DownloadService
 import com.deeper.download.platform.FileSaver
@@ -20,12 +28,30 @@ class DeeperApp : Application() {
         private set
     lateinit var engine: DownloadEngine
         private set
+    lateinit var httpClient: OkHttpClient
+        private set
+    lateinit var protection: ProtectionManager
+        private set
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
         settings = SettingsRepository(this)
         applyTheme(settings.settings.value.theme)
         notifier = Notifier(this)
+        // Sends the browser's cookies for each address the app requests, redirects included, and only to that address.
+        httpClient = Http.newClient().newBuilder().addNetworkInterceptor { chain ->
+            val request = chain.request()
+            val cookie = if (request.header("Cookie") == null) {
+                runCatching { CookieManager.getInstance().getCookie(request.url.toString()) }.getOrNull()
+            } else {
+                null
+            }
+            chain.proceed(if (cookie.isNullOrEmpty()) request else request.newBuilder().header("Cookie", cookie).build())
+        }.build()
+        protection = ProtectionManager(this, httpClient, appScope)
+        protection.start()
         val partDir = File(getExternalFilesDir(null) ?: filesDir, "progress")
         engine = DownloadEngine(
             settings = settings,
@@ -35,6 +61,8 @@ class DeeperApp : Application() {
             store = DownloadStore(File(filesDir, "downloads.json")),
             metaDir = partDir,
             startService = { DownloadService.start(this) },
+            headersFor = { item: DownloadItem -> item.referer?.let { mapOf("Referer" to it) } ?: emptyMap() },
+            client = httpClient,
         )
     }
 

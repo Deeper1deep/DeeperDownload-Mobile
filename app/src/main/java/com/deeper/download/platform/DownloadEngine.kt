@@ -10,6 +10,7 @@ import com.deeper.download.engine.DownloadStatus
 import com.deeper.download.engine.DownloadStore
 import com.deeper.download.engine.DownloadTarget
 import com.deeper.download.engine.Http
+import com.deeper.download.engine.HlsDownloader
 import com.deeper.download.engine.Io
 import com.deeper.download.engine.SegmentedDownloader
 import kotlinx.coroutines.CancellationException
@@ -47,12 +48,15 @@ class DownloadEngine(
     private val store: DownloadStore,
     private val metaDir: File,
     private val startService: () -> Unit,
+    /** Extra request headers for a download (cookies, referer), read each time a download starts. */
+    private val headersFor: (DownloadItem) -> Map<String, String> = { emptyMap() },
     client: OkHttpClient = Http.newClient(),
 ) {
     private class StorageException(cause: Throwable) : IOException(cause)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val downloader = SegmentedDownloader(client)
+    private val hls = HlsDownloader(client)
 
     private val _items = MutableStateFlow<List<DownloadItem>>(emptyList())
     val items: StateFlow<List<DownloadItem>> = _items.asStateFlow()
@@ -118,6 +122,8 @@ class DownloadEngine(
                 validator = c.validator,
                 connections = s.connections,
                 createdAt = now,
+                isStream = c.isStream,
+                referer = c.referer,
                 events = listOf(DownloadEvent(now, DownloadEvent.ADDED)),
             )
         }
@@ -265,6 +271,9 @@ class DownloadEngine(
             } catch (e: StorageException) {
                 fail(id, "storage")
                 return
+            } catch (e: HlsDownloader.UnsupportedStreamException) {
+                fail(id, "stream")
+                return
             } catch (e: IOException) {
                 if (looksLikeFullDisk(e)) {
                     fail(id, "storage")
@@ -314,22 +323,15 @@ class DownloadEngine(
         val start = get(id) ?: return
         val meta = metaFile(id)
 
-        val assembled = start.targetRef != null && start.totalBytes > 0 && start.downloadedBytes == start.totalBytes &&
-            !meta.exists() && saver.length(start.targetRef) == start.totalBytes
+        val assembled = !start.isStream && start.targetRef != null && start.totalBytes > 0 &&
+            start.downloadedBytes == start.totalBytes && !meta.exists() && saver.length(start.targetRef) == start.totalBytes
         if (!assembled) {
             val limiter = itemLimiters.getOrPut(id) { RateLimiter(start.speedLimitBps) }
+            val limiters = listOf(globalLimiter, limiter)
+            val headers = headersFor(start)
             val meter = SpeedMeter()
             val publishedAt = AtomicLong(0)
-            val result = downloader.download(
-                SegmentedDownloader.Params(
-                    url = start.url,
-                    target = { openTarget(id) },
-                    meta = meta,
-                    connections = start.connections,
-                    validator = start.validator,
-                    limiters = listOf(globalLimiter, limiter),
-                ),
-            ) { done, total, connections ->
+            val report = { done: Long, total: Long, connections: Int ->
                 val now = SystemClock.elapsedRealtime()
                 val last = publishedAt.get()
                 if (now - last >= PUBLISH_INTERVAL_MS && publishedAt.compareAndSet(last, now)) {
@@ -348,15 +350,44 @@ class DownloadEngine(
                     }
                 }
             }
-            update(id) {
-                it.copy(
-                    totalBytes = result.totalBytes,
-                    downloadedBytes = result.totalBytes,
-                    resumable = result.resumable,
-                    validator = result.validator ?: it.validator,
-                    speedBps = 0,
-                    activeConnections = 0,
+            if (start.isStream) {
+                val result = hls.download(
+                    HlsDownloader.Params(
+                        playlistUrl = start.url,
+                        target = { openTarget(id) },
+                        meta = meta,
+                        connections = start.connections,
+                        limiters = limiters,
+                        headers = headers,
+                    ),
+                    report,
                 )
+                update(id) {
+                    it.copy(totalBytes = result.totalBytes, downloadedBytes = result.totalBytes, resumable = true, speedBps = 0, activeConnections = 0)
+                }
+            } else {
+                val result = downloader.download(
+                    SegmentedDownloader.Params(
+                        url = start.url,
+                        target = { openTarget(id) },
+                        meta = meta,
+                        connections = start.connections,
+                        validator = start.validator,
+                        limiters = limiters,
+                        headers = headers,
+                    ),
+                    report,
+                )
+                update(id) {
+                    it.copy(
+                        totalBytes = result.totalBytes,
+                        downloadedBytes = result.totalBytes,
+                        resumable = result.resumable,
+                        validator = result.validator ?: it.validator,
+                        speedBps = 0,
+                        activeConnections = 0,
+                    )
+                }
             }
         }
 

@@ -1,0 +1,332 @@
+package com.deeper.download.browser
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.Message
+import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.deeper.download.engine.Http
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+
+/**
+ * One web view plus everything the screen needs to know about it. Blocks ads and trackers by answering
+ * their requests with nothing, drops pop-ups that nobody asked for, and notes media files it sees.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+class BrowserController(
+    private val context: Context,
+    private val protection: ProtectionManager,
+    private val onDownloadRequested: (String) -> Unit,
+) {
+    var url by mutableStateOf("")
+        private set
+    var title by mutableStateOf("")
+        private set
+    var progress by mutableFloatStateOf(0f)
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var canGoBack by mutableStateOf(false)
+        private set
+    var canGoForward by mutableStateOf(false)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    var customView by mutableStateOf<View?>(null)
+        private set
+
+    private val collector = MediaCollector()
+
+    /** Media found on the current page: from what the page requests and from what is in the page. */
+    var media by mutableStateOf<List<DetectedMedia>>(emptyList())
+        private set
+
+    /** Host of the page being shown; read from background threads while requests are intercepted. */
+    @Volatile
+    var pageHost: String? = null
+        private set
+
+    private val main = Handler(Looper.getMainLooper())
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+
+    val webView: WebView = WebView(context).apply {
+        settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            setSupportMultipleWindows(true)
+            javaScriptCanOpenWindowsAutomatically = true
+            mediaPlaybackRequiresUserGesture = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            setGeolocationEnabled(false)
+            builtInZoomControls = true
+            displayZoomControls = false
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            userAgentString = Http.USER_AGENT
+        }
+        webViewClient = Client()
+        webChromeClient = Chrome()
+        setDownloadListener { link, _, _, _, _ -> main.post { onDownloadRequested(link) } }
+    }
+
+    // ---- Commands ----
+
+    fun load(input: String) {
+        val target = UrlInput.resolve(input) ?: return
+        failed = false
+        webView.loadUrl(target)
+    }
+
+    fun reloadOrStop() {
+        if (loading) webView.stopLoading() else webView.reload()
+    }
+
+    fun goBack() {
+        if (webView.canGoBack()) webView.goBack()
+    }
+
+    fun goForward() {
+        if (webView.canGoForward()) webView.goForward()
+    }
+
+    fun exitFullscreen() {
+        customViewCallback?.onCustomViewHidden()
+        customViewCallback = null
+        customView = null
+    }
+
+    fun setActive(active: Boolean) {
+        if (active) {
+            webView.onResume()
+            webView.resumeTimers()
+        } else {
+            webView.onPause()
+        }
+    }
+
+    fun destroy() {
+        webView.stopLoading()
+        webView.destroy()
+    }
+
+    // ---- Media and cosmetic helpers ----
+
+    private fun syncState(view: WebView) {
+        canGoBack = view.canGoBack()
+        canGoForward = view.canGoForward()
+    }
+
+    private fun refreshMedia() {
+        media = collector.items
+    }
+
+    /** Hides the quality playlists of a stream that is already listed. */
+    fun hideMedia(urls: Collection<String>) {
+        collector.hide(urls)
+        refreshMedia()
+    }
+
+    /** Looks at the page again, for players that appear after it has loaded. */
+    fun scanNow() = scanForMedia(webView)
+
+    private fun injectCosmetic(view: WebView) {
+        if (!protection.isActiveFor(pageHost)) return
+        val selectors = protection.engine.cosmeticSelectors(pageHost)
+        if (selectors.isEmpty()) return
+        val css = selectors.joinToString("") { "$it{display:none!important}" }
+        view.evaluateJavascript(
+            "(function(){var s=document.getElementById('__deeper_css')||document.createElement('style');" +
+                "s.id='__deeper_css';s.textContent=${JSONObject.quote(css)};" +
+                "(document.head||document.documentElement).appendChild(s)})()",
+            null,
+        )
+    }
+
+    private fun scanForMedia(view: WebView) {
+        view.evaluateJavascript(PageScan.SCRIPT) { raw ->
+            val found = PageScan.parse(raw)
+            if (found.isNotEmpty() && collector.addPage(found, title.ifBlank { null })) refreshMedia()
+        }
+    }
+
+    private fun typeOf(request: WebResourceRequest): ResourceType {
+        val path = request.url.path.orEmpty().lowercase()
+        return when (path.substringAfterLast('.', "")) {
+            "js", "mjs" -> ResourceType.SCRIPT
+            "css" -> ResourceType.STYLESHEET
+            "png", "jpg", "jpeg", "gif", "webp", "svg", "ico", "avif", "bmp" -> ResourceType.IMAGE
+            "woff", "woff2", "ttf", "otf" -> ResourceType.FONT
+            in MEDIA_EXT -> ResourceType.MEDIA
+            else -> {
+                val accept = request.requestHeaders["Accept"].orEmpty()
+                when {
+                    accept.startsWith("image/") -> ResourceType.IMAGE
+                    accept.startsWith("text/css") -> ResourceType.STYLESHEET
+                    else -> ResourceType.OTHER
+                }
+            }
+        }
+    }
+
+    private inner class Client : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            val link = request.url.toString()
+            if (MediaClassifier.fromRequest(link) != null) {
+                main.post { if (collector.addRequest(link)) refreshMedia() }
+            }
+            if (request.isForMainFrame) return null
+            val host = pageHost
+            if (!protection.isActiveFor(host)) return null
+            val kind = protection.engine.check(link, host, typeOf(request)) ?: return null
+            protection.record(kind)
+            return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+        }
+
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val scheme = request.url.scheme?.lowercase()
+            if (scheme == "http" || scheme == "https") {
+                // A page that sends you to a known ad host on its own, without a tap, is a redirect ad.
+                val target = request.url.toString()
+                if (request.isForMainFrame && !request.hasGesture() && !request.isRedirect && protection.isActiveFor(pageHost)) {
+                    val kind = protection.engine.check(target, pageHost, ResourceType.DOCUMENT)
+                    if (kind != null) {
+                        protection.recordPopup()
+                        return true
+                    }
+                }
+                return false
+            }
+            if (request.hasGesture()) openExternally(request.url)
+            else if (protection.isActiveFor(pageHost)) protection.recordPopup()
+            return true
+        }
+
+        override fun onPageStarted(view: WebView, link: String, favicon: Bitmap?) {
+            url = link
+            pageHost = UrlInput.hostOf(link)
+            loading = true
+            failed = false
+            collector.clear()
+            media = emptyList()
+            syncState(view)
+        }
+
+        override fun onPageCommitVisible(view: WebView, link: String) {
+            injectCosmetic(view)
+        }
+
+        override fun onPageFinished(view: WebView, link: String) {
+            url = link
+            loading = false
+            syncState(view)
+            injectCosmetic(view)
+            scanForMedia(view)
+            // Players are often created a moment after the page loads.
+            main.postDelayed({ if (view.url == link) scanForMedia(view) }, 2500)
+            main.postDelayed({ if (view.url == link) scanForMedia(view) }, 6000)
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView, link: String, isReload: Boolean) {
+            url = link
+            syncState(view)
+        }
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (request.isForMainFrame) failed = true
+        }
+    }
+
+    private inner class Chrome : WebChromeClient() {
+        override fun onProgressChanged(view: WebView, newProgress: Int) {
+            progress = newProgress / 100f
+        }
+
+        override fun onReceivedTitle(view: WebView, received: String?) {
+            title = received.orEmpty()
+        }
+
+        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+            customViewCallback?.onCustomViewHidden()
+            customView = view
+            customViewCallback = callback
+        }
+
+        override fun onHideCustomView() {
+            customView = null
+            customViewCallback = null
+        }
+
+        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+            val active = protection.isActiveFor(pageHost)
+            if (!isUserGesture && active) {
+                protection.recordPopup()
+                return false
+            }
+            // Open the new window's address in this same view, unless it is a known ad address.
+            val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+            val holder = WebView(context)
+            holder.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                    handleNewWindow(request.url)
+                    v.destroy()
+                    return true
+                }
+            }
+            transport.webView = holder
+            resultMsg.sendToTarget()
+            return true
+        }
+    }
+
+    private fun handleNewWindow(target: Uri) {
+        val link = target.toString()
+        val scheme = target.scheme?.lowercase()
+        main.post {
+            if (scheme != "http" && scheme != "https") {
+                openExternally(target)
+            } else if (protection.isActiveFor(pageHost) && protection.engine.check(link, pageHost, ResourceType.DOCUMENT) != null) {
+                protection.recordPopup()
+            } else {
+                webView.loadUrl(link)
+            }
+        }
+    }
+
+    private fun openExternally(uri: Uri) {
+        runCatching {
+            val intent = if (uri.scheme == "intent") {
+                Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {
+                    component = null
+                    selector = null
+                    addCategory(Intent.CATEGORY_BROWSABLE)
+                }
+            } else {
+                Intent(Intent.ACTION_VIEW, uri)
+            }
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    private companion object {
+        val MEDIA_EXT = setOf("mp4", "m4v", "webm", "mkv", "mov", "mp3", "m4a", "aac", "ogg", "opus", "wav", "flac")
+    }
+}
