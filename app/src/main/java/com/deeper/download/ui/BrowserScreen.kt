@@ -3,7 +3,6 @@ package com.deeper.download.ui
 import android.text.format.DateUtils
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -82,7 +81,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.merge
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -187,15 +185,13 @@ fun BrowserScreen(
                         },
                     )
                 }
-                AnimatedVisibility(
-                    visible = controller.media.isNotEmpty() && fullscreenView == null,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                ) {
+                if (controller.media.isNotEmpty() && fullscreenView == null) {
                     FloatingActionButton(
                         onClick = {
                             controller.scanNow()
                             showMedia = true
                         },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
                         containerColor = c.primary,
                         contentColor = c.onPrimary,
                     ) {
