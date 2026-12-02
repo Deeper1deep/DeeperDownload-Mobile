@@ -30,7 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.InsertDriveFile
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
@@ -311,7 +311,7 @@ private fun kindIcon(kind: MediaKind): ImageVector = when (kind) {
     MediaKind.AUDIO -> Icons.Rounded.MusicNote
     MediaKind.IMAGE -> Icons.Rounded.Image
     MediaKind.STREAM -> Icons.Rounded.LiveTv
-    MediaKind.FILE -> Icons.Rounded.InsertDriveFile
+    MediaKind.FILE -> Icons.AutoMirrored.Rounded.InsertDriveFile
 }
 
 @Composable

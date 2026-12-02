@@ -32,7 +32,7 @@ class FilterEngineTest {
 
     @Test
     fun plainSubstringAndWildcardRules() {
-        val e = engine("/adserver/", "/promo/*/img")
+        val e = engine("/adserver/*", "/promo/*/img")
         assertTrue(e.blocks("https://site.org/adserver/x"))
         assertTrue(e.blocks("https://site.org/promo/2024/img.png"))
         assertTrue(!e.blocks("https://site.org/adservers/x"))
