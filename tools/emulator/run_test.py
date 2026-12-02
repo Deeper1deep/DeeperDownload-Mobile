@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Drives the installed app on an emulator with adb + uiautomator and checks the browser flow.
-Usage: run_test.py <out_dir> <media_dir>
+Usage: run_test.py <out_dir> <media_dir> [apk]
 Writes screenshots, ui dumps and report.md into <out_dir>. Exits 1 if any step failed."""
 import re, subprocess, sys, time, os, traceback
 import xml.etree.ElementTree as ET
 
 OUT, MEDIA = sys.argv[1], sys.argv[2]
-PKG = "com.deeper.download"
+APK = sys.argv[3] if len(sys.argv) > 3 else None
+# The debug build has applicationIdSuffix ".debug", so the installed package is not com.deeper.download.
+PKG = os.environ.get("APP_ID", "com.deeper.download.debug")
+ACTIVITY = "com.deeper.download.MainActivity"  # namespace stays com.deeper.download
 os.makedirs(OUT, exist_ok=True)
 results = []
 
@@ -27,6 +30,7 @@ def shot(name):
 def dump():
     shell("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1", check=False)
     xml = adb("exec-out", "cat", "/sdcard/ui.xml", check=False).decode(errors="ignore")
+
     try:
         return ET.fromstring(xml)
     except Exception:
@@ -59,6 +63,7 @@ def wait_for(pattern, timeout=40, exact=False, count=1):
     end = time.time() + timeout
     while time.time() < end:
         root = dump()
+
         found = find_all(root, pattern, exact)
         if len(found) >= count:
             return found
@@ -67,6 +72,38 @@ def wait_for(pattern, timeout=40, exact=False, count=1):
 
 def tap(n):
     shell(f"input tap {n['cx']} {n['cy']}")
+
+last_screen = []
+
+def save_failure(name):
+    """Screenshot + raw uiautomator dump + logcat snapshot for one failed step."""
+    tag = "FAIL_" + re.sub(r"\W+", "_", name)
+    try:
+        shot(tag)
+    except Exception as e:
+        print("screenshot failed:", e)
+    try:
+        shell("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1", check=False)
+        raw = adb("exec-out", "cat", "/sdcard/ui.xml", check=False)
+        with open(os.path.join(OUT, tag + ".xml"), "wb") as f:
+            f.write(raw)
+        root = ET.fromstring(raw.decode(errors="ignore"))
+        names = []
+        for n in root.iter("node"):
+            for v in (n.get("text", ""), n.get("content-desc", "")):
+                if v.strip() and v.strip() not in names:
+                    names.append(v.strip())
+        last_screen[:] = names[:60]
+    except Exception as e:
+        print("ui dump failed:", e)
+
+    try:
+        with open(os.path.join(OUT, tag + "_logcat.txt"), "wb") as f:
+            f.write(adb("logcat", "-d", check=False))
+        with open(os.path.join(OUT, tag + "_state.txt"), "w") as f:
+            f.write(shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'; pm list packages | grep -i deeper; pidof " + PKG, check=False))
+    except Exception as e:
+        print("logcat failed:", e)
 
 def step(name, fn):
     t = time.time()
@@ -78,14 +115,7 @@ def step(name, fn):
         results.append((name, False, str(e)[:300]))
         print("FAIL", name, e)
         traceback.print_exc()
-        try:
-            shot("FAIL_" + re.sub(r"\W+", "_", name))
-            root = dump()
-            if root is not None:
-                with open(os.path.join(OUT, "FAIL_" + re.sub(r"\W+", "_", name) + ".xml"), "w") as f:
-                    f.write(ET.tostring(root, encoding="unicode"))
-        except Exception:
-            pass
+        save_failure(name)
 
 def device_files():
     out = shell("find /sdcard/Download/Deeper -type f 2>/dev/null; true", check=False)
@@ -99,6 +129,7 @@ def device_files():
 def wait_for_file(suffix, size, timeout=90):
     end = time.time() + timeout
     seen = {}
+
     while time.time() < end:
         seen = device_files()
         for p, s in seen.items():
@@ -112,11 +143,35 @@ hls_dir = os.path.join(MEDIA, "hls", "q480")
 hls_size = sum(os.path.getsize(os.path.join(hls_dir, f)) for f in os.listdir(hls_dir) if f.endswith(".ts"))
 BASE = "http://10.0.2.2:8080/index.html"
 
+def install():
+    if not APK:
+        return
+    out = adb("install", "-r", APK, check=False, timeout=180).decode(errors="ignore")
+    print(out)
+    if "Success" not in out:
+        raise RuntimeError("adb install failed: " + out[:200])
+
 def launch():
+    pm = shell(f"pm path {PKG}", check=False).strip()
+    if not pm.startswith("package:"):
+        raise AssertionError(f"package {PKG} is not installed; installed: {shell('pm list packages | grep -i deeper', check=False).strip() or 'none'}")
     adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS", check=False)
     shell(f"am force-stop {PKG}")
     shell("logcat -c", check=False)
-    shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1")
+    out = shell(f"am start -W -n {PKG}/{ACTIVITY}")
+    print(out)
+    if "Error" in out or "Exception" in out:
+        raise RuntimeError("am start failed: " + out.strip()[:250])
+
+    # verify the app is really in front before any UI step
+    end = time.time() + 30
+    while time.time() < end:
+        focus = shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", check=False)
+        if PKG in focus and shell(f"pidof {PKG}", check=False).strip():
+            break
+        time.sleep(1)
+    else:
+        raise AssertionError("app is not in front 30s after am start; focus: " + focus.strip()[:200])
     wait_for("Downloads", 40)
     time.sleep(2)
     shot("01_downloads")
@@ -140,6 +195,7 @@ def open_page():
 
 def media_sheet():
     tap(wait_for("Download detected media", 20)[0])
+
     wait_for("Media on this page", 20)
     # one button for the mp4 and one per HLS quality
     wait_for("Download", 60, exact=True, count=3)
@@ -172,6 +228,7 @@ def download_hls():
     print("hls saved at", p)
 
 def downloads_list():
+
     tap(wait_for("Downloads", 20, exact=True)[-1])
     wait_for("clip", 20)
     time.sleep(1)
@@ -184,6 +241,7 @@ def protection():
     time.sleep(1)
     shot("11_protection_sheet")
 
+step("install APK", install)
 step("launch app", launch)
 step("walk the four tabs", tabs)
 step("open test page, detection button appears", open_page)
@@ -194,12 +252,32 @@ step("downloads list shows the files", downloads_list)
 step("protection sheet opens", protection)
 
 with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
-    f.write(adb("logcat", "-d", check=False))
+    log_raw = adb("logcat", "-d", check=False)
+    f.write(log_raw)
 with open(os.path.join(OUT, "device_files.txt"), "w") as f:
     f.write(repr(device_files()))
+
+def key_logcat(text, limit=50):
+    keep = []
+    for line in text.splitlines():
+        m = re.match(r"\S+\s+\S+\s+\d+\s+\d+\s+([A-Z])\s", line)
+
+        lvl = m.group(1) if m else ""
+        if (lvl in ("E", "F") or re.search(r"FATAL EXCEPTION|AndroidRuntime|ANR in|has died|Force finishing|Start proc " + re.escape(PKG) + r"|Displayed " + re.escape(PKG), line)):
+            if "audit" in line or "chatty" in line:
+                continue
+            keep.append(line[:240])
+    return keep[-limit:]
+
 lines = ["| step | result | detail |", "|---|---|---|"]
 for n, ok, d in results:
-    lines.append(f"| {n} | {'PASS' if ok else 'FAIL'} | {d if not ok else d} |")
+    lines.append(f"| {n} | {'PASS' if ok else 'FAIL'} | {d} |")
+if not all(ok for _, ok, _ in results):
+    lines += ["", f"Package `{PKG}`, activity `{ACTIVITY}`", "", "### Key logcat lines (errors, crashes, app start)", "```"]
+    lines += key_logcat(log_raw.decode(errors="ignore")) or ["(none)"]
+    lines += ["```", "", "### Screen elements at the first failure", "```"]
+    lines += last_screen or ["(no UI dump available)"]
+    lines += ["```"]
 with open(os.path.join(OUT, "report.md"), "w") as f:
     f.write("\n".join(lines) + "\n")
 print("\n".join(lines))
