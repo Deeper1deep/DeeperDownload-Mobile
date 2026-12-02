@@ -73,6 +73,7 @@ class FileSaver(private val context: Context) {
             ?: guessMime(fileName)
             ?: "application/octet-stream"
         if (isContent(ref)) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw IOException("Unsupported file reference")
             return finishScoped(ref, fileName)
         }
         val part = File(ref)
