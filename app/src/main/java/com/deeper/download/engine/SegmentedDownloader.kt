@@ -348,19 +348,6 @@ class SegmentedDownloader(private val client: OkHttpClient) {
         }
     }
 
-    /** Waits as long as the speed limits require, in short slices so pausing stays instant. */
-    private fun throttle(limiters: List<RateLimiter>, bytes: Int, job: kotlinx.coroutines.Job) {
-        if (limiters.isEmpty()) return
-        var wait = 0L
-        for (l in limiters) wait = maxOf(wait, l.reserve(bytes))
-        while (wait > 0) {
-            if (!job.isActive) throw CancellationException("cancelled")
-            val slice = minOf(wait, THROTTLE_SLICE_MS)
-            Thread.sleep(slice)
-            wait -= slice
-        }
-    }
-
     private companion object {
         const val BUFFER_SIZE = 64 * 1024
         const val META_VERSION = 1
@@ -369,6 +356,5 @@ class SegmentedDownloader(private val client: OkHttpClient) {
         const val REPORT_INTERVAL_NS = 250_000_000L
         const val MAX_CHUNK_RETRIES = 4
         const val RETRY_BASE_DELAY_MS = 1000L
-        const val THROTTLE_SLICE_MS = 100L
     }
 }

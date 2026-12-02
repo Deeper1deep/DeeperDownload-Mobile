@@ -31,3 +31,10 @@ fun extractFirstUrl(text: String): String? {
     }
     return s.takeIf { isValidLink(it) }
 }
+
+/** Turns a link found inside a document (possibly relative) into a full web address. */
+fun resolveUrl(base: String, ref: String): String? = try {
+    java.net.URI(base).resolve(ref.trim()).toString().takeIf { it.startsWith("http") }
+} catch (e: Exception) {
+    null
+}

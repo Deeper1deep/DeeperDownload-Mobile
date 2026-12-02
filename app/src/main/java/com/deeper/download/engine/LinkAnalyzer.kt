@@ -29,6 +29,10 @@ data class Candidate(
     /** True only when the server announced `Accept-Ranges: bytes`. */
     val announcesRanges: Boolean,
     val validator: String?,
+    /** A playlist of pieces (HLS) that is downloaded piece by piece and joined. */
+    val isStream: Boolean = false,
+    /** Page the file was found on; some servers only answer requests that say where they came from. */
+    val referer: String? = null,
 ) {
     val category: FileCategory get() = FileCategories.of(fileName, mimeType)
 }
@@ -60,12 +64,12 @@ class LinkAnalyzer(private val client: OkHttpClient) {
         val html: String?,
     )
 
-    suspend fun analyze(rawUrl: String): Analysis {
+    suspend fun analyze(rawUrl: String, headers: Map<String, String> = emptyMap()): Analysis {
         val url = rawUrl.trim()
         if (!isValidLink(url) || url.toHttpUrlOrNull() == null) {
             throw AnalysisException(AnalysisException.Kind.INVALID_LINK)
         }
-        val first = probe(url, readHtml = true)
+        val first = probe(url, readHtml = true, headers = headers)
         if (!first.isHtml) {
             if (isStream(first.mime, first.url)) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
             return Analysis(url, null, listOf(toCandidate(first, null)), isPage = false)
@@ -73,7 +77,7 @@ class LinkAnalyzer(private val client: OkHttpClient) {
 
         val page = HtmlMedia.parse(first.html.orEmpty(), first.url)
         val probes = coroutineScope {
-            page.urls.take(MAX_PROBES).map { u -> async { safeProbe(u) } }.awaitAll()
+            page.urls.take(MAX_PROBES).map { u -> async { safeProbe(u, headers) } }.awaitAll()
         }
         val media = probes.filterNotNull().filter { isDownloadableMedia(it) }
         val titleForName = if (media.size == 1) page.title else null
@@ -111,16 +115,16 @@ class LinkAnalyzer(private val client: OkHttpClient) {
             mime == "application/octet-stream" || mime == "binary/octet-stream"
     }
 
-    private suspend fun safeProbe(url: String): Probe? = try {
-        probe(url, readHtml = false)
+    private suspend fun safeProbe(url: String, headers: Map<String, String>): Probe? = try {
+        probe(url, readHtml = false, headers = headers)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         null
     }
 
-    private suspend fun probe(url: String, readHtml: Boolean): Probe {
-        val request = Request.Builder().url(url).build()
+    private suspend fun probe(url: String, readHtml: Boolean, headers: Map<String, String>): Probe {
+        val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
         try {
             return client.newCall(request).executeCancellable { resp -> readProbe(resp, readHtml) }
         } catch (e: IOException) {

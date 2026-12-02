@@ -1,6 +1,9 @@
 package com.deeper.download.engine
 
+import com.deeper.download.core.RateLimiter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
@@ -68,5 +71,18 @@ internal suspend fun <T> Call.executeCancellable(block: (Response) -> T): T = co
         withContext(Io.dispatcher) { call.execute().use(block) }
     } finally {
         watcher.cancel()
+    }
+}
+
+/** Waits as long as the speed limits require, in short slices so pausing stays instant. */
+internal fun throttle(limiters: List<RateLimiter>, bytes: Int, job: Job) {
+    if (limiters.isEmpty()) return
+    var wait = 0L
+    for (l in limiters) wait = maxOf(wait, l.reserve(bytes))
+    while (wait > 0) {
+        if (!job.isActive) throw CancellationException("cancelled")
+        val slice = minOf(wait, 100L)
+        Thread.sleep(slice)
+        wait -= slice
     }
 }

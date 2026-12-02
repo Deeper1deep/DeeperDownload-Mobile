@@ -44,10 +44,12 @@ class DownloadStore(private val file: File) {
             .put("connections", i.connections)
             .put("speedLimitBps", i.speedLimitBps)
             .put("createdAt", i.createdAt)
+            .put("isStream", i.isStream)
         i.mimeType?.let { o.put("mimeType", it) }
         i.errorCode?.let { o.put("errorCode", it) }
         i.validator?.let { o.put("validator", it) }
         i.resumable?.let { o.put("resumable", it) }
+        i.referer?.let { o.put("referer", it) }
         i.targetRef?.let { o.put("targetRef", it) }
         i.savedUri?.let { o.put("savedUri", it) }
         i.savedPath?.let { o.put("savedPath", it) }
@@ -83,6 +85,8 @@ class DownloadStore(private val file: File) {
             connections = o.optInt("connections", 16),
             speedLimitBps = o.optLong("speedLimitBps", 0),
             createdAt = o.getLong("createdAt"),
+            isStream = o.optBoolean("isStream", false),
+            referer = o.optString("referer").takeIf { it.isNotEmpty() },
             targetRef = o.optString("targetRef").takeIf { it.isNotEmpty() },
             savedUri = o.optString("savedUri").takeIf { it.isNotEmpty() },
             savedPath = o.optString("savedPath").takeIf { it.isNotEmpty() },

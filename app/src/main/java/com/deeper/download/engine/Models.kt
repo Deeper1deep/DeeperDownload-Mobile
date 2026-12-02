@@ -39,6 +39,9 @@ data class DownloadItem(
     /** 0 = no per-file limit. */
     val speedLimitBps: Long = 0,
     val createdAt: Long,
+    /** True when [url] is an HLS playlist that is downloaded piece by piece. */
+    val isStream: Boolean = false,
+    val referer: String? = null,
     /** Where the file is being written right now: a pending MediaStore entry or a file. Becomes [savedUri] when done. */
     val targetRef: String? = null,
     val savedUri: String? = null,

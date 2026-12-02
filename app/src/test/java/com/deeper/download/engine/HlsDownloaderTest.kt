@@ -1,0 +1,171 @@
+package com.deeper.download.engine
+
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.Random
+import java.util.concurrent.CopyOnWriteArrayList
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+class HlsDownloaderTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val pieceCount = 12
+    private val pieces = (0 until pieceCount).map { i -> ByteArray(40_000).also { Random(i.toLong()).nextBytes(it) } }
+    private val key = ByteArray(16).also { Random(99).nextBytes(it) }
+    private val requested = CopyOnWriteArrayList<String>()
+
+    @Volatile private var playlist: String = ""
+    @Volatile private var served: List<ByteArray> = pieces
+    @Volatile private var pieceDelayMs = 0L
+
+    private lateinit var web: MockWebServer
+    private val downloader = HlsDownloader(Http.newClient())
+
+    private val part: File get() = tmp.root.resolve("out.ts")
+    private val metaFile: File get() = tmp.root.resolve("progress").resolve("out.meta").also { it.parentFile.mkdirs() }
+
+    private fun mediaPlaylist(extra: String = "", ended: Boolean = true) = buildString {
+        append("#EXTM3U\n#EXT-X-TARGETDURATION:6\n$extra")
+        for (i in 0 until pieceCount) append("#EXTINF:6.0,\nseg$i.ts\n")
+        if (ended) append("#EXT-X-ENDLIST\n")
+    }
+
+    @Before
+    fun setUp() {
+        playlist = mediaPlaylist()
+        web = MockWebServer().apply {
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val path = request.path.orEmpty()
+                    requested += path
+                    return when {
+                        path == "/index.m3u8" -> MockResponse().setBody(playlist)
+                        path == "/master.m3u8" -> MockResponse().setBody(
+                            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=640x360\nlow.m3u8\n" +
+                                "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720\nindex.m3u8\n",
+                        )
+                        path == "/key.bin" -> MockResponse().setBody(Buffer().write(key))
+                        path.startsWith("/seg") -> {
+                            val i = path.removePrefix("/seg").removeSuffix(".ts").toInt()
+                            MockResponse().setBody(Buffer().write(served[i])).setBodyDelay(pieceDelayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+                        }
+                        else -> MockResponse().setResponseCode(404)
+                    }
+                }
+            }
+            start()
+        }
+    }
+
+    @After
+    fun tearDown() {
+        web.shutdown()
+    }
+
+    private fun params(path: String = "/index.m3u8", connections: Int = 3) = HlsDownloader.Params(
+        playlistUrl = web.url(path).toString(),
+        target = { FileTarget.open(part) },
+        meta = metaFile,
+        connections = connections,
+    )
+
+    private fun joined(list: List<ByteArray>) = list.fold(ByteArray(0)) { a, b -> a + b }
+
+    @Test
+    fun joinsThePiecesInOrder() = runBlocking {
+        var lastDone = 0L
+        val result = downloader.download(params()) { done, _, _ -> lastDone = done }
+        assertArrayEquals(joined(pieces), part.readBytes())
+        assertEquals(joined(pieces).size.toLong(), result.totalBytes)
+        assertEquals(result.totalBytes, lastDone)
+        assertFalse("resume data is removed", metaFile.exists())
+        assertEquals("only the output file remains", listOf(part), tmp.root.walkTopDown().filter { it.isFile }.toList())
+    }
+
+    @Test
+    fun picksTheBestQualityWhenGivenAMasterPlaylist() = runBlocking {
+        downloader.download(params(path = "/master.m3u8")) { _, _, _ -> }
+        assertArrayEquals(joined(pieces), part.readBytes())
+        assertFalse(requested.contains("/low.m3u8"))
+    }
+
+    @Test
+    fun decryptsAes128Pieces() = runBlocking {
+        playlist = mediaPlaylist(extra = "#EXT-X-MEDIA-SEQUENCE:7\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\"\n")
+        // Without an IV in the playlist, the vector is the piece's sequence number.
+        served = pieces.mapIndexed { i, plain ->
+            val iv = ByteArray(16).also { it[15] = (7 + i).toByte() }
+            Cipher.getInstance("AES/CBC/PKCS5Padding").run {
+                init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
+                doFinal(plain)
+            }
+        }
+        downloader.download(params()) { _, _, _ -> }
+        assertArrayEquals(joined(pieces), part.readBytes())
+    }
+
+    @Test
+    fun resumesFromTheNextPieceOnTheSameFile() = runBlocking {
+        pieceDelayMs = 250
+        val p = params(connections = 2)
+        val job = async(start = CoroutineStart.UNDISPATCHED) { downloader.download(p) { _, _, _ -> } }
+        delay(1100)
+        withTimeout(4000) { job.cancelAndJoin() }
+        assertTrue("a pause leaves resume data", metaFile.exists())
+        assertTrue("resume data is tiny", metaFile.length() < 1024)
+
+        pieceDelayMs = 0
+        requested.clear()
+        downloader.download(p) { _, _, _ -> }
+
+        assertArrayEquals(joined(pieces), part.readBytes())
+        val fetchedAgain = requested.count { it.startsWith("/seg") }
+        assertTrue("fetched $fetchedAgain of $pieceCount pieces again", fetchedAgain < pieceCount)
+    }
+
+    @Test
+    fun liveStreamsAreRefused() {
+        playlist = mediaPlaylist(ended = false)
+        val error = runCatching { runBlocking { downloader.download(params()) { _, _, _ -> } } }.exceptionOrNull()
+        assertTrue("got $error", error is HlsDownloader.UnsupportedStreamException)
+        assertFalse("nothing is created for a refused stream", part.exists())
+    }
+
+    @Test
+    fun missingPlaylistIsAnHttpError() {
+        val error = runCatching { runBlocking { downloader.download(params(path = "/nope.m3u8")) { _, _, _ -> } } }.exceptionOrNull()
+        assertTrue("got $error", error is SegmentedDownloader.HttpStatusException)
+    }
+
+    @Test
+    fun theVectorComesFromThePlaylistWhenItGivesOne() {
+        val p = HlsPlaylist.parse(
+            "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\",IV=0xAB\n#EXTINF:6,\na.ts\n#EXT-X-ENDLIST",
+            "https://x.example.com/p.m3u8",
+        ) as HlsPlaylist.Media
+        val iv = HlsDownloader.ivFor(p, 3)
+        assertEquals(0xAB.toByte(), iv[15])
+        assertEquals(0.toByte(), iv[0])
+    }
+}
