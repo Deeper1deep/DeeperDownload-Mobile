@@ -20,11 +20,7 @@ import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.io.RandomAccessFile
-import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -44,9 +40,9 @@ class SegmentedDownloader(private val client: OkHttpClient) {
 
     data class Params(
         val url: String,
-        /** Where the file is assembled. */
-        val part: File,
-        /** Resume bookkeeping for [part]. */
+        /** Opens the file being written. Called once the server has answered, so a bad link creates nothing. */
+        val target: () -> DownloadTarget,
+        /** Small bookkeeping file for resuming; it holds progress numbers only, never file data. */
         val meta: File,
         val connections: Int,
         /** ETag or Last-Modified saved from an earlier attempt. */
@@ -65,11 +61,10 @@ class SegmentedDownloader(private val client: OkHttpClient) {
     private data class Probe(val ranged: Boolean, val total: Long, val validator: String?)
 
     suspend fun download(p: Params, onProgress: (done: Long, total: Long, connections: Int) -> Unit): Result {
-        p.part.parentFile?.mkdirs()
         val probe = probe(p)
         if (probe.total == 0L) {
             p.meta.delete()
-            FileOutputStream(p.part, false).close()
+            p.target().use { it.setLength(0) }
             return Result(0, true, 0, probe.validator)
         }
         if (probe.ranged && probe.total > 0) {
@@ -124,14 +119,15 @@ class SegmentedDownloader(private val client: OkHttpClient) {
             val buf = ByteArray(BUFFER_SIZE)
             var done = 0L
             var lastReport = 0L
-            FileOutputStream(p.part, false).use { out ->
+            p.target().use { out ->
+                out.setLength(0)
                 val input = body.byteStream()
                 onProgress(0, length, 1)
                 while (true) {
                     val n = input.read(buf)
                     if (n < 0) break
                     throttle(p.limiters, n, job)
-                    out.write(buf, 0, n)
+                    out.write(buf, n, done)
                     done += n
                     val now = System.nanoTime()
                     if (now - lastReport > REPORT_INTERVAL_NS) {
@@ -162,18 +158,18 @@ class SegmentedDownloader(private val client: OkHttpClient) {
         fun downloaded(): Long = (0 until count).sumOf { done.get(it) }
     }
 
-    private fun loadOrCreate(p: Params, probe: Probe): MetaState {
-        loadMeta(p, probe)?.let { return it }
-        p.part.delete()
+    private fun loadOrCreate(p: Params, probe: Probe, target: DownloadTarget): MetaState {
+        loadMeta(p, probe, target)?.let { return it }
         p.meta.delete()
-        RandomAccessFile(p.part, "rw").use { it.setLength(probe.total) }
+        target.setLength(0)
+        target.setLength(probe.total)
         val chunkSize = ChunkPlan.chunkSize(probe.total, p.connections)
         val count = ChunkPlan.chunkCount(probe.total, chunkSize)
         return MetaState(probe.total, chunkSize, probe.validator, AtomicLongArray(count))
     }
 
-    private fun loadMeta(p: Params, probe: Probe): MetaState? {
-        if (!p.meta.exists() || !p.part.exists() || p.part.length() != probe.total) return null
+    private fun loadMeta(p: Params, probe: Probe, target: DownloadTarget): MetaState? {
+        if (!p.meta.exists() || target.length() != probe.total) return null
         return try {
             val json = JSONObject(p.meta.readText())
             if (json.getInt("v") != META_VERSION || json.getLong("total") != probe.total) return null
@@ -211,7 +207,16 @@ class SegmentedDownloader(private val client: OkHttpClient) {
     }
 
     private suspend fun segmented(p: Params, probe: Probe, onProgress: (Long, Long, Int) -> Unit): Result {
-        val state = loadOrCreate(p, probe)
+        val target = p.target()
+        try {
+            return segmentedInto(target, p, probe, onProgress)
+        } finally {
+            runCatching { target.close() }
+        }
+    }
+
+    private suspend fun segmentedInto(target: DownloadTarget, p: Params, probe: Probe, onProgress: (Long, Long, Int) -> Unit): Result {
+        val state = loadOrCreate(p, probe, target)
         val total = state.total
         val pending = ConcurrentLinkedQueue<Int>()
         for (i in 0 until state.count) if (state.done.get(i) < state.size(i)) pending.add(i)
@@ -219,8 +224,7 @@ class SegmentedDownloader(private val client: OkHttpClient) {
         val active = AtomicInteger(0)
         val workers = minOf(p.connections.coerceIn(1, ChunkPlan.MAX_CONNECTIONS), pending.size)
 
-        RandomAccessFile(p.part, "rw").use { raf ->
-            val channel = raf.channel
+        run {
             try {
                 coroutineScope {
                     val ticker = launch {
@@ -233,7 +237,7 @@ class SegmentedDownloader(private val client: OkHttpClient) {
                         while (isActive) {
                             delay(META_SAVE_MS)
                             withContext(Io.dispatcher) {
-                                channel.force(false)
+                                target.sync()
                                 saveMeta(p, state)
                             }
                         }
@@ -243,7 +247,7 @@ class SegmentedDownloader(private val client: OkHttpClient) {
                             val buf = ByteArray(BUFFER_SIZE)
                             while (true) {
                                 val index = pending.poll() ?: break
-                                downloadChunk(index, p, probe, state, channel, buf, downloaded, active)
+                                downloadChunk(index, p, probe, state, target, buf, downloaded, active)
                             }
                         }
                     }
@@ -256,7 +260,7 @@ class SegmentedDownloader(private val client: OkHttpClient) {
                 }
             } finally {
                 withContext(NonCancellable + Io.dispatcher) {
-                    runCatching { channel.force(false) }
+                    runCatching { target.sync() }
                     runCatching { saveMeta(p, state) }
                 }
             }
@@ -275,7 +279,7 @@ class SegmentedDownloader(private val client: OkHttpClient) {
         p: Params,
         probe: Probe,
         state: MetaState,
-        channel: FileChannel,
+        target: DownloadTarget,
         buf: ByteArray,
         downloaded: AtomicLong,
         active: AtomicInteger,
@@ -286,7 +290,7 @@ class SegmentedDownloader(private val client: OkHttpClient) {
             try {
                 active.incrementAndGet()
                 try {
-                    fetchRange(index, p, probe, state, channel, buf, downloaded)
+                    fetchRange(index, p, probe, state, target, buf, downloaded)
                 } finally {
                     active.decrementAndGet()
                 }
@@ -311,7 +315,7 @@ class SegmentedDownloader(private val client: OkHttpClient) {
         p: Params,
         probe: Probe,
         state: MetaState,
-        channel: FileChannel,
+        target: DownloadTarget,
         buf: ByteArray,
         downloaded: AtomicLong,
     ) {
@@ -335,19 +339,13 @@ class SegmentedDownloader(private val client: OkHttpClient) {
                 val n = input.read(buf, 0, want)
                 if (n < 0) throw IOException("Connection closed early")
                 throttle(p.limiters, n, job)
-                writeFully(channel, buf, n, pos)
+                target.write(buf, n, pos)
                 pos += n
                 state.done.addAndGet(index, n.toLong())
                 downloaded.addAndGet(n.toLong())
                 if (!job.isActive) throw CancellationException("cancelled")
             }
         }
-    }
-
-    private fun writeFully(channel: FileChannel, buf: ByteArray, n: Int, position: Long) {
-        val bb = ByteBuffer.wrap(buf, 0, n)
-        var pos = position
-        while (bb.hasRemaining()) pos += channel.write(bb, pos)
     }
 
     /** Waits as long as the speed limits require, in short slices so pausing stays instant. */

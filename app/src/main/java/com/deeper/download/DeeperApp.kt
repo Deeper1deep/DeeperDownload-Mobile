@@ -26,14 +26,14 @@ class DeeperApp : Application() {
         settings = SettingsRepository(this)
         applyTheme(settings.settings.value.theme)
         notifier = Notifier(this)
-        val partDir = File(getExternalFilesDir(null) ?: filesDir, "parts")
+        val partDir = File(getExternalFilesDir(null) ?: filesDir, "progress")
         engine = DownloadEngine(
             settings = settings,
             saver = FileSaver(this),
             network = NetworkMonitor(this),
             notifier = notifier,
             store = DownloadStore(File(filesDir, "downloads.json")),
-            partDir = partDir,
+            metaDir = partDir,
             startService = { DownloadService.start(this) },
         )
     }

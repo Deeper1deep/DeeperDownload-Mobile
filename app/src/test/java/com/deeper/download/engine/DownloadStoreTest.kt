@@ -26,6 +26,7 @@ class DownloadStoreTest {
         connections = 16,
         speedLimitBps = 1024,
         createdAt = 123,
+        targetRef = "content://media/external/downloads/42",
         events = listOf(DownloadEvent(1, DownloadEvent.ADDED), DownloadEvent(2, DownloadEvent.FAILED, "http:500")),
         speedBps = 999,
         activeConnections = 5,

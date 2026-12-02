@@ -48,6 +48,7 @@ class DownloadStore(private val file: File) {
         i.errorCode?.let { o.put("errorCode", it) }
         i.validator?.let { o.put("validator", it) }
         i.resumable?.let { o.put("resumable", it) }
+        i.targetRef?.let { o.put("targetRef", it) }
         i.savedUri?.let { o.put("savedUri", it) }
         i.savedPath?.let { o.put("savedPath", it) }
         val events = JSONArray()
@@ -82,6 +83,7 @@ class DownloadStore(private val file: File) {
             connections = o.optInt("connections", 16),
             speedLimitBps = o.optLong("speedLimitBps", 0),
             createdAt = o.getLong("createdAt"),
+            targetRef = o.optString("targetRef").takeIf { it.isNotEmpty() },
             savedUri = o.optString("savedUri").takeIf { it.isNotEmpty() },
             savedPath = o.optString("savedPath").takeIf { it.isNotEmpty() },
             events = events,

@@ -8,6 +8,7 @@ import com.deeper.download.engine.DownloadEvent
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
 import com.deeper.download.engine.DownloadStore
+import com.deeper.download.engine.DownloadTarget
 import com.deeper.download.engine.Http
 import com.deeper.download.engine.Io
 import com.deeper.download.engine.SegmentedDownloader
@@ -44,7 +45,7 @@ class DownloadEngine(
     private val network: NetworkMonitor,
     private val notifier: Notifier,
     private val store: DownloadStore,
-    private val partDir: File,
+    private val metaDir: File,
     private val startService: () -> Unit,
     client: OkHttpClient = Http.newClient(),
 ) {
@@ -69,7 +70,7 @@ class DownloadEngine(
     private val lastId = AtomicLong(0)
 
     init {
-        partDir.mkdirs()
+        metaDir.mkdirs()
         val restored = store.load().map(::restore)
         lastId.set(restored.maxOfOrNull { it.id } ?: 0)
         _items.value = restored
@@ -167,11 +168,15 @@ class DownloadEngine(
                 val job = synchronized(this@DownloadEngine) { jobs[id] }
                 _items.update { list -> list.filterNot { it.id == id } }
                 job?.cancelAndJoin()
-                partFile(id).delete()
                 metaFile(id).delete()
                 itemLimiters.remove(id)
+                // A half-written file is useless, so it always goes; a finished one only when asked.
+                val unfinished = item.targetRef
                 val saved = item.savedUri
-                if (deleteFile && saved != null) withContext(Io.dispatcher) { saver.delete(saved) }
+                withContext(Io.dispatcher) {
+                    if (unfinished != null) saver.delete(unfinished)
+                    if (deleteFile && saved != null) saver.delete(saved)
+                }
             }
             markDirty()
             pump()
@@ -283,13 +288,34 @@ class DownloadEngine(
         }
     }
 
+    /** The file this download writes into; created on first use and remembered so a resume reuses it. */
+    private fun openTarget(id: Long): DownloadTarget {
+        try {
+            val item = get(id) ?: throw IOException("Download was removed")
+            val existing = item.targetRef
+            if (existing != null) {
+                try {
+                    return saver.open(existing)
+                } catch (e: IOException) {
+                    // The user deleted the half-written file: start again with a fresh one.
+                    metaFile(id).delete()
+                    update(id) { it.copy(targetRef = null, downloadedBytes = 0) }
+                }
+            }
+            val created = saver.create(item.fileName, item.mimeType, item.category, settings.settings.value.folderPerType)
+            update(id) { it.copy(targetRef = created.ref, savedPath = created.displayPath) }
+            return saver.open(created.ref)
+        } catch (e: IOException) {
+            throw StorageException(e)
+        }
+    }
+
     private suspend fun transfer(id: Long) {
         val start = get(id) ?: return
-        val part = partFile(id)
         val meta = metaFile(id)
 
-        val assembled = start.totalBytes > 0 && start.downloadedBytes == start.totalBytes &&
-            part.length() == start.totalBytes && !meta.exists()
+        val assembled = start.targetRef != null && start.totalBytes > 0 && start.downloadedBytes == start.totalBytes &&
+            !meta.exists() && saver.length(start.targetRef) == start.totalBytes
         if (!assembled) {
             val limiter = itemLimiters.getOrPut(id) { RateLimiter(start.speedLimitBps) }
             val meter = SpeedMeter()
@@ -297,7 +323,7 @@ class DownloadEngine(
             val result = downloader.download(
                 SegmentedDownloader.Params(
                     url = start.url,
-                    part = part,
+                    target = { openTarget(id) },
                     meta = meta,
                     connections = start.connections,
                     validator = start.validator,
@@ -336,18 +362,21 @@ class DownloadEngine(
 
         update(id) { it.copy(status = DownloadStatus.SAVING, speedBps = 0, activeConnections = 0) }
         val current = get(id) ?: return
+        val ref = current.targetRef ?: throw StorageException(IOException("No target file"))
         val saved = try {
-            withContext(Io.dispatcher) {
-                saver.save(part, current.fileName, current.mimeType, current.category, settings.settings.value.folderPerType)
-            }
+            withContext(Io.dispatcher) { saver.finish(ref, current.fileName, current.mimeType) }
         } catch (e: IOException) {
             throw StorageException(e)
         }
-        part.delete()
         meta.delete()
         update(id) {
-            it.copy(status = DownloadStatus.COMPLETED, savedUri = saved.uri, savedPath = saved.displayPath, errorCode = null)
-                .withEvent(DownloadEvent.COMPLETED)
+            it.copy(
+                status = DownloadStatus.COMPLETED,
+                targetRef = null,
+                savedUri = saved.uri,
+                savedPath = saved.displayPath,
+                errorCode = null,
+            ).withEvent(DownloadEvent.COMPLETED)
         }
         get(id)?.let { notifier.completed(it) }
     }
@@ -384,8 +413,7 @@ class DownloadEngine(
         }
     }
 
-    private fun partFile(id: Long) = File(partDir, "$id.part")
-    private fun metaFile(id: Long) = File(partDir, "$id.meta")
+    private fun metaFile(id: Long) = File(metaDir, "$id.meta")
 
     /** After a restart nothing is really running, so unfinished work goes back to the queue. */
     private fun restore(item: DownloadItem): DownloadItem = when (item.status) {

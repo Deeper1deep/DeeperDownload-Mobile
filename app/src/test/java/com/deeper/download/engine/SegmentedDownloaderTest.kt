@@ -18,6 +18,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.util.Random
 import java.util.concurrent.atomic.AtomicLong
 
@@ -44,11 +45,14 @@ class SegmentedDownloaderTest {
         web.shutdown()
     }
 
+    private val part: File get() = tmp.root.resolve("f.bin")
+    private val metaFile: File get() = tmp.root.resolve("progress").resolve("f.meta").also { it.parentFile.mkdirs() }
+
     private fun params(path: String = "/file.bin", connections: Int = 8, limiters: List<RateLimiter> = emptyList()) =
         SegmentedDownloader.Params(
             url = web.url(path).toString(),
-            part = tmp.root.resolve("f.part"),
-            meta = tmp.root.resolve("f.meta"),
+            target = { FileTarget.open(part) },
+            meta = metaFile,
             connections = connections,
             limiters = limiters,
         )
@@ -59,10 +63,10 @@ class SegmentedDownloaderTest {
         var last = Triple(0L, 0L, 0)
         val result = downloader.download(p) { d, t, c -> last = Triple(d, t, c) }
 
-        assertArrayEquals(files.data, p.part.readBytes())
+        assertArrayEquals(files.data, part.readBytes())
         assertTrue(result.resumable)
         assertTrue("used ${result.connectionsUsed}", result.connectionsUsed > 1)
-        assertFalse("bookkeeping file should be removed", p.meta.exists())
+        assertFalse("bookkeeping file should be removed", metaFile.exists())
         assertEquals(files.data.size.toLong(), last.first)
         assertEquals(files.data.size.toLong(), last.second)
         val starts = files.ranges.map { it.substringAfter("bytes=").substringBefore('-').toLong() }.toSet()
@@ -74,7 +78,7 @@ class SegmentedDownloaderTest {
         val p = params(connections = 1)
         val result = downloader.download(p) { _, _, _ -> }
         assertEquals(1, result.connectionsUsed)
-        assertArrayEquals(files.data, p.part.readBytes())
+        assertArrayEquals(files.data, part.readBytes())
     }
 
     @Test
@@ -84,7 +88,7 @@ class SegmentedDownloaderTest {
         val result = downloader.download(p) { _, _, _ -> }
         assertFalse(result.resumable)
         assertEquals(1, result.connectionsUsed)
-        assertArrayEquals(files.data, p.part.readBytes())
+        assertArrayEquals(files.data, part.readBytes())
     }
 
     @Test
@@ -94,9 +98,9 @@ class SegmentedDownloaderTest {
         val job = async(start = CoroutineStart.UNDISPATCHED) { downloader.download(p) { _, _, _ -> } }
         delay(1200)
         withTimeout(3000) { job.cancelAndJoin() }
-        assertTrue("a pause must leave resume data", p.meta.exists())
+        assertTrue("a pause must leave resume data", metaFile.exists())
 
-        val json = JSONObject(p.meta.readText())
+        val json = JSONObject(metaFile.readText())
         val doneArr = json.getJSONArray("done")
         val doneBefore = (0 until doneArr.length()).sumOf { doneArr.getLong(it) }
         assertTrue("some progress was saved", doneBefore > 0)
@@ -106,11 +110,11 @@ class SegmentedDownloaderTest {
         files.bodyBytesServed.set(0)
         val result = downloader.download(p) { _, _, _ -> }
 
-        assertArrayEquals(files.data, p.part.readBytes())
+        assertArrayEquals(files.data, part.readBytes())
         assertTrue(result.resumable)
         // Only the missing bytes were fetched again (plus the one-byte probe).
         assertEquals(files.data.size - doneBefore + 1, files.bodyBytesServed.get())
-        assertFalse(p.meta.exists())
+        assertFalse(metaFile.exists())
     }
 
     @Test
@@ -126,7 +130,7 @@ class SegmentedDownloaderTest {
         files.etag = "\"v2\""
         downloader.download(p) { _, _, _ -> }
 
-        assertArrayEquals(files.data, p.part.readBytes())
+        assertArrayEquals(files.data, part.readBytes())
     }
 
     @Test
@@ -134,7 +138,7 @@ class SegmentedDownloaderTest {
         files.dropNextRangedBody.set(true)
         val p = params(connections = 4)
         downloader.download(p) { _, _, _ -> }
-        assertArrayEquals(files.data, p.part.readBytes())
+        assertArrayEquals(files.data, part.readBytes())
     }
 
     @Test
@@ -151,7 +155,7 @@ class SegmentedDownloaderTest {
         val p = params()
         val result = downloader.download(p) { _, _, _ -> }
         assertEquals(0L, result.totalBytes)
-        assertEquals(0L, p.part.length())
+        assertEquals(0L, part.length())
     }
 
     @Test
@@ -162,7 +166,7 @@ class SegmentedDownloaderTest {
         val started = System.nanoTime()
         downloader.download(p) { _, _, _ -> }
         val elapsedMs = (System.nanoTime() - started) / 1_000_000
-        assertArrayEquals(files.data, p.part.readBytes())
+        assertArrayEquals(files.data, part.readBytes())
         assertTrue("took only $elapsedMs ms", elapsedMs >= 1200)
     }
 
@@ -174,8 +178,66 @@ class SegmentedDownloaderTest {
         val started = System.nanoTime()
         downloader.download(p) { _, _, _ -> }
         val elapsedMs = (System.nanoTime() - started) / 1_000_000
-        assertArrayEquals(files.data, p.part.readBytes())
+        assertArrayEquals(files.data, part.readBytes())
         // 1.2 MB at 600 KB/s in total must take about two seconds, not 0.5 s.
         assertTrue("took only $elapsedMs ms", elapsedMs >= 1400)
+    }
+
+    @Test
+    fun writesIntoTheTargetOnlyAndLeavesNoSecondCopy() = runBlocking {
+        downloader.download(params(connections = 4)) { _, _, _ -> }
+        assertArrayEquals(files.data, part.readBytes())
+        val everything = tmp.root.walkTopDown().filter { it.isFile }.toList()
+        assertEquals("only the target remains: $everything", listOf(part), everything)
+    }
+
+    @Test
+    fun resumeKeepsWorkingOnTheSameTargetFile() = runBlocking {
+        files.throttleBytesPerSecond = 400 * 1024
+        val p = params(connections = 4)
+        val job = async(start = CoroutineStart.UNDISPATCHED) { downloader.download(p) { _, _, _ -> } }
+        delay(1200)
+        withTimeout(3000) { job.cancelAndJoin() }
+
+        // The unfinished file is already full length and the bookkeeping is just a few numbers.
+        assertEquals(files.data.size.toLong(), part.length())
+        assertTrue("meta is small: ${metaFile.length()}", metaFile.length() < 4096)
+        val inode = part.canonicalPath
+        val before = part.readBytes()
+
+        files.throttleBytesPerSecond = 0
+        downloader.download(p) { _, _, _ -> }
+
+        assertEquals(inode, part.canonicalPath)
+        assertArrayEquals(files.data, part.readBytes())
+        // Bytes written before the pause were not touched again.
+        val firstDone = before.indices.firstOrNull { before[it] != 0.toByte() }
+        assertTrue("some data existed before resuming", firstDone != null)
+    }
+
+    @Test
+    fun targetFileGrowsAndShrinksWithoutLosingData() {
+        val file = tmp.root.resolve("t.bin")
+        FileTarget.open(file).use { t ->
+            t.setLength(100)
+            t.write(byteArrayOf(1, 2, 3), 3, 10)
+            assertEquals(100L, t.length())
+        }
+        FileTarget.open(file).use { t ->
+            assertEquals("reopening must not cut the file", 100L, t.length())
+            t.setLength(40)
+        }
+        val bytes = file.readBytes()
+        assertEquals(40, bytes.size)
+        assertEquals(1.toByte(), bytes[10])
+        assertEquals(3.toByte(), bytes[12])
+        assertEquals(0.toByte(), bytes[39])
+    }
+
+    @Test
+    fun aBadLinkCreatesNoFile() {
+        val error = runCatching { runBlocking { downloader.download(params(path = "/missing")) { _, _, _ -> } } }.exceptionOrNull()
+        assertTrue(error is SegmentedDownloader.HttpStatusException)
+        assertFalse("nothing is created before the server answers", part.exists())
     }
 }

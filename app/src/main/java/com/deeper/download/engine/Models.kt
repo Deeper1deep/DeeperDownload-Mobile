@@ -39,6 +39,8 @@ data class DownloadItem(
     /** 0 = no per-file limit. */
     val speedLimitBps: Long = 0,
     val createdAt: Long,
+    /** Where the file is being written right now: a pending MediaStore entry or a file. Becomes [savedUri] when done. */
+    val targetRef: String? = null,
     val savedUri: String? = null,
     /** Human-readable place the finished file lives, for the details screen. */
     val savedPath: String? = null,
