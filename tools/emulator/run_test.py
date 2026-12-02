@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Drives the installed app on an emulator with adb + uiautomator and checks the browser flow.
+Usage: run_test.py <out_dir> <media_dir>
+Writes screenshots, ui dumps and report.md into <out_dir>. Exits 1 if any step failed."""
+import re, subprocess, sys, time, os, traceback
+import xml.etree.ElementTree as ET
+
+OUT, MEDIA = sys.argv[1], sys.argv[2]
+PKG = "com.deeper.download"
+os.makedirs(OUT, exist_ok=True)
+results = []
+
+def adb(*a, check=True, timeout=60):
+    r = subprocess.run(["adb", *a], capture_output=True, timeout=timeout)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"adb {' '.join(a)} failed: {r.stderr.decode(errors='ignore')[:300]}")
+    return r.stdout
+
+def shell(cmd, **k):
+    return adb("shell", cmd, **k).decode(errors="ignore")
+
+def shot(name):
+    data = adb("exec-out", "screencap", "-p")
+    with open(os.path.join(OUT, f"{name}.png"), "wb") as f:
+        f.write(data)
+
+def dump():
+    shell("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1", check=False)
+    xml = adb("exec-out", "cat", "/sdcard/ui.xml", check=False).decode(errors="ignore")
+    try:
+        return ET.fromstring(xml)
+    except Exception:
+        return None
+
+def nodes(root):
+    if root is None:
+        return []
+    out = []
+    for n in root.iter("node"):
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
+        if not m:
+            continue
+        x1, y1, x2, y2 = map(int, m.groups())
+        out.append({"text": n.get("text", ""), "desc": n.get("content-desc", ""), "cx": (x1 + x2) // 2, "cy": (y1 + y2) // 2, "y": y1})
+    return out
+
+def find_all(root, pattern, exact=False):
+    p = pattern.lower()
+    res = []
+    for n in nodes(root):
+        for v in (n["text"], n["desc"]):
+            v = v.lower()
+            if (v == p) if exact else (p in v and v):
+                res.append(n)
+                break
+    return sorted(res, key=lambda n: (n["y"], n["cx"]))
+
+def wait_for(pattern, timeout=40, exact=False, count=1):
+    end = time.time() + timeout
+    while time.time() < end:
+        root = dump()
+        found = find_all(root, pattern, exact)
+        if len(found) >= count:
+            return found
+        time.sleep(1.5)
+    raise AssertionError(f"'{pattern}' (x{count}) did not appear within {timeout}s")
+
+def tap(n):
+    shell(f"input tap {n['cx']} {n['cy']}")
+
+def step(name, fn):
+    t = time.time()
+    try:
+        fn()
+        results.append((name, True, f"{time.time()-t:.0f}s"))
+        print("PASS", name)
+    except Exception as e:
+        results.append((name, False, str(e)[:300]))
+        print("FAIL", name, e)
+        traceback.print_exc()
+        try:
+            shot("FAIL_" + re.sub(r"\W+", "_", name))
+            root = dump()
+            if root is not None:
+                with open(os.path.join(OUT, "FAIL_" + re.sub(r"\W+", "_", name) + ".xml"), "w") as f:
+                    f.write(ET.tostring(root, encoding="unicode"))
+        except Exception:
+            pass
+
+def device_files():
+    out = shell("find /sdcard/Download/Deeper -type f 2>/dev/null; true", check=False)
+    files = {}
+    for path in out.split():
+        size = shell(f"stat -c %s '{path}'", check=False).strip()
+        if size.isdigit():
+            files[path] = int(size)
+    return files
+
+def wait_for_file(suffix, size, timeout=90):
+    end = time.time() + timeout
+    seen = {}
+    while time.time() < end:
+        seen = device_files()
+        for p, s in seen.items():
+            if p.lower().endswith(suffix) and not os.path.basename(p).startswith(".") and s == size:
+                return p
+        time.sleep(2)
+    raise AssertionError(f"no {suffix} file of {size} bytes in Download/Deeper; saw {seen}")
+
+mp4_size = os.path.getsize(os.path.join(MEDIA, "clip.mp4"))
+hls_dir = os.path.join(MEDIA, "hls", "q480")
+hls_size = sum(os.path.getsize(os.path.join(hls_dir, f)) for f in os.listdir(hls_dir) if f.endswith(".ts"))
+BASE = "http://10.0.2.2:8080/index.html"
+
+def launch():
+    adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS", check=False)
+    shell(f"am force-stop {PKG}")
+    shell("logcat -c", check=False)
+    shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1")
+    wait_for("Downloads", 40)
+    time.sleep(2)
+    shot("01_downloads")
+
+def tabs():
+    for i, (label, name) in enumerate([("Browser", "02_browser"), ("Torrent", "03_torrent"), ("Settings", "04_settings"), ("Downloads", "05_downloads_again")]):
+        tap(wait_for(label, 20, exact=True)[-1])
+        time.sleep(1.5)
+        shot(name)
+
+def open_page():
+    tap(wait_for("Browser", 20, exact=True)[-1])
+    hint = wait_for("Search or type an address", 20)[0]
+    tap(hint)
+    time.sleep(1)
+    shell("input text '" + BASE + "'")
+    shell("input keyevent 66")
+    wait_for("Download detected media", 60)
+    time.sleep(1)
+    shot("06_browser_page_with_fab")
+
+def media_sheet():
+    tap(wait_for("Download detected media", 20)[0])
+    wait_for("Media on this page", 20)
+    # one button for the mp4 and one per HLS quality
+    wait_for("Download", 60, exact=True, count=3)
+    time.sleep(1)
+    shot("07_media_sheet")
+    root = dump()
+    assert find_all(root, "clip.mp4"), "clip.mp4 is not listed"
+    assert find_all(root, "HLS stream"), "HLS stream is not listed"
+    assert find_all(root, "Choose quality"), "quality choice is not shown"
+    assert find_all(root, "480p") and find_all(root, "240p"), "HLS qualities are not shown"
+
+def download_mp4():
+    buttons = wait_for("Download", 20, exact=True, count=3)
+    tap(buttons[0])
+    time.sleep(2)
+    shot("08_after_mp4_tap")
+    p = wait_for_file(".mp4", mp4_size)
+    print("mp4 saved at", p)
+
+def download_hls():
+    tap(wait_for("Browser", 20, exact=True)[-1])
+    root = dump()
+    if not find_all(root, "Media on this page"):
+        tap(wait_for("Download detected media", 20)[0])
+    buttons = wait_for("Download", 40, exact=True, count=3)
+    tap(buttons[1])  # best quality (480p) comes first among the stream's levels
+    time.sleep(2)
+    shot("09_after_hls_tap")
+    p = wait_for_file(".ts", hls_size, timeout=120)
+    print("hls saved at", p)
+
+def downloads_list():
+    tap(wait_for("Downloads", 20, exact=True)[-1])
+    wait_for("clip", 20)
+    time.sleep(1)
+    shot("10_downloads_list")
+
+def protection():
+    tap(wait_for("Browser", 20, exact=True)[-1])
+    tap(wait_for("Protection", 20)[0])
+    wait_for("Filter lists", 20)
+    time.sleep(1)
+    shot("11_protection_sheet")
+
+step("launch app", launch)
+step("walk the four tabs", tabs)
+step("open test page, detection button appears", open_page)
+step("media sheet lists mp4 + HLS qualities", media_sheet)
+step("mp4 download lands in Download/Deeper with right size", download_mp4)
+step("HLS download lands in Download/Deeper with right size", download_hls)
+step("downloads list shows the files", downloads_list)
+step("protection sheet opens", protection)
+
+with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
+    f.write(adb("logcat", "-d", check=False))
+with open(os.path.join(OUT, "device_files.txt"), "w") as f:
+    f.write(repr(device_files()))
+lines = ["| step | result | detail |", "|---|---|---|"]
+for n, ok, d in results:
+    lines.append(f"| {n} | {'PASS' if ok else 'FAIL'} | {d if not ok else d} |")
+with open(os.path.join(OUT, "report.md"), "w") as f:
+    f.write("\n".join(lines) + "\n")
+print("\n".join(lines))
+sys.exit(0 if all(ok for _, ok, _ in results) else 1)
