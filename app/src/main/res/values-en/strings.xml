@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="whats_new_title">What\'s New</string>
-    <string name="whats_new_dismiss">Got it</string>
-    <string name="whats_new_empty">No changelog yet.</string>
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_start">Get started</string>
@@ -294,6 +291,9 @@
     <string name="browser_text_zoom">Text zoom</string>
     <string name="browser_link_copied">Link copied</string>
     <string name="media_title">Media on this page</string>
+    <string name="whats_new_title">What\'s New</string>
+    <string name="whats_new_dismiss">Got it</string>
+    <string name="whats_new_empty">No changelog yet.</string>
     <string name="media_download_button">Download detected media</string>
     <string name="media_empty">No media found yet. Play the video or scroll the page, then check again.</string>
     <string name="media_kind_video">Video</string>
