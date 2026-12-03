@@ -291,6 +291,7 @@
     <string name="browser_text_zoom">Масштаб текста</string>
     <string name="browser_link_copied">Ссылка скопирована</string>
     <string name="media_title">Медиа на странице</string>
+    <string name="quick_links_title">Быстрые ссылки</string>
     <string name="media_download_button">Скачать найденное</string>
     <string name="media_empty">Пока ничего нет. Запустите видео или прокрутите страницу и проверьте снова.</string>
     <string name="media_kind_video">Видео</string>
@@ -361,5 +362,4 @@
     <string name="browser_bookmarks_empty">Закладок пока нет</string>
     <string name="browser_clear_history">Очистить историю</string>
     <string name="browser_remove_bookmark">Удалить закладку</string>
-    <string name="quick_links_title">Быстрые ссылки</string>
 </resources>
