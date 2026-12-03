@@ -413,6 +413,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Re-probes every item in [items] (the media sheet's Refresh). */
+    fun refreshInfo(items: List<DetectedMedia>) {
+        items.forEach { started.remove(it.url) }
+        items.forEach { ensureInfo(it) }
+    }
+
     /** Lets the user try again after a failure. */
     fun retry(media: DetectedMedia) {
         started.remove(media.url)
