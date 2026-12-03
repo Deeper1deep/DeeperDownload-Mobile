@@ -146,6 +146,8 @@ fun BrowserScreen(
     var showProtection by rememberSaveable { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showBookmarks by rememberSaveable { mutableStateOf(false) }
+    var showHistoryManager by rememberSaveable { mutableStateOf(false) }
+    var showBookmarksManager by rememberSaveable { mutableStateOf(false) }
     var showTabs by rememberSaveable { mutableStateOf(false) }
     var showZoom by remember { mutableStateOf(false) }
     var findOpen by remember { mutableStateOf(false) }
@@ -304,6 +306,7 @@ fun BrowserScreen(
             vm = vm,
             onDismiss = { showHistory = false },
             onOpen = { url -> showHistory = false; vm.openEntry(url) },
+            onManage = { showHistory = false; showHistoryManager = true },
         )
     }
     if (showBookmarks) {
@@ -311,6 +314,21 @@ fun BrowserScreen(
             vm = vm,
             onDismiss = { showBookmarks = false },
             onOpen = { url -> showBookmarks = false; vm.openEntry(url) },
+            onManage = { showBookmarks = false; showBookmarksManager = true },
+        )
+    }
+    if (showHistoryManager) {
+        HistoryManagerSheet(
+            vm = vm,
+            onDismiss = { showHistoryManager = false },
+            onOpen = { url -> showHistoryManager = false; vm.openEntry(url) },
+        )
+    }
+    if (showBookmarksManager) {
+        BookmarksManagerSheet(
+            vm = vm,
+            onDismiss = { showBookmarksManager = false },
+            onOpen = { url -> showBookmarksManager = false; vm.openEntry(url) },
         )
     }
     if (showTabs) {
