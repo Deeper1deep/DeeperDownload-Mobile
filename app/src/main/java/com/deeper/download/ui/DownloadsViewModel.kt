@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.deeper.download.deeperApp
 import com.deeper.download.core.FileCategory
+import com.deeper.download.core.isDuplicateDownload
 import com.deeper.download.core.isValidLink
 import com.deeper.download.engine.Analysis
 import com.deeper.download.engine.AnalysisException
@@ -145,5 +146,36 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
     fun start(candidates: List<Candidate>, nameOverride: String?) {
         engine.add(candidates, nameOverride)
         resetAdd()
+    }
+
+    // ---- Duplicate warning and batch import ----
+
+    /** True when [url] is already in the downloads list (spelling differences count as the same link). */
+    fun isDuplicate(url: String): Boolean =
+        url.isNotBlank() && isDuplicateDownload(url.trim(), items.value.map { it.url })
+
+    /** Splits a pasted text into links that would be added and links already in the list. */
+    fun batchPreview(text: String): BatchPreview = buildBatchPreview(text, items.value.map { it.url })
+
+    /**
+     * Probes every link with the same analyzer the single-link flow uses and
+     * adds everything it finds in one engine call. A link that fails to probe
+     * (dead, network down) is skipped and does not stop the others.
+     */
+    fun startBatch(links: List<String>) {
+        if (links.isEmpty()) return
+        viewModelScope.launch {
+            val all = ArrayList<Candidate>()
+            for (link in links) {
+                try {
+                    all += analyzer.analyze(link).candidates
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Skipped on purpose: one bad link must not block the batch.
+                }
+            }
+            if (all.isNotEmpty()) engine.add(all)
+        }
     }
 }
