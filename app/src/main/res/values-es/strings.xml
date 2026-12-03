@@ -143,6 +143,14 @@
     <string name="privacy_body">Sin cuenta, sin anuncios, sin rastreo. La app no envía datos sobre ti a nadie.</string>
     <string name="settings_section_about">Acerca de</string>
     <string name="settings_version">Versión</string>
+    <string name="about_title">Acerca de</string>
+    <string name="about_license">Código abierto · GPL-3.0</string>
+    <string name="about_github">Ver en GitHub</string>
+    <string name="about_credits">Creado por</string>
+    <string name="about_privacy">Política de privacidad</string>
+    <string name="about_notices_title">Avisos de terceros</string>
+    <string name="about_notices_summary">Deeper Download usa AndroidX, OkHttp, Kotlin Coroutines y libtorrent4j, y las fuentes Inter e IBM Plex Sans Arabic, todos bajo sus propias licencias abiertas.</string>
+    <string name="about_notices_open">Leer los avisos completos</string>
     <string name="settings_developer">Desarrollador</string>
     <string name="settings_fonts">Fuentes: IBM Plex Sans Arabic e Inter (SIL OFL)</string>
     <string name="notif_channel_progress">Descargas en curso</string>

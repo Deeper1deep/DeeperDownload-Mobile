@@ -143,6 +143,14 @@
     <string name="privacy_body">Без аккаунта, рекламы и слежки. Приложение никому не передаёт данные о вас.</string>
     <string name="settings_section_about">О приложении</string>
     <string name="settings_version">Версия</string>
+    <string name="about_title">О приложении</string>
+    <string name="about_license">Открытый исходный код · GPL-3.0</string>
+    <string name="about_github">Смотреть на GitHub</string>
+    <string name="about_credits">Автор</string>
+    <string name="about_privacy">Политика конфиденциальности</string>
+    <string name="about_notices_title">Уведомления третьих сторон</string>
+    <string name="about_notices_summary">Deeper Download использует AndroidX, OkHttp, Kotlin Coroutines и libtorrent4j, а также шрифты Inter и IBM Plex Sans Arabic — все под их собственными открытыми лицензиями.</string>
+    <string name="about_notices_open">Читать уведомления полностью</string>
     <string name="settings_developer">Разработчик</string>
     <string name="settings_fonts">Шрифты: IBM Plex Sans Arabic и Inter (SIL OFL)</string>
     <string name="notif_channel_progress">Текущие загрузки</string>
