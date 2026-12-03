@@ -14,7 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import com.deeper.download.core.extractFirstUrl
+import com.deeper.download.core.extractSharedLink
 import com.deeper.download.ui.AppRoot
 import com.deeper.download.ui.DeeperTheme
 
@@ -53,9 +53,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun readLink(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
-            extractFirstUrl(text)?.let { incomingLink = it }
+        when (intent?.action) {
+            Intent.ACTION_SEND -> if (intent.type == "text/plain") {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+                extractSharedLink(text)?.let { incomingLink = it }
+            }
+            Intent.ACTION_VIEW -> {
+                val data = intent.dataString ?: return
+                if (data.startsWith("http://", ignoreCase = true) ||
+                    data.startsWith("https://", ignoreCase = true) ||
+                    data.startsWith("magnet:", ignoreCase = true)
+                ) {
+                    incomingLink = data
+                }
+            }
         }
     }
 
