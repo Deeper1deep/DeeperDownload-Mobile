@@ -253,6 +253,7 @@
     <string name="settings_wifi_only">Wi-Fi فقط</string>
     <string name="settings_wifi_only_hint">تعمل التنزيلات على Wi-Fi فقط، ولا تستخدم بيانات الجوال أبدًا.</string>
     <string name="about_title">حول التطبيق</string>
+    <string name="quick_links_title">الروابط السريعة</string>
     <string name="about_license">برنامج مفتوح المصدر · رخصة GPL-3.0</string>
     <string name="about_github">عرض على GitHub</string>
     <string name="about_credits">من تطوير</string>
@@ -292,7 +293,6 @@
     <string name="browser_text_zoom">تكبير النص</string>
     <string name="browser_link_copied">تم نسخ الرابط</string>
     <string name="media_title">وسائط هذه الصفحة</string>
-    <string name="quick_links_title">الروابط السريعة</string>
     <string name="media_download_button">تنزيل الوسائط المكتشفة</string>
     <string name="media_empty">لم نجد وسائط بعد. شغّل الفيديو أو مرّر الصفحة ثم جرّب مجددًا.</string>
     <string name="media_kind_video">فيديو</string>
