@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="whats_new_title">ما الجديد</string>
+    <string name="whats_new_dismiss">فهمت</string>
+    <string name="whats_new_empty">لا يوجد سجل تغييرات بعد.</string>
     <string name="app_name" translatable="false">Deeper Download</string>
     <string name="nav_downloads">التنزيلات</string>
     <string name="nav_browser">المتصفح</string>
@@ -340,7 +343,4 @@
     <string name="browser_bookmarks_empty">لا توجد إشارات مرجعية بعد</string>
     <string name="browser_clear_history">مسح السجل</string>
     <string name="browser_remove_bookmark">إزالة الإشارة المرجعية</string>
-    <string name="whats_new_title">ما الجديد</string>
-    <string name="whats_new_dismiss">فهمت</string>
-    <string name="whats_new_empty">لا يوجد سجل تغييرات بعد.</string>
 </resources>
