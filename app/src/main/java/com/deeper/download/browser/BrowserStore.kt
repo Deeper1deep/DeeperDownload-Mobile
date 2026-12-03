@@ -1,6 +1,9 @@
 package com.deeper.download.browser
 
 import com.deeper.download.core.Bookmark
+import com.deeper.download.core.BookmarkFolder
+import com.deeper.download.core.BookmarkLibrary
+import com.deeper.download.core.FolderBookmark
 import com.deeper.download.core.HistoryEntry
 import com.deeper.download.core.TabSnapshot
 import org.json.JSONArray
@@ -35,6 +38,25 @@ class BrowserStore(private val file: File) {
         }
     }
 
+    /**
+     * The bookmark library (folders + foldered bookmarks), format version 2.
+     * Files written by older versions have no "version" field and a flat
+     * bookmarks array; those load with every bookmark at the root — that is
+     * the migration, and the next save rewrites the file as version 2.
+     */
+    fun loadLibrary(): BookmarkLibrary {
+        if (!file.exists()) return BookmarkLibrary()
+        return try {
+            val root = JSONObject(file.readText())
+            val folders = root.optJSONArray("bookmarkFolders").toFolders()
+            val folderIds = folders.map { it.id }.toSet()
+            val bookmarks = root.optJSONArray("bookmarks").toFolderBookmarks(folderIds)
+            BookmarkLibrary(folders, bookmarks)
+        } catch (e: Exception) {
+            BookmarkLibrary()
+        }
+    }
+
     /** The saved tab session (snapshots in order) and which of them was active; empty when none was saved. */
     fun loadTabs(): Pair<List<TabSnapshot>, Int> {
         if (!file.exists()) return emptyList<TabSnapshot>() to 0
@@ -58,6 +80,7 @@ class BrowserStore(private val file: File) {
         bookmarks: List<Bookmark>,
         tabs: List<TabSnapshot> = emptyList(),
         activeTab: Int = 0,
+        library: BookmarkLibrary? = null,
     ) {
         val root = JSONObject()
         val historyArray = JSONArray()
@@ -65,8 +88,26 @@ class BrowserStore(private val file: File) {
             historyArray.put(JSONObject().put("url", it.url).put("title", it.title).put("visitedAt", it.visitedAt))
         }
         val bookmarkArray = JSONArray()
-        bookmarks.forEach {
-            bookmarkArray.put(JSONObject().put("url", it.url).put("title", it.title).put("addedAt", it.addedAt))
+        if (library != null) {
+            // Version 2: bookmarks carry their folder and manual order, and
+            // the folders are stored alongside.
+            root.put("version", 2)
+            val folderArray = JSONArray()
+            library.folders.forEach {
+                val o = JSONObject().put("id", it.id).put("name", it.name)
+                if (it.parentId != null) o.put("parentId", it.parentId)
+                folderArray.put(o)
+            }
+            root.put("bookmarkFolders", folderArray)
+            library.bookmarks.forEach {
+                val o = JSONObject().put("url", it.url).put("title", it.title).put("addedAt", it.addedAt).put("order", it.order)
+                if (it.folderId != null) o.put("folderId", it.folderId)
+                bookmarkArray.put(o)
+            }
+        } else {
+            bookmarks.forEach {
+                bookmarkArray.put(JSONObject().put("url", it.url).put("title", it.title).put("addedAt", it.addedAt))
+            }
         }
         root.put("history", historyArray)
         root.put("bookmarks", bookmarkArray)
@@ -110,6 +151,38 @@ class BrowserStore(private val file: File) {
             runCatching {
                 val o = getJSONObject(i)
                 Bookmark(o.getString("url"), o.optString("title"), o.getLong("addedAt"))
+            }.getOrNull()
+        }
+    }
+
+    private fun JSONArray?.toFolders(): List<BookmarkFolder> {
+        if (this == null) return emptyList()
+        return (0 until length()).mapNotNull { i ->
+            runCatching {
+                val o = getJSONObject(i)
+                BookmarkFolder(
+                    id = o.getString("id"),
+                    name = o.optString("name"),
+                    parentId = o.optString("parentId").takeIf { it.isNotEmpty() },
+                )
+            }.getOrNull()
+        }
+    }
+
+    private fun JSONArray?.toFolderBookmarks(folderIds: Set<String>): List<FolderBookmark> {
+        if (this == null) return emptyList()
+        return (0 until length()).mapNotNull { i ->
+            runCatching {
+                val o = getJSONObject(i)
+                FolderBookmark(
+                    url = o.getString("url"),
+                    title = o.optString("title"),
+                    addedAt = o.getLong("addedAt"),
+                    // Old files have no folderId: the bookmark sits at the root.
+                    // A folderId pointing at a folder that no longer exists also lands at the root.
+                    folderId = o.optString("folderId").takeIf { it.isNotEmpty() && it in folderIds },
+                    order = o.optInt("order", i),
+                )
             }.getOrNull()
         }
     }
