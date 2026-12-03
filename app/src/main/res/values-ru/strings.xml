@@ -59,6 +59,15 @@
     <string name="add_destination">Папка сохранения</string>
     <string name="add_start">Начать загрузку</string>
     <string name="add_start_n" formatted="true">Скачать файлов: %1$d</string>
+    <string name="add_import_many">Импорт нескольких ссылок</string>
+    <string name="add_duplicate_warning">Эта ссылка уже есть в ваших загрузках</string>
+    <string name="batch_title">Импорт ссылок</string>
+    <string name="batch_hint">Вставьте по одной ссылке на строку или любой текст со ссылками.</string>
+    <string name="batch_paste">Вставить из буфера обмена</string>
+    <string name="batch_found" formatted="true">Найдено ссылок: %1$d</string>
+    <string name="batch_duplicates" formatted="true">%1$d из них уже есть в ваших загрузках и будут пропущены</string>
+    <string name="batch_empty">В этом тексте нет действительных ссылок.</string>
+    <string name="batch_add_all">Добавить все ссылки</string>
     <string name="analysis_invalid">Это не похоже на ссылку. Она должна начинаться с http или https.</string>
     <string name="analysis_network">Не удалось открыть ссылку. Проверьте соединение.</string>
     <string name="analysis_http" formatted="true">Сервер вернул ошибку (код %1$d).</string>
