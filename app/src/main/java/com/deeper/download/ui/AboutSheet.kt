@@ -22,7 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +45,7 @@ fun AboutSheet(onDismiss: () -> Unit) {
     val c = Deeper.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
+    var showDiagnostics by remember { mutableStateOf(false) }
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
@@ -78,6 +82,9 @@ fun AboutSheet(onDismiss: () -> Unit) {
             OutlinedButton(onClick = { open(PRIVACY_URL) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.about_privacy))
             }
+            OutlinedButton(onClick = { showDiagnostics = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.diagnostics_title))
+            }
 
             HorizontalDivider(color = c.border)
             Text(stringResource(R.string.about_notices_title), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
@@ -85,5 +92,9 @@ fun AboutSheet(onDismiss: () -> Unit) {
             TextButton(onClick = { open(NOTICES_URL) }) { Text(stringResource(R.string.about_notices_open)) }
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showDiagnostics) {
+        DiagnosticsSheet(onDismiss = { showDiagnostics = false })
     }
 }
