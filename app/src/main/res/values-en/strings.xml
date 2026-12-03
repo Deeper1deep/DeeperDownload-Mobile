@@ -62,7 +62,6 @@
     <string name="error_storage">Not enough space or the file couldn’t be written. Free some space and retry.</string>
     <string name="error_unknown">Something unexpected stopped this download.</string>
     <string name="action_copy_link">Copy link</string>
-    <string name="snack_link_copied">Link copied</string>
     <string name="delete_also_file">Also delete the file</string>
     <string name="error_link_expired">The link has expired — get a fresh link from the site</string>
     <string name="error_wifi_only">Blocked by the Wi-Fi only setting</string>
@@ -283,8 +282,6 @@
     <string name="bookmark_move_to">Move to…</string>
     <string name="bookmarks_sort">Sort</string>
     <string name="sort_manual">Manual</string>
-    <string name="sort_name">Name</string>
-    <string name="sort_date">Date</string>
     <string name="bookmarks_import">Import</string>
     <string name="bookmarks_export">Export</string>
     <string name="bookmarks_import_result">Imported %1$d, skipped %2$d duplicates</string>
