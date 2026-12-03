@@ -207,6 +207,13 @@ def open_sheet():
     last = None
     for attempt in range(1, 4):
         fab = wait_for("Download detected media", 20)[0]
+        ime = shell("dumpsys input_method | grep -E 'mInputShown|isInputViewShown' | head -3", check=False).strip()
+        print("keyboard state:", ime.replace("\n", " | "))
+        if "mInputShown=true" in ime or "isInputViewShown=true" in ime:
+            print("keyboard is open and would cover the button; closing it with Back")
+            shell("input keyevent 4")
+            time.sleep(1.5)
+            fab = wait_for("Download detected media", 20)[0]
         print(f"tap attempt {attempt} on the floating button at ({fab['cx']},{fab['cy']})")
         tap(fab)
         try:

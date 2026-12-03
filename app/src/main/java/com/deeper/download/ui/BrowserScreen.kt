@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -111,6 +112,7 @@ fun BrowserScreen(
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var showMedia by rememberSaveable { mutableStateOf(false) }
     var showProtection by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -142,7 +144,10 @@ fun BrowserScreen(
                         clipboard.setText(AnnotatedString(controller.url))
                         scope.launch { snackbar.showSnackbar(context.getString(R.string.browser_link_copied)) }
                     },
-                    onSubmit = { focusManager.clearFocus() },
+                    onSubmit = {
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                    },
                 )
                 Box(Modifier.fillMaxWidth().height(2.dp)) {
                     if (controller.loading) {
