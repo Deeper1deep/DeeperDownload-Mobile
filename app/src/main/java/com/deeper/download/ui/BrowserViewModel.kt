@@ -1,18 +1,25 @@
 package com.deeper.download.ui
 
 import android.app.Application
+import android.webkit.CookieManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.deeper.download.browser.BrowserController
 import com.deeper.download.browser.BrowserStore
 import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.MediaKind
+import com.deeper.download.core.BrowserTabState
 import com.deeper.download.core.Bookmark
 import com.deeper.download.core.FailReason
-import com.deeper.download.core.FileNames
 import com.deeper.download.core.HttpFailure
 import com.deeper.download.core.RequestHeaders
+import com.deeper.download.core.activeTabIndex
+import com.deeper.download.core.clampTextZoom
+import com.deeper.download.core.closeBrowserTab
+import com.deeper.download.core.openBrowserTab
 import com.deeper.download.core.qualityLabel
+import com.deeper.download.core.restoredTabs
+import com.deeper.download.core.snapshotsOf
 import com.deeper.download.core.titleFileName
 import com.deeper.download.core.HistoryEntry
 import com.deeper.download.core.addVisit
@@ -25,6 +32,7 @@ import com.deeper.download.engine.Candidate
 import com.deeper.download.engine.HlsPlaylist
 import com.deeper.download.engine.Io
 import com.deeper.download.engine.LinkAnalyzer
+import com.deeper.download.platform.BrowserMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -70,11 +78,123 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     /** Links the page itself asked to download (a tapped download link). */
     val downloadLinks: SharedFlow<String> = _downloadLinks.asSharedFlow()
 
-    val controller = BrowserController(app, protection) { _downloadLinks.tryEmit(it) }
-
-    // ---- History and bookmarks (stored locally, see BrowserStore) ----
+    // ---- Tabs ----
+    // Each tab owns a BrowserController (and its WebView); controllers are
+    // created lazily, when their tab is first shown. The pure tab rules
+    // (limit, closing, persistence snapshots) live in core/BrowserTabs.kt.
 
     private val browserStore = BrowserStore(File(app.filesDir, "browser_data.json"))
+
+    private val _tabs = MutableStateFlow<List<BrowserTabState>>(emptyList())
+    val tabs: StateFlow<List<BrowserTabState>> = _tabs.asStateFlow()
+
+    private val _activeTabId = MutableStateFlow("")
+    val activeTabId: StateFlow<String> = _activeTabId.asStateFlow()
+
+    private val controllers = HashMap<String, BrowserController>()
+    private var tabSerial = 0
+
+    private fun newTabId(): String = "tab-${System.currentTimeMillis()}-${tabSerial++}"
+
+    /** The active tab's controller, created on first use. Everything that used to talk to the one controller talks to this. */
+    val controller: BrowserController
+        get() = controllers.getOrPut(_activeTabId.value) { createController(_activeTabId.value) }
+
+    /** The active tab's state record, for the screen (incognito marker, desktop flag, zoom). */
+    fun activeTab(): BrowserTabState? = _tabs.value.firstOrNull { it.id == _activeTabId.value }
+
+    private fun createController(tabId: String): BrowserController {
+        val tab = _tabs.value.firstOrNull { it.id == tabId }
+        val created = BrowserController(getApplication(), protection) { _downloadLinks.tryEmit(it) }
+        if (tab?.incognito == true) created.applyIncognitoSettings()
+        if (tab != null) {
+            created.applyDesktopMode(tab.desktop)
+            created.setTextZoom(tab.textZoom)
+        }
+        created.onVisit = { url, isReload ->
+            updateTab(tabId) { it.copy(url = url) }
+            // Incognito tabs never reach the history list.
+            if (!isReload && url.startsWith("http") && tab?.incognito != true) {
+                recordVisit(url, created.title)
+            }
+        }
+        created.onTitleChanged = {
+            updateTab(tabId) { it.copy(title = created.title) }
+            if (tabId == _activeTabId.value) refreshTopHistoryTitle(created)
+        }
+        return created
+    }
+
+    private fun updateTab(tabId: String, change: (BrowserTabState) -> BrowserTabState) {
+        val current = _tabs.value
+        val index = current.indexOfFirst { it.id == tabId }
+        if (index < 0) return
+        val updated = change(current[index])
+        if (updated == current[index]) return
+        _tabs.value = current.toMutableList().also { it[index] = updated }
+        persistBrowserData()
+    }
+
+    private fun defaultDesktop(): Boolean =
+        deeper.settings.settings.value.browserMode == BrowserMode.DESKTOP
+
+    /** Opens a tab and switches to it. Returns false when the tab limit is reached. */
+    fun newTab(incognito: Boolean = false): Boolean {
+        val tab = BrowserTabState(
+            id = newTabId(),
+            incognito = incognito,
+            desktop = defaultDesktop(),
+        )
+        val updated = openBrowserTab(_tabs.value, tab) ?: return false
+        _tabs.value = updated
+        _activeTabId.value = tab.id
+        persistBrowserData()
+        return true
+    }
+
+    fun switchTab(tabId: String) {
+        if (_tabs.value.none { it.id == tabId }) return
+        _activeTabId.value = tabId
+        persistBrowserData()
+    }
+
+    fun closeTab(tabId: String) {
+        val closing = _tabs.value.firstOrNull { it.id == tabId } ?: return
+        val (updated, newActive) = closeBrowserTab(_tabs.value, _activeTabId.value, tabId, newTabId())
+        controllers.remove(tabId)?.let { closingController ->
+            if (closing.incognito) closingController.clearIncognitoTraces()
+            closingController.destroy()
+        }
+        _tabs.value = updated
+        _activeTabId.value = newActive
+        // The last incognito tab is gone: drop the session cookies it shared
+        // the app-wide store with (that store is the WebView platform's, and
+        // session cookies are the part an incognito session owns).
+        if (closing.incognito && updated.none { it.incognito }) {
+            CookieManager.getInstance().removeSessionCookies(null)
+        }
+        persistBrowserData()
+    }
+
+    /** Desktop mode for the active tab: applies the user agent and reloads the page with it. */
+    fun toggleDesktopMode() {
+        val tab = activeTab() ?: return
+        val desktop = !tab.desktop
+        updateTab(tab.id) { it.copy(desktop = desktop) }
+        controller.applyDesktopMode(desktop)
+        if (controller.url.isNotEmpty()) controller.reload()
+    }
+
+    /** Text zoom for the active tab (kept per tab), clamped to the offered range. */
+    fun setTextZoom(percent: Int) {
+        val tab = activeTab() ?: return
+        val zoom = clampTextZoom(percent)
+        if (zoom == tab.textZoom) return
+        updateTab(tab.id) { it.copy(textZoom = zoom) }
+        controller.setTextZoom(zoom)
+    }
+
+    // ---- History and bookmarks (stored locally, see BrowserStore) ----
 
     private val _history = MutableStateFlow<List<HistoryEntry>>(emptyList())
     val history: StateFlow<List<HistoryEntry>> = _history.asStateFlow()
@@ -86,37 +206,46 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val browserSaveSignal = Channel<Unit>(Channel.CONFLATED)
 
     init {
-        deeper.webUserAgent = controller.userAgent
         val (storedHistory, storedBookmarks) = browserStore.load()
         _history.value = storedHistory
         _bookmarks.value = storedBookmarks
-        controller.onVisit = { url, isReload ->
-            if (!isReload && url.startsWith("http")) recordVisit(url)
-        }
-        controller.onTitleChanged = { refreshTopHistoryTitle() }
+        // Restore the saved session: normal tabs only (incognito tabs are
+        // never saved), in their saved order, with the saved active tab.
+        val (snapshots, savedActive) = browserStore.loadTabs()
+        val restored = restoredTabs(snapshots) { newTabId() }
+        _tabs.value = restored.ifEmpty { listOf(BrowserTabState(id = newTabId(), desktop = defaultDesktop())) }
+        _activeTabId.value = _tabs.value[savedActive.coerceIn(0, _tabs.value.lastIndex)].id
+        deeper.webUserAgent = controller.userAgent
         // The one writer for the browser store: saves run one at a time, in
         // order, and always write the latest state (the same pattern the
         // download engine uses for its own store).
         viewModelScope.launch {
             for (signal in browserSaveSignal) {
-                withContext(Io.dispatcher) { browserStore.save(_history.value, _bookmarks.value) }
+                withContext(Io.dispatcher) {
+                    browserStore.save(
+                        _history.value,
+                        _bookmarks.value,
+                        snapshotsOf(_tabs.value),
+                        activeTabIndex(_tabs.value, _activeTabId.value),
+                    )
+                }
             }
         }
     }
 
-    private fun recordVisit(url: String) {
+    private fun recordVisit(url: String, title: String) {
         // A visit to the page already at the top (a redirect hop, an anchor) is
         // not a new entry; the title refresh below keeps its name current.
         if (_history.value.firstOrNull()?.url == url) return
-        val entry = HistoryEntry(url, controller.title.ifBlank { url }, System.currentTimeMillis())
+        val entry = HistoryEntry(url, title.ifBlank { url }, System.currentTimeMillis())
         _history.value = addVisit(_history.value, entry, MAX_HISTORY)
         persistBrowserData()
     }
 
-    private fun refreshTopHistoryTitle() {
+    private fun refreshTopHistoryTitle(source: BrowserController) {
         val top = _history.value.firstOrNull() ?: return
-        val title = controller.title
-        if (top.url != controller.url || title.isBlank() || top.title == title) return
+        val title = source.title
+        if (top.url != source.url || title.isBlank() || top.title == title) return
         _history.value = listOf(top.copy(title = title)) + _history.value.drop(1)
         persistBrowserData()
     }
@@ -286,7 +415,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        controller.destroy()
+        controllers.values.forEach { it.destroy() }
+        controllers.clear()
         super.onCleared()
     }
 
