@@ -45,8 +45,6 @@ fun AboutSheet(onDismiss: () -> Unit) {
     val c = Deeper.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
-    var showWhatsNew by remember { mutableStateOf(false) }
-    val changelog = remember { loadChangelog(context) }
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
@@ -54,6 +52,12 @@ fun AboutSheet(onDismiss: () -> Unit) {
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+    }
+
+    var showWhatsNew by remember { mutableStateOf(false) }
+    val changelog = remember { loadChangelog(context) }
+if (showWhatsNew) {
+        WhatsNewHistoryDialog(entries = changelog, onDismiss = { showWhatsNew = false })
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
@@ -83,19 +87,15 @@ fun AboutSheet(onDismiss: () -> Unit) {
             OutlinedButton(onClick = { open(PRIVACY_URL) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.about_privacy))
             }
-            OutlinedButton(onClick = { showWhatsNew = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.whats_new_title))
-            }
 
             HorizontalDivider(color = c.border)
             Text(stringResource(R.string.about_notices_title), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
             Text(stringResource(R.string.about_notices_summary), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
             TextButton(onClick = { open(NOTICES_URL) }) { Text(stringResource(R.string.about_notices_open)) }
+            OutlinedButton(onClick = { showWhatsNew = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.whats_new_title))
+            }
             Spacer(Modifier.height(16.dp))
         }
-    }
-
-    if (showWhatsNew) {
-        WhatsNewHistoryDialog(entries = changelog, onDismiss = { showWhatsNew = false })
     }
 }
