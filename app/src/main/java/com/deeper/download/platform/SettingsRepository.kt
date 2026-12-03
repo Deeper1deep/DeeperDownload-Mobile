@@ -14,6 +14,8 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class BrowserMode { MOBILE, DESKTOP }
 
 data class AppSettings(
+    /** The last app versionCode the user has seen (0 = never recorded, i.e. a first install). Drives the What's New dialog. */
+    val lastSeenVersionCode: Int = 0,
     val connections: Int = ChunkPlan.DEFAULT_CONNECTIONS,
     /** 0 means unlimited. */
     val maxConcurrent: Int = 3,
@@ -32,8 +34,6 @@ data class AppSettings(
     val wifiOnly: Boolean = false,
     /** The document-tree URI of a custom save folder, or "" for the default. Stored only for now; the engine reads it in a later change. */
     val saveFolderUri: String = "",
-    /** The last app versionCode the user has seen (0 = never recorded, i.e. a first install). Drives the What's New dialog. */
-    val lastSeenVersionCode: Int = 0,
 )
 
 /** Small key-value store for user choices. Nothing here ever leaves the device. */
@@ -43,6 +43,7 @@ class SettingsRepository(context: Context) {
     val settings: StateFlow<AppSettings> = state.asStateFlow()
 
     private fun read() = AppSettings(
+        lastSeenVersionCode = prefs.getInt(K_LAST_SEEN_VERSION, 0),
         connections = prefs.getInt(K_CONNECTIONS, ChunkPlan.DEFAULT_CONNECTIONS)
             .takeIf { it in ChunkPlan.CONNECTION_OPTIONS } ?: ChunkPlan.DEFAULT_CONNECTIONS,
         maxConcurrent = prefs.getInt(K_CONCURRENT, 3).takeIf { it in CONCURRENT_OPTIONS } ?: 3,
@@ -58,12 +59,12 @@ class SettingsRepository(context: Context) {
         blockCosmeticAds = prefs.getBoolean(K_BLOCK_COSMETIC, true),
         wifiOnly = prefs.getBoolean(K_WIFI_ONLY, false),
         saveFolderUri = prefs.getString(K_SAVE_FOLDER, null) ?: "",
-        lastSeenVersionCode = prefs.getInt(K_LAST_SEEN_VERSION, 0),
     )
 
     fun update(transform: (AppSettings) -> AppSettings) {
         val next = transform(state.value)
         prefs.edit()
+            .putInt(K_LAST_SEEN_VERSION, next.lastSeenVersionCode)
             .putInt(K_CONNECTIONS, next.connections)
             .putInt(K_CONCURRENT, next.maxConcurrent)
             .putLong(K_LIMIT, next.globalSpeedLimitBps)
@@ -76,7 +77,6 @@ class SettingsRepository(context: Context) {
             .putBoolean(K_BLOCK_COSMETIC, next.blockCosmeticAds)
             .putBoolean(K_WIFI_ONLY, next.wifiOnly)
             .putString(K_SAVE_FOLDER, next.saveFolderUri)
-            .putInt(K_LAST_SEEN_VERSION, next.lastSeenVersionCode)
             .apply()
         state.value = next
     }
@@ -87,6 +87,7 @@ class SettingsRepository(context: Context) {
         /** Speed limit choices in bytes per second; 0 is unlimited. */
         val SPEED_LIMIT_OPTIONS = listOf(0L, 256L * 1024, 512L * 1024, 1024L * 1024, 2L * 1024 * 1024, 5L * 1024 * 1024)
 
+        private const val K_LAST_SEEN_VERSION = "last_seen_version"
         private const val K_CONNECTIONS = "connections"
         private const val K_CONCURRENT = "concurrent"
         private const val K_LIMIT = "speed_limit"
@@ -99,6 +100,5 @@ class SettingsRepository(context: Context) {
         private const val K_BLOCK_COSMETIC = "block_cosmetic_ads"
         private const val K_WIFI_ONLY = "wifi_only"
         private const val K_SAVE_FOLDER = "save_folder_uri"
-        private const val K_LAST_SEEN_VERSION = "last_seen_version"
     }
 }
