@@ -144,6 +144,12 @@
     <string name="settings_folder_per_type">Una carpeta por tipo</string>
     <string name="settings_folder_per_type_hint">Vídeos, audio, documentos y más dentro de Download/Deeper.</string>
     <string name="settings_save_location">Ubicación de guardado</string>
+    <string name="batch_import_file">Importar desde un archivo .txt</string>
+    <string name="menu_export_links">Exportar enlaces (.txt)</string>
+    <string name="menu_export_json">Exportar datos (.json)</string>
+    <string name="export_failed">La exportación falló</string>
+    <string name="settings_choose_folder">Elegir carpeta</string>
+    <string name="settings_reset_folder">Restablecer la predeterminada</string>
     <string name="settings_section_appearance">Apariencia e idioma</string>
     <string name="settings_theme">Tema</string>
     <string name="theme_system">Sistema</string>

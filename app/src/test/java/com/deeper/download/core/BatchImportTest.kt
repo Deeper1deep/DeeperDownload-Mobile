@@ -61,6 +61,19 @@ class BatchImportTest {
     }
 
     @Test
+    fun magnetLinksAreParsedInOrder() {
+        val magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+        assertEquals(
+            listOf(magnet, "https://example.com/a.mp4"),
+            parseBatchInput("$magnet\nhttps://example.com/a.mp4"),
+        )
+        assertEquals(
+            listOf("https://example.com/a.mp4", magnet),
+            parseBatchInput("https://example.com/a.mp4 then $magnet"),
+        )
+    }
+
+    @Test
     fun dedupeEdgeCases() {
         val incoming = listOf("https://example.com/a.mp4", "https://example.com/b.mp4")
         assertEquals(incoming, dedupeAgainst(emptySet(), incoming))

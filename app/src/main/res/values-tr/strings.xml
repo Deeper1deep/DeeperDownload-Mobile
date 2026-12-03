@@ -144,6 +144,12 @@
     <string name="settings_folder_per_type">Her tür için klasör</string>
     <string name="settings_folder_per_type_hint">Videolar, sesler, belgeler ve daha fazlası Download/Deeper içinde.</string>
     <string name="settings_save_location">Kayıt konumu</string>
+    <string name="batch_import_file">Bir .txt dosyasından içe aktar</string>
+    <string name="menu_export_links">Bağlantıları dışa aktar (.txt)</string>
+    <string name="menu_export_json">Verileri dışa aktar (.json)</string>
+    <string name="export_failed">Dışa aktarma başarısız</string>
+    <string name="settings_choose_folder">Klasör seç</string>
+    <string name="settings_reset_folder">Varsayılana sıfırla</string>
     <string name="settings_section_appearance">Görünüm ve dil</string>
     <string name="settings_theme">Tema</string>
     <string name="theme_system">Sistem</string>
