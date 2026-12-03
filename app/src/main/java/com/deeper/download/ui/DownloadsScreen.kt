@@ -52,6 +52,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,7 +79,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.deeper.download.core.NotificationPermissionAction
+import com.deeper.download.core.notificationPermissionAction
+import com.deeper.download.deeperApp
 import com.deeper.download.R
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.Format
@@ -207,6 +221,8 @@ fun DownloadsScreen(
                 onExportJson = { export(all, json = true) },
             )
         }
+
+        NotificationPermissionBanner(vm)
 
         if (all.isEmpty()) {
             EmptyState(
@@ -767,4 +783,63 @@ private fun DeleteDialog(items: List<DownloadItem>, onDismiss: () -> Unit, onCon
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.delete_keep)) }
         },
     )
+}
+
+/**
+ * The notification-permission banner: shown only after the permission
+ * was asked for and denied (the ask itself happens at the first
+ * download, with an explanation). Re-asks while the system still
+ * allows it; otherwise sends the user to the app settings.
+ */
+@Composable
+private fun NotificationPermissionBanner(vm: DownloadsViewModel) {
+    val c = Deeper.colors
+    val context = LocalContext.current
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    var dismissed by remember { mutableStateOf(false) }
+    var checks by remember { mutableStateOf(0) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        context.deeperApp.settings.update { it.copy(notificationAsked = true) }
+        checks++
+    }
+    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+    val canAskAgain = (context as? Activity)?.let {
+        ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.POST_NOTIFICATIONS)
+    } ?: false
+    val action = remember(settings.notificationAsked, granted, canAskAgain, checks) {
+        notificationPermissionAction(Build.VERSION.SDK_INT, granted, settings.notificationAsked, canAskAgain)
+    }
+    if (dismissed || (action != NotificationPermissionAction.SHOW_DENIED_BANNER && action != NotificationPermissionAction.SHOW_SETTINGS_BANNER)) {
+        return
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(MaterialTheme.shapes.medium).background(c.warning.copy(alpha = 0.12f)).padding(start = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.notif_banner_text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = {
+            if (action == NotificationPermissionAction.SHOW_DENIED_BANNER) {
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            }
+        }) {
+            Text(stringResource(if (action == NotificationPermissionAction.SHOW_DENIED_BANNER) R.string.notif_allow else R.string.notif_open_settings))
+        }
+        IconButton(onClick = { dismissed = true }) {
+            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close), tint = c.textSecondary)
+        }
+    }
 }
