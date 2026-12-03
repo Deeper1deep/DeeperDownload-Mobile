@@ -373,4 +373,6 @@
     <string name="media_tab_video">Video</string>
     <string name="media_tab_audio">Ses</string>
     <string name="media_tab_other">Diğer</string>
+    <string name="media_refresh">Yenile</string>
+    <string name="media_clear_all">Tümünü temizle</string>
 </resources>
