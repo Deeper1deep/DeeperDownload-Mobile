@@ -361,4 +361,5 @@
     <string name="browser_bookmarks_empty">Aún no hay marcadores</string>
     <string name="browser_clear_history">Borrar historial</string>
     <string name="browser_remove_bookmark">Quitar marcador</string>
+    <string name="quick_links_title">Enlaces rápidos</string>
 </resources>
