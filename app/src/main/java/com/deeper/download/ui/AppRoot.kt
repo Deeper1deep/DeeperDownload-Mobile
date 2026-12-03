@@ -51,7 +51,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.deeper.download.R
+import com.deeper.download.core.ChangelogEntry
 import com.deeper.download.core.clipboardOfferLink
+import com.deeper.download.core.entryForVersion
+import com.deeper.download.core.shouldShowWhatsNew
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: Int, val icon: ImageVector) {
@@ -104,6 +107,29 @@ fun AppRoot(
     val view = LocalView.current
     val downloadsList = rememberLazyListState()
     val selection by vm.selection.collectAsStateWithLifecycle()
+
+    // What's New: after an update, show the current version's changelog
+    // entry once. A first install only records the version (no dialog).
+    val settingsRepo = context.deeperApp.settings
+    val currentVersionCode = remember {
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode.toInt() else @Suppress("DEPRECATION") info.versionCode
+        }.getOrDefault(0)
+    }
+    val changelog = remember { loadChangelog(context) }
+    var whatsNewEntry by remember { mutableStateOf<ChangelogEntry?>(null) }
+    LaunchedEffect(currentVersionCode) {
+        if (currentVersionCode > 0) {
+            val lastSeen = settingsRepo.settings.value.lastSeenVersionCode
+            when {
+                shouldShowWhatsNew(lastSeen, currentVersionCode) ->
+                    whatsNewEntry = entryForVersion(changelog, currentVersionCode)
+                lastSeen == 0 ->
+                    settingsRepo.update { it.copy(lastSeenVersionCode = currentVersionCode) }
+            }
+        }
+    }
 
     LaunchedEffect(incomingLink) {
         if (incomingLink != null) {
@@ -255,6 +281,13 @@ fun AppRoot(
             },
         )
     }
+    whatsNewEntry?.let { entry ->
+        WhatsNewDialog(entry = entry, onDismiss = {
+            whatsNewEntry = null
+            settingsRepo.update { it.copy(lastSeenVersionCode = currentVersionCode) }
+        })
+    }
+
 }
 
 /** The small "Download this link?" banner shown once when the clipboard holds a new link. */

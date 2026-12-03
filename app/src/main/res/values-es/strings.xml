@@ -292,6 +292,9 @@
     <string name="browser_text_zoom">Zoom del texto</string>
     <string name="browser_link_copied">Enlace copiado</string>
     <string name="media_title">Medios de esta página</string>
+    <string name="whats_new_title">Novedades</string>
+    <string name="whats_new_dismiss">Entendido</string>
+    <string name="whats_new_empty">Aún no hay registro de cambios.</string>
     <string name="media_download_button">Descargar medios detectados</string>
     <string name="media_empty">Aún no hay medios. Reproduce el vídeo o desplaza la página y vuelve a mirar.</string>
     <string name="media_kind_video">Vídeo</string>
@@ -362,4 +365,7 @@
     <string name="browser_bookmarks_empty">Aún no hay marcadores</string>
     <string name="browser_clear_history">Borrar historial</string>
     <string name="browser_remove_bookmark">Quitar marcador</string>
+    <string name="media_tab_video">Video</string>
+    <string name="media_tab_audio">Audio</string>
+    <string name="media_tab_other">Otros</string>
 </resources>

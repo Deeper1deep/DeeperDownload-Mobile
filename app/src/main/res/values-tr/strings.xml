@@ -292,6 +292,9 @@
     <string name="browser_text_zoom">Metin yakınlaştırma</string>
     <string name="browser_link_copied">Bağlantı kopyalandı</string>
     <string name="media_title">Bu sayfadaki medya</string>
+    <string name="whats_new_title">Yenilikler</string>
+    <string name="whats_new_dismiss">Anladım</string>
+    <string name="whats_new_empty">Henüz değişiklik günlüğü yok.</string>
     <string name="media_download_button">Algılanan medyayı indir</string>
     <string name="media_empty">Henüz medya bulunamadı. Videoyu oynatın veya sayfayı kaydırıp tekrar bakın.</string>
     <string name="media_kind_video">Video</string>
@@ -362,4 +365,7 @@
     <string name="browser_bookmarks_empty">Henüz yer imi yok</string>
     <string name="browser_clear_history">Geçmişi temizle</string>
     <string name="browser_remove_bookmark">Yer imini kaldır</string>
+    <string name="media_tab_video">Video</string>
+    <string name="media_tab_audio">Ses</string>
+    <string name="media_tab_other">Diğer</string>
 </resources>
