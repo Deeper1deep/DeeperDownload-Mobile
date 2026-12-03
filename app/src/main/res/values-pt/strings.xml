@@ -198,6 +198,17 @@
     <string name="browser_error_title">Não foi possível abrir a página</string>
     <string name="browser_error_body">Verifique a ligação à internet e tente de novo.</string>
     <string name="browser_copy_link">Copiar link</string>
+    <string name="tabs_title">Abas</string>
+    <string name="tabs_new">Nova aba</string>
+    <string name="tabs_new_incognito">Nova aba anônima</string>
+    <string name="tabs_incognito">Anônimo</string>
+    <string name="tabs_close">Fechar aba</string>
+    <string name="browser_desktop_mode">Modo desktop</string>
+    <string name="browser_find">Localizar na página</string>
+    <string name="browser_find_hint">Localizar na página</string>
+    <string name="browser_find_next">Próximo resultado</string>
+    <string name="browser_find_previous">Resultado anterior</string>
+    <string name="browser_text_zoom">Zoom do texto</string>
     <string name="browser_link_copied">Link copiado</string>
     <string name="media_title">Multimédia desta página</string>
     <string name="media_download_button">Transferir multimédia detetado</string>
