@@ -5,6 +5,7 @@ import android.text.format.DateUtils
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.border
@@ -34,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -98,6 +100,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -709,14 +715,49 @@ private fun QuickLinkTile(link: QuickLink, onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             when (link.brand) {
-                QuickLinkBrand.YOUTUBE -> Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+                QuickLinkBrand.YOUTUBE -> Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
                 QuickLinkBrand.TIKTOK -> Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
-                QuickLinkBrand.INSTAGRAM -> Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+                QuickLinkBrand.INSTAGRAM -> CameraGlyph()
                 QuickLinkBrand.FACEBOOK -> Text("f", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.height(6.dp))
         Text(link.name, style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
+    }
+}
+
+/**
+ * A camera glyph drawn in Compose — body, viewfinder bump and lens —
+ * because PhotoCamera lives in material-icons-extended, which is not
+ * a dependency of this app.
+ */
+@Composable
+private fun CameraGlyph() {
+    Canvas(Modifier.size(32.dp)) {
+        val stroke = Stroke(width = 2.2.dp.toPx())
+        val bodyW = size.width * 0.92f
+        val bodyH = size.height * 0.66f
+        val bodyTop = size.height * 0.30f
+        drawRoundRect(
+            color = Color.White,
+            style = stroke,
+            topLeft = Offset(size.width * 0.36f, size.height * 0.14f),
+            size = Size(size.width * 0.28f, size.height * 0.18f),
+            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+        )
+        drawRoundRect(
+            color = Color.White,
+            style = stroke,
+            topLeft = Offset((size.width - bodyW) / 2, bodyTop),
+            size = Size(bodyW, bodyH),
+            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
+        )
+        drawCircle(
+            color = Color.White,
+            style = stroke,
+            radius = size.height * 0.17f,
+            center = Offset(size.width / 2, bodyTop + bodyH / 2),
+        )
     }
 }
 
