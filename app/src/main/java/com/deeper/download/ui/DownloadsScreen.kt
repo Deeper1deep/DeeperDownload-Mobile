@@ -37,16 +37,20 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -130,6 +134,7 @@ fun DownloadsScreen(
     val selection by vm.selection.collectAsStateWithLifecycle()
     val groupMode by vm.groupMode.collectAsStateWithLifecycle()
     val sortMode by vm.sortMode.collectAsStateWithLifecycle()
+    var showViewOptions by remember { mutableStateOf(false) }
     val organized by vm.organized.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Set<Long>?>(null) }
@@ -243,7 +248,20 @@ fun DownloadsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item(key = "summary") { SummaryCard(all, history) }
-                item(key = "filters") { FilterRow(filter, vm::setFilter) }
+                item(key = "filters") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { FilterRow(filter, vm::setFilter) }
+                        if (filter != DownloadFilter.TORRENTS) {
+                            IconButton(onClick = { showViewOptions = true }) {
+                                Icon(
+                                    Icons.Rounded.Tune,
+                                    contentDescription = stringResource(R.string.view_options_title),
+                                    tint = Deeper.colors.textSecondary,
+                                )
+                            }
+                        }
+                    }
+                }
                 if (filter == DownloadFilter.TORRENTS) {
                     item(key = "torrent-banners") { TorrentBanners(torrentVm) }
                     if (torrentItems.isEmpty()) {
@@ -263,9 +281,6 @@ fun DownloadsScreen(
                             onMessage = { res -> say(context.getString(res)) },
                         )
                     }
-                }
-                if (filter != DownloadFilter.TORRENTS) {
-                    item(key = "view") { ViewRow(groupMode, sortMode, vm::setGroupMode, vm::setSortMode) }
                 }
                 if (visible.isEmpty() && filter != DownloadFilter.TORRENTS) {
                     item(key = "empty") {
@@ -332,6 +347,16 @@ fun DownloadsScreen(
         torrentItems.firstOrNull { it.record.infoHash == hash }?.let { tItem ->
             TorrentDetailsSheet(item = tItem, onDismiss = { torrentDetailsHash = null })
         }
+    }
+
+    if (showViewOptions) {
+        ViewOptionsSheet(
+            groupMode = groupMode,
+            sortMode = sortMode,
+            onGroup = vm::setGroupMode,
+            onSort = vm::setSortMode,
+            onDismiss = { showViewOptions = false },
+        )
     }
 
     confirmDelete?.let { ids ->
@@ -542,6 +567,30 @@ private fun FilterRow(selected: DownloadFilter, onSelect: (DownloadFilter) -> Un
                     labelColor = c.textSecondary,
                 ),
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ViewOptionsSheet(
+    groupMode: GroupMode,
+    sortMode: SortMode,
+    onGroup: (GroupMode) -> Unit,
+    onSort: (SortMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = Deeper.colors
+    val sheetState = rememberModalBottomSheetState()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
+            Text(
+                stringResource(R.string.view_options_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = c.textPrimary,
+            )
+            Spacer(Modifier.height(12.dp))
+            ViewRow(groupMode, sortMode, onGroup, onSort)
         }
     }
 }
