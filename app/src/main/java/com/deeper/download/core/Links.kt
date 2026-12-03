@@ -67,6 +67,24 @@ fun extractSharedLink(text: String): String? {
     return listOfNotNull(url, magnet).minByOrNull { it.first }?.second
 }
 
+/**
+ * Every link in [text] — http(s) URLs and magnet links — in the order they
+ * appear, without duplicates. URLs get the same cleanup and validation as
+ * [extractAllUrls]; used where magnet links count too (batch import, link
+ * files).
+ */
+fun extractAllSharedLinks(text: String): List<String> {
+    val found = ArrayList<Pair<Int, String>>()
+    URL_REGEX.findAll(text).forEach { match ->
+        val cleaned = cleanTrailingUrl(match.value)
+        if (isValidLink(cleaned)) found += match.range.first to cleaned
+    }
+    MAGNET_REGEX.findAll(text).forEach { match ->
+        found += match.range.first to cleanTrailingUrl(match.value)
+    }
+    return found.sortedBy { it.first }.map { it.second }.distinct()
+}
+
 /** Turns a link found inside a document (possibly relative) into a full web address. */
 fun resolveUrl(base: String, ref: String): String? = try {
     java.net.URI(base).resolve(ref.trim()).toString().takeIf { it.startsWith("http") }

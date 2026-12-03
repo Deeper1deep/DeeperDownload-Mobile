@@ -1,5 +1,8 @@
 package com.deeper.download.ui
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +51,7 @@ import com.deeper.download.R
 import com.deeper.download.DeeperApp
 import com.deeper.download.core.ACCENT_PRESETS
 import com.deeper.download.core.ChunkPlan
+import com.deeper.download.core.saveFolderDisplayName
 import com.deeper.download.core.DEFAULT_ACCENT_ID
 import com.deeper.download.core.Format
 import com.deeper.download.deeperApp
@@ -126,6 +131,20 @@ fun SettingsScreen() {
     val c = Deeper.colors
     var languageDialog by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    // Folder picker for the save-folder setting: the chosen tree URI is stored
+    // as a string, and the persistable permission is taken so it survives
+    // restarts. The engine does not read it yet (a later change wires that).
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            repo.update { it.copy(saveFolderUri = uri.toString()) }
+        }
+    }
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
@@ -167,7 +186,27 @@ fun SettingsScreen() {
                         Switch(checked = settings.folderPerType, onCheckedChange = { v -> repo.update { it.copy(folderPerType = v) } })
                     }
                     SettingBlock(stringResource(R.string.settings_save_location)) {
-                        Text("Download/Deeper", style = MaterialTheme.typography.bodyMedium.merge(NumberStyle), color = c.textSecondary)
+                        val folderLabel = when {
+                            settings.saveFolderUri.isBlank() -> "Download/Deeper"
+                            else -> saveFolderDisplayName(settings.saveFolderUri) ?: settings.saveFolderUri
+                        }
+                        Text(
+                            folderLabel,
+                            style = MaterialTheme.typography.bodyMedium.merge(NumberStyle),
+                            color = c.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { folderLauncher.launch(null) }) {
+                                Text(stringResource(R.string.settings_choose_folder))
+                            }
+                            if (settings.saveFolderUri.isNotBlank()) {
+                                TextButton(onClick = { repo.update { it.copy(saveFolderUri = "") } }) {
+                                    Text(stringResource(R.string.settings_reset_folder))
+                                }
+                            }
+                        }
                     }
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

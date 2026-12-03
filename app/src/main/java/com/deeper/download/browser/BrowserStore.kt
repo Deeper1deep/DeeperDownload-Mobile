@@ -2,6 +2,7 @@ package com.deeper.download.browser
 
 import com.deeper.download.core.Bookmark
 import com.deeper.download.core.HistoryEntry
+import com.deeper.download.core.TabSnapshot
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -34,13 +35,30 @@ class BrowserStore(private val file: File) {
         }
     }
 
+    /** The saved tab session (snapshots in order) and which of them was active; empty when none was saved. */
+    fun loadTabs(): Pair<List<TabSnapshot>, Int> {
+        if (!file.exists()) return emptyList<TabSnapshot>() to 0
+        return try {
+            val root = JSONObject(file.readText())
+            val tabs = root.optJSONArray("tabs").toTabSnapshots()
+            tabs to root.optInt("activeTab", 0).coerceIn(0, maxOf(0, tabs.size - 1))
+        } catch (e: Exception) {
+            emptyList<TabSnapshot>() to 0
+        }
+    }
+
     /**
      * Saves both lists. Safe to call from several threads at once: the writes
      * are serialised on a lock, and each save goes through its own uniquely
      * named temp file, so two overlapping saves can never interleave into a
      * torn file — the save that runs last wins, with a complete snapshot.
      */
-    fun save(history: List<HistoryEntry>, bookmarks: List<Bookmark>) {
+    fun save(
+        history: List<HistoryEntry>,
+        bookmarks: List<Bookmark>,
+        tabs: List<TabSnapshot> = emptyList(),
+        activeTab: Int = 0,
+    ) {
         val root = JSONObject()
         val historyArray = JSONArray()
         history.forEach {
@@ -52,6 +70,15 @@ class BrowserStore(private val file: File) {
         }
         root.put("history", historyArray)
         root.put("bookmarks", bookmarkArray)
+        val tabsArray = JSONArray()
+        tabs.forEach {
+            tabsArray.put(
+                JSONObject().put("url", it.url).put("title", it.title)
+                    .put("desktop", it.desktop).put("textZoom", it.textZoom),
+            )
+        }
+        root.put("tabs", tabsArray)
+        root.put("activeTab", activeTab)
         synchronized(saveLock) {
             file.parentFile?.mkdirs()
             val tmp = File(file.path + ".tmp-" + saveCounter.incrementAndGet())
@@ -83,6 +110,21 @@ class BrowserStore(private val file: File) {
             runCatching {
                 val o = getJSONObject(i)
                 Bookmark(o.getString("url"), o.optString("title"), o.getLong("addedAt"))
+            }.getOrNull()
+        }
+    }
+
+    private fun JSONArray?.toTabSnapshots(): List<TabSnapshot> {
+        if (this == null) return emptyList()
+        return (0 until length()).mapNotNull { i ->
+            runCatching {
+                val o = getJSONObject(i)
+                TabSnapshot(
+                    url = o.getString("url"),
+                    title = o.optString("title"),
+                    desktop = o.optBoolean("desktop"),
+                    textZoom = o.optInt("textZoom", 100),
+                )
             }.getOrNull()
         }
     }

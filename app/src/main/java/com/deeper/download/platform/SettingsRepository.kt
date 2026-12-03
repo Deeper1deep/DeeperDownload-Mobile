@@ -30,6 +30,8 @@ data class AppSettings(
     val blockCosmeticAds: Boolean = true,
     /** Stored only for now; the download engine reads it in a later change. */
     val wifiOnly: Boolean = false,
+    /** The document-tree URI of a custom save folder, or "" for the default. Stored only for now; the engine reads it in a later change. */
+    val saveFolderUri: String = "",
 )
 
 /** Small key-value store for user choices. Nothing here ever leaves the device. */
@@ -53,6 +55,7 @@ class SettingsRepository(context: Context) {
         doNotTrack = prefs.getBoolean(K_DO_NOT_TRACK, false),
         blockCosmeticAds = prefs.getBoolean(K_BLOCK_COSMETIC, true),
         wifiOnly = prefs.getBoolean(K_WIFI_ONLY, false),
+        saveFolderUri = prefs.getString(K_SAVE_FOLDER, null) ?: "",
     )
 
     fun update(transform: (AppSettings) -> AppSettings) {
@@ -69,6 +72,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(K_DO_NOT_TRACK, next.doNotTrack)
             .putBoolean(K_BLOCK_COSMETIC, next.blockCosmeticAds)
             .putBoolean(K_WIFI_ONLY, next.wifiOnly)
+            .putString(K_SAVE_FOLDER, next.saveFolderUri)
             .apply()
         state.value = next
     }
@@ -90,5 +94,6 @@ class SettingsRepository(context: Context) {
         private const val K_DO_NOT_TRACK = "do_not_track"
         private const val K_BLOCK_COSMETIC = "block_cosmetic_ads"
         private const val K_WIFI_ONLY = "wifi_only"
+        private const val K_SAVE_FOLDER = "save_folder_uri"
     }
 }
