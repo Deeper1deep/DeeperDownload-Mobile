@@ -361,4 +361,7 @@
     <string name="browser_bookmarks_empty">Aún no hay marcadores</string>
     <string name="browser_clear_history">Borrar historial</string>
     <string name="browser_remove_bookmark">Quitar marcador</string>
+    <string name="media_tab_video">Video</string>
+    <string name="media_tab_audio">Audio</string>
+    <string name="media_tab_other">Otros</string>
 </resources>

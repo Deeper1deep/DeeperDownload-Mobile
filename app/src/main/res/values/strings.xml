@@ -362,4 +362,7 @@
     <string name="browser_bookmarks_empty">لا توجد إشارات مرجعية بعد</string>
     <string name="browser_clear_history">مسح السجل</string>
     <string name="browser_remove_bookmark">إزالة الإشارة المرجعية</string>
+    <string name="media_tab_video">الفيديو</string>
+    <string name="media_tab_audio">الصوت</string>
+    <string name="media_tab_other">أخرى</string>
 </resources>
