@@ -26,3 +26,14 @@ fun renamedFileName(currentName: String, userInput: String, existingNames: Set<S
     if (candidate == currentName) return null
     return uniqueFileName(candidate, existingNames - currentName)
 }
+
+/**
+ * Splits a file name into the part the user edits and its extension (with the
+ * leading dot, or "" when there is none), for a rename field that shows the
+ * extension separately. A leading dot (".hidden") is part of the name, the
+ * same rule [renamedFileName] uses.
+ */
+fun splitNameExtension(fileName: String): Pair<String, String> {
+    val dot = fileName.lastIndexOf('.')
+    return if (dot > 0) fileName.substring(0, dot) to fileName.substring(dot) else fileName to ""
+}
