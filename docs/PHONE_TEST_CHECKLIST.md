@@ -1,110 +1,99 @@
 # Phone test checklist
 
-Things only a real phone can prove. Work through a section, tick what passes,
-and note anything odd with the exact step number. Most sections need Wi-Fi;
-the ones that say "cut the connection" are easiest with airplane mode.
+A short test you can do on one Android phone, even with weak mobile data.
+You need about 30 minutes. For each step: do what it says, then check that
+what *should* happen really happens. If something is different, write down
+the step number and read "How to report a bug" at the end.
 
-## Browser start screen
+## 1. Install and first launch
 
-1. Open the app and go to the Browser tab. **Expected:** the start screen
-   shows an address/search bar you can tap and type in. (This is the check
-   that failed before — the bar must be visible, not just present in code.)
-2. Tap the bar, type a full address like `example.com`, and go.
-   **Expected:** the site loads over https.
-3. Kill the app from Recents and reopen it. **Expected:** the browser opens
-   cleanly on its home/start page, no crash, no blank white screen.
+**Do:** Install the app and open it for the first time.
+**Should happen:** A short welcome (onboarding) walks you through the app.
+When the app asks about notifications, tap **Allow**. At the end you land on
+the Downloads screen.
 
-## Address bar and Google search
+## 2. Download a normal file by link
 
-4. Type two plain words (for example `weather tomorrow`) in the address bar
-   and go. **Expected:** a Google search results page for those words opens.
-5. Type one word with no dot (for example `news`) and go. **Expected:** it is
-   treated as a Google search, not as a broken address.
-6. Type a full link with `https://` in front and go. **Expected:** the page
-   itself opens, not a search for the link text.
-7. Type an Arabic phrase and go. **Expected:** Google search opens with the
-   Arabic text intact in the results.
+**Do:** Tap the **+** button, paste a link to a small file (for example a
+PDF or ZIP from a site you trust), and start the download.
+**Should happen:** The file appears in the list, the progress bar moves, and
+it finishes. The file itself is in the **Download/Deeper** folder on the
+phone.
 
-## Downloading and resume
+## 3. Pause and resume
 
-8. Start a download of a large file (100 MB or more). **Expected:** it
-   appears in Downloads with live percent, speed and remaining time.
-9. While it is downloading, turn on airplane mode for about 20 seconds, then
-   turn it off. **Expected:** the download pauses or waits, then continues
-   from the same percent — it must not restart from 0%.
-10. Pause a download yourself, close the app fully, reopen it, and resume.
-    **Expected:** it continues from where it stopped.
-11. Fill the last of the storage almost completely, then start a download.
-    **Expected:** a clear "storage" style failure, not a crash or a corrupt
-    file.
+**Do:** Start downloading a bigger file. While it is running, tap **Pause**.
+Wait a few seconds, then tap **Resume**.
+**Should happen:** Pausing stops the progress. Resuming continues from
+where it stopped — it does not start again from zero.
 
-## Retry and failed downloads
+## 4. Download a video from the browser
 
-12. Start a download, cut the connection (airplane mode) and keep it off for
-    a few minutes. **Expected:** the app retries a few times on its own, then
-    marks the download failed with a readable reason.
-13. Turn the connection back on and tap Retry on the failed download.
-    **Expected:** it downloads and completes normally.
-14. Try to download a link that no longer exists (an old link you know is
-    dead). **Expected:** it fails once with a clear status (like 404 or 410)
-    and does not retry forever.
+**Do:** Open the **Browser** tab, go to a page with a video, and tap the
+download button.
+**Should happen:** A sheet opens with **Video** and **Audio** tabs. Pick a
+quality under Video and start it — the download appears in the Downloads
+list like any other file.
 
-## Scheduling (when the feature lands)
+## 5. Quick links on the browser home
 
-15. Schedule a download for 5 minutes from now and lock the phone.
-    **Expected:** the download starts by itself at about that time and a
-    notification appears.
-16. Schedule a download, then restart the phone before the time comes.
-    **Expected:** the download still starts at the set time after the
-    restart.
-17. Turn on "Wi-Fi only" if the option exists, schedule a download while on
-    mobile data. **Expected:** it waits, and starts once Wi-Fi connects.
+**Do:** Open a new, empty browser tab and look at the start page. Tap the
+**YouTube** tile.
+**Should happen:** YouTube opens in that same tab.
 
-## Batch import
+## 6. Incognito tab
 
-18. Copy a text that contains 3 or 4 download links (mixed with normal
-    words) and use the import/paste option in the add-link sheet.
-    **Expected:** a preview list shows exactly those links, none missing,
-    no duplicates.
-19. Include one link that is already in your downloads list.
-    **Expected:** it is skipped or clearly marked in the preview, not added
-    twice.
-20. Start the import. **Expected:** all listed downloads begin and finish,
-    each with the right file name.
+**Do:** Open a new **incognito** tab, visit any website, then close the tab.
+Open the browser history.
+**Should happen:** The site you visited in the incognito tab is **not** in
+the history.
 
-## History and bookmarks (when they land)
+## 7. Torrent via magnet link
 
-21. Visit three different pages in the browser, then open History.
-    **Expected:** all three appear, newest first, with page titles.
-22. Visit the same page again. **Expected:** it moves to the top of History
-    instead of appearing twice.
-23. Bookmark a page with the star, leave, and open Bookmarks.
-    **Expected:** the page is listed and tapping it opens it.
-24. Tap the star again on the same page. **Expected:** the bookmark is
-    removed.
-25. Browse in incognito/private mode if the app offers it, then check
-    History. **Expected:** nothing from the private session is recorded.
+**Do:** Copy a magnet link for a legal test file (for example a Linux ISO
+from its official site), paste it with the **+** button, and add it.
+**Should happen:** The torrent appears in the **Torrent** tab and in the
+Downloads list with progress, peers and speed. When it finishes, the file
+is in **Download/Deeper/Torrents**.
 
-## Speed limits and the queue
+## 8. Wi-Fi only
 
-26. Set a global speed limit in Settings (for example 512 KB/s) and start a
-    big download. **Expected:** the shown speed stays at or under the limit.
-27. Start 5 downloads at once with the default settings. **Expected:** only
-    the allowed number run together (default 3) and the rest start as the
-    first ones finish.
-28. Remove the speed limit again. **Expected:** speeds go back to full.
+**Do:** Turn Wi-Fi **off** and keep mobile data on. Go to **Settings** and
+turn on **Wi-Fi only**. Start a download. Then turn Wi-Fi **on**.
+**Should happen:** On mobile data the download waits and says it is
+waiting for Wi-Fi — it does not use your mobile data. When Wi-Fi comes
+back, the download starts by itself.
 
-## Torrent (when it lands)
+## 9. Change the save folder
 
-29. Open a magnet link or a `.torrent` file with the app. **Expected:** the
-    torrent is added with its real name and file list, not an error.
-30. Let a torrent download for a few minutes, pause it, restart the phone,
-    and resume. **Expected:** it continues from the same percent and
-    finishes with a file that opens correctly.
+**Do:** Go to **Settings → Save folder** and pick a folder you can find
+easily. Download a small file.
+**Should happen:** The finished file is inside the folder you picked, not
+in Download/Deeper.
 
-## Final once-over
+## 10. Rename a finished download
 
-31. Rotate the phone during a download and during browsing. **Expected:**
-    nothing crashes, loses its place, or restarts a download.
-32. Let the phone lock mid-download with battery saver on. **Expected:**
-    downloads continue or pause gracefully and recover when you unlock.
+**Do:** On a finished download, tap the **⋮** menu and choose **Rename**
+(you can also open the download's details and tap Rename there). Type a
+new name and confirm.
+**Should happen:** The list shows the new name, and the file on the phone
+has the new name too. The ending of the name (like `.mp4`) stays the same.
+
+## 11. What's New and Diagnostics
+
+**Do:** After installing an update, open the app. Then go to
+**Settings → About → Diagnostics**.
+**Should happen:** A **What's New** message appears once after the update.
+The Diagnostics screen shows a text log of what the app has been doing.
+
+## How to report a bug
+
+1. Open **Settings → About → Diagnostics** and copy the log.
+2. Send the log together with:
+   - the step number from this list (or what you were doing),
+   - what you expected to happen,
+   - what actually happened,
+   - your phone model and Android version,
+   - a screenshot, if you can take one.
+3. Send it to the person who gave you the app. The copied log is the most
+   important part — it usually shows exactly where things went wrong.
