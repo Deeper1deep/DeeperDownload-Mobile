@@ -666,7 +666,6 @@ private fun DownloadCard(
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_copy_link)) },
-                                leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
                                 onClick = { menu = false; onCopyLink() },
                             )
                             if (item.status == DownloadStatus.COMPLETED) {
