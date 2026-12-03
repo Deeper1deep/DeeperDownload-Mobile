@@ -23,6 +23,9 @@ What is in the app today:
   probes it and lists the downloadable files it finds.
 - **Built-in browser** — a real browser tab with Google as home page and
   search engine, back/forward/reload, and fullscreen video.
+- **History and bookmarks** — the pages you visit are kept in a local
+  history (newest first, with a clear-all option), and a star in the toolbar
+  bookmarks the current page. Both are stored on the device only.
 - **Ad and tracker blocking** — an EasyList/EasyPrivacy-format filter engine
   with cosmetic hiding, per-site allowances, block counters, and lists that
   update at runtime.
@@ -34,14 +37,17 @@ What is in the app today:
   segment.
 - **Downloads management** — search, filters (active, completed, videos,
   torrents), multi-select pause/resume/remove, and per-download details.
+- **Batch import** — paste many links at once, or any text containing
+  links: the app shows the valid unique links it found, warns about and
+  skips the ones already in your downloads, and adds the rest in one go.
+  The single-link flow warns about duplicates too.
 - **8 languages** and light/dark/system themes.
 
 Planned (not in the app yet):
 
 - **Torrent** — magnet links and `.torrent` files (the Torrent tab is
   currently a "coming soon" screen).
-- **Browser tabs, history and bookmarks.**
-- **Batch download and link import** — adding many links at once.
+- **Browser tabs.**
 - **Scheduled downloads** — start a download at a chosen time.
 - **Expired-link refresh** — re-resolving links that fail with HTTP 403/410.
 - **yt-dlp integration and audio merge** for sites and streams the built-in
