@@ -20,6 +20,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +31,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.deeper.download.core.ChangelogEntry
+import com.deeper.download.core.entryForVersion
+import com.deeper.download.core.shouldShowWhatsNew
+import com.deeper.download.deeperApp
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -60,6 +65,28 @@ fun AppRoot(
     val torrentVm: TorrentViewModel = viewModel()
     val c = Deeper.colors
     val context = LocalContext.current
+    // What's New: after an update, show the current version's changelog
+    // entry once. A first install only records the version (no dialog).
+    val settingsRepo = context.deeperApp.settings
+    val currentVersionCode = remember {
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode.toInt() else @Suppress("DEPRECATION") info.versionCode
+        }.getOrDefault(0)
+    }
+    val changelog = remember { loadChangelog(context) }
+    var whatsNewEntry by remember { mutableStateOf<ChangelogEntry?>(null) }
+    LaunchedEffect(currentVersionCode) {
+        if (currentVersionCode > 0) {
+            val lastSeen = settingsRepo.settings.value.lastSeenVersionCode
+            when {
+                shouldShowWhatsNew(lastSeen, currentVersionCode) ->
+                    whatsNewEntry = entryForVersion(changelog, currentVersionCode)
+                lastSeen == 0 ->
+                    settingsRepo.update { it.copy(lastSeenVersionCode = currentVersionCode) }
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableStateOf(Tab.Downloads.ordinal) }
@@ -183,6 +210,13 @@ fun AppRoot(
                 }
             }
         }
+    }
+
+    whatsNewEntry?.let { entry ->
+        WhatsNewDialog(entry = entry, onDismiss = {
+            whatsNewEntry = null
+            settingsRepo.update { it.copy(lastSeenVersionCode = currentVersionCode) }
+        })
     }
 
     if (showAdd) {
