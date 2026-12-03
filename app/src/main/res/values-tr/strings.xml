@@ -143,6 +143,14 @@
     <string name="privacy_body">Hesap, reklam ve izleme yok. Uygulama hakkınızda hiçbir veri göndermez.</string>
     <string name="settings_section_about">Hakkında</string>
     <string name="settings_version">Sürüm</string>
+    <string name="about_title">Hakkında</string>
+    <string name="about_license">Açık kaynak · GPL-3.0</string>
+    <string name="about_github">GitHub'da görüntüle</string>
+    <string name="about_credits">Geliştiren</string>
+    <string name="about_privacy">Gizlilik politikası</string>
+    <string name="about_notices_title">Üçüncü taraf bildirimleri</string>
+    <string name="about_notices_summary">Deeper Download; AndroidX, OkHttp, Kotlin Coroutines ve libtorrent4j ile Inter ve IBM Plex Sans Arabic yazı tiplerini kullanır — tümü kendi açık lisansları altındadır.</string>
+    <string name="about_notices_open">Bildirimlerin tamamını oku</string>
     <string name="settings_developer">Geliştirici</string>
     <string name="settings_fonts">Yazı tipleri: IBM Plex Sans Arabic ve Inter (SIL OFL)</string>
     <string name="notif_channel_progress">Devam eden indirmeler</string>
