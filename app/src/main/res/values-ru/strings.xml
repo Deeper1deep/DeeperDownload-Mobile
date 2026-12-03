@@ -198,6 +198,17 @@
     <string name="browser_error_title">Не удаётся открыть страницу</string>
     <string name="browser_error_body">Проверьте подключение к интернету и повторите попытку.</string>
     <string name="browser_copy_link">Копировать ссылку</string>
+    <string name="tabs_title">Вкладки</string>
+    <string name="tabs_new">Новая вкладка</string>
+    <string name="tabs_new_incognito">Новая вкладка инкогнито</string>
+    <string name="tabs_incognito">Инкогнито</string>
+    <string name="tabs_close">Закрыть вкладку</string>
+    <string name="browser_desktop_mode">Режим рабочего стола</string>
+    <string name="browser_find">Найти на странице</string>
+    <string name="browser_find_hint">Найти на странице</string>
+    <string name="browser_find_next">Следующее совпадение</string>
+    <string name="browser_find_previous">Предыдущее совпадение</string>
+    <string name="browser_text_zoom">Масштаб текста</string>
     <string name="browser_link_copied">Ссылка скопирована</string>
     <string name="media_title">Медиа на странице</string>
     <string name="media_download_button">Скачать найденное</string>
