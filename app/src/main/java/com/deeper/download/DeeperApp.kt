@@ -35,6 +35,8 @@ class DeeperApp : Application() {
         private set
     lateinit var engine: DownloadEngine
         private set
+    lateinit var diagnostics: com.deeper.download.platform.Diagnostics
+        private set
     lateinit var httpClient: OkHttpClient
         private set
     lateinit var protection: ProtectionManager
@@ -46,6 +48,10 @@ class DeeperApp : Application() {
         super.onCreate()
         settings = SettingsRepository(this)
         applyTheme(settings.settings.value.theme)
+        // The local diagnostics log (private, never sent anywhere); the
+        // crash recorder is installed before anything else can fail.
+        diagnostics = com.deeper.download.platform.Diagnostics(this)
+        diagnostics.installCrashHandler()
         notifier = Notifier(this)
         // Sends the browser's cookies for each address the app requests, redirects included, and only to that address.
         httpClient = Http.newClient().newBuilder().addNetworkInterceptor { chain ->
