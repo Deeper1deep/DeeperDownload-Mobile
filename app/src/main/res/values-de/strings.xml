@@ -361,4 +361,5 @@
     <string name="browser_bookmarks_empty">Noch keine Lesezeichen</string>
     <string name="browser_clear_history">Verlauf löschen</string>
     <string name="browser_remove_bookmark">Lesezeichen entfernen</string>
+    <string name="quick_links_title">Schnellzugriff</string>
 </resources>
