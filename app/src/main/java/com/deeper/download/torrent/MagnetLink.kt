@@ -1,7 +1,7 @@
 package com.deeper.download.torrent
- 
+
 import java.io.ByteArrayOutputStream
- 
+
 /**
  * A parsed `magnet:` link. Only what the app needs is kept: the BitTorrent v1 info-hash, the
  * suggested name (`dn`), tracker addresses (`tr`) and direct peers (`x.pe`).
@@ -22,27 +22,27 @@ data class MagnetLink(
         private const val URN_PREFIX = "urn:btih:"
         private const val MAX_LENGTH = 16 * 1024
         private const val MAX_LIST = 64
- 
+
         private val KEY_XT = Regex("^xt(\\.\\d+)?$")
         private val KEY_DN = Regex("^dn(\\.\\d+)?$")
         private val KEY_TR = Regex("^tr(\\.\\d+)?$")
         private val KEY_PE = Regex("^x\\.pe(\\.\\d+)?$")
- 
+
         /** True when the text is meant to be a magnet link, even if it turns out to be broken. */
         fun looksLikeMagnet(text: String): Boolean = text.trimStart().startsWith("magnet:", ignoreCase = true)
- 
+
         /** Returns null when the text is not a usable magnet link (for example it has no info-hash). */
         fun parse(raw: String): MagnetLink? {
             val text = raw.trim()
             if (text.length > MAX_LENGTH) return null
             if (!text.startsWith(SCHEME, ignoreCase = true)) return null
             val query = text.substring(SCHEME.length).substringBefore('#')
- 
+
             var hash: String? = null
             var name: String? = null
             val trackers = LinkedHashSet<String>()
             val peers = LinkedHashSet<String>()
- 
+
             for (pair in query.split('&')) {
                 val eq = pair.indexOf('=')
                 if (eq <= 0) continue
@@ -58,7 +58,7 @@ data class MagnetLink(
             val found = hash ?: return null
             return MagnetLink(found, name, trackers.toList(), peers.toList())
         }
- 
+
         /** `urn:btih:` followed by 40 hex characters or 32 base32 characters. Other urn kinds (v2) give null. */
         private fun hashFromUrn(value: String): String? {
             val v = value.trim()
@@ -70,7 +70,7 @@ data class MagnetLink(
                 else -> null
             }
         }
- 
+
         private fun validPeer(value: String): String? {
             val v = value.trim()
             val bracketed = v.startsWith("[")
@@ -96,9 +96,9 @@ data class MagnetLink(
         }
     }
 }
- 
+
 private val TRACKER_SCHEMES = setOf("http", "https", "udp", "ws", "wss")
- 
+
 /** A tracker address the torrent library can use, or null. Shared with the `.torrent` reader. */
 internal fun validTracker(value: String): String? {
     val v = value.trim()
@@ -111,7 +111,7 @@ internal fun validTracker(value: String): String? {
     if (host.isEmpty() || host.startsWith(':')) return null
     return v
 }
- 
+
 internal fun ByteArray.toHex(): String {
     val digits = "0123456789abcdef"
     val sb = StringBuilder(size * 2)
@@ -121,7 +121,7 @@ internal fun ByteArray.toHex(): String {
     }
     return sb.toString()
 }
- 
+
 /** Decodes %XX bytes as UTF-8 and `+` as a space. A broken % sequence is kept as typed. */
 private fun percentDecode(s: String): String {
     if (s.indexOf('%') < 0 && s.indexOf('+') < 0) return s
@@ -149,11 +149,11 @@ private fun percentDecode(s: String): String {
     }
     return String(out.toByteArray(), Charsets.UTF_8)
 }
- 
+
 /** RFC 4648 base32 (A-Z, 2-7), no padding. Magnet links use it for the 20-byte info-hash. */
 private object Base32 {
     private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
- 
+
     fun decode(text: String): ByteArray? {
         var buffer = 0
         var bits = 0
@@ -171,4 +171,3 @@ private object Base32 {
         return out.toByteArray()
     }
 }
- 
