@@ -62,6 +62,10 @@
     <string name="error_network">انقطع الاتصال. تحقّق من الشبكة ثم أعد المحاولة.</string>
     <string name="error_storage">لا توجد مساحة كافية أو تعذّرت الكتابة. حرّر مساحة ثم أعد المحاولة.</string>
     <string name="error_unknown">حدث خطأ غير متوقع أثناء التنزيل.</string>
+    <string name="action_copy_link">نسخ الرابط</string>
+    <string name="delete_also_file">حذف الملف أيضًا</string>
+    <string name="error_link_expired">انتهت صلاحية الرابط — احصل على رابط جديد من الموقع</string>
+    <string name="error_wifi_only">محظور بسبب إعداد الواي فاي فقط</string>
     <string name="add_title">إضافة تنزيل</string>
     <string name="add_url_label">رابط الملف أو الصفحة</string>
     <string name="add_paste">لصق</string>

@@ -178,6 +178,20 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier, actio
     }
 }
 
+/** A smaller empty state for bottom sheets: logo, title and body, without taking the whole screen. */
+@Composable
+fun EmptyStateCompact(title: String, body: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        DeeperLogo(48.dp)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Deeper.colors.textPrimary, textAlign = TextAlign.Center)
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = Deeper.colors.textSecondary, textAlign = TextAlign.Center)
+    }
+}
+
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(

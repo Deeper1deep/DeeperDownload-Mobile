@@ -61,6 +61,10 @@
     <string name="error_network">Соединение прервано. Проверьте сеть и повторите.</string>
     <string name="error_storage">Недостаточно места или не удалось записать файл. Освободите место и повторите.</string>
     <string name="error_unknown">Неожиданная ошибка остановила загрузку.</string>
+    <string name="action_copy_link">Копировать ссылку</string>
+    <string name="delete_also_file">Также удалить файл</string>
+    <string name="error_link_expired">Срок действия ссылки истёк — получите новую на сайте</string>
+    <string name="error_wifi_only">Заблокировано настройкой «только Wi-Fi»</string>
     <string name="add_title">Новая загрузка</string>
     <string name="add_url_label">Ссылка на файл или страницу</string>
     <string name="add_paste">Вставить</string>

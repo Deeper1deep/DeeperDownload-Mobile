@@ -128,6 +128,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             created.applyDesktopMode(tab.desktop)
             created.setTextZoom(tab.textZoom)
         }
+        val privacy = deeper.settings.settings.value
+        created.applyPrivacySettings(privacy.blockThirdPartyCookies, privacy.doNotTrack)
         created.onVisit = { url, isReload ->
             updateTab(tabId) { it.copy(url = url) }
             // Incognito tabs never reach the history list.
@@ -252,6 +254,13 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                         library = _bookmarkLibrary.value,
                     )
                 }
+            }
+        }
+        // Privacy settings reach every open tab's WebView as they change
+        // (new tabs get them in createController).
+        viewModelScope.launch {
+            deeper.settings.settings.collect { s ->
+                controllers.values.forEach { it.applyPrivacySettings(s.blockThirdPartyCookies, s.doNotTrack) }
             }
         }
     }

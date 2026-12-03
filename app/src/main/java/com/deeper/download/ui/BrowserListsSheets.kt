@@ -57,11 +57,9 @@ fun HistorySheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (String) -
             }
             Spacer(Modifier.height(8.dp))
             if (history.isEmpty()) {
-                Text(
-                    stringResource(R.string.browser_history_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = c.textSecondary,
-                    modifier = Modifier.padding(vertical = 24.dp),
+                EmptyStateCompact(
+                    title = stringResource(R.string.browser_history),
+                    body = stringResource(R.string.browser_history_empty),
                 )
             } else {
                 LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -113,11 +111,9 @@ fun BookmarksSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (String)
             }
             Spacer(Modifier.height(8.dp))
             if (bookmarks.isEmpty()) {
-                Text(
-                    stringResource(R.string.browser_bookmarks_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = c.textSecondary,
-                    modifier = Modifier.padding(vertical = 24.dp),
+                EmptyStateCompact(
+                    title = stringResource(R.string.browser_bookmarks),
+                    body = stringResource(R.string.browser_bookmarks_empty),
                 )
             } else {
                 LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {

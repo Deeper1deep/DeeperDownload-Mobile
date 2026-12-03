@@ -61,6 +61,10 @@
     <string name="error_network">La connexion a été coupée. Vérifiez le réseau et réessayez.</string>
     <string name="error_storage">Espace insuffisant ou écriture impossible. Libérez de l’espace et réessayez.</string>
     <string name="error_unknown">Un problème inattendu a interrompu ce téléchargement.</string>
+    <string name="action_copy_link">Copier le lien</string>
+    <string name="delete_also_file">Supprimer aussi le fichier</string>
+    <string name="error_link_expired">Le lien a expiré — récupérez-en un nouveau sur le site</string>
+    <string name="error_wifi_only">Bloqué par le réglage Wi-Fi uniquement</string>
     <string name="add_title">Ajouter un téléchargement</string>
     <string name="add_url_label">Lien du fichier ou de la page</string>
     <string name="add_paste">Coller</string>

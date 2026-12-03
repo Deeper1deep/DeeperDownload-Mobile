@@ -61,6 +61,10 @@
     <string name="error_network">A ligação caiu. Verifique a rede e tente de novo.</string>
     <string name="error_storage">Sem espaço suficiente ou não foi possível gravar. Liberte espaço e tente de novo.</string>
     <string name="error_unknown">Algo inesperado interrompeu este download.</string>
+    <string name="action_copy_link">Copiar link</string>
+    <string name="delete_also_file">Excluir também o arquivo</string>
+    <string name="error_link_expired">O link expirou — obtenha um novo no site</string>
+    <string name="error_wifi_only">Bloqueado pela configuração somente Wi-Fi</string>
     <string name="add_title">Adicionar download</string>
     <string name="add_url_label">Link do ficheiro ou página</string>
     <string name="add_paste">Colar</string>

@@ -61,6 +61,10 @@
     <string name="error_network">Bağlantı koptu. Ağı kontrol edip yeniden deneyin.</string>
     <string name="error_storage">Yeterli alan yok veya yazılamadı. Yer açıp yeniden deneyin.</string>
     <string name="error_unknown">Beklenmeyen bir sorun bu indirmeyi durdurdu.</string>
+    <string name="action_copy_link">Bağlantıyı kopyala</string>
+    <string name="delete_also_file">Dosyayı da sil</string>
+    <string name="error_link_expired">Bağlantının süresi dolmuş — siteden yeni bir bağlantı alın</string>
+    <string name="error_wifi_only">Yalnızca Wi-Fi ayarı tarafından engellendi</string>
     <string name="add_title">İndirme ekle</string>
     <string name="add_url_label">Dosya veya sayfa bağlantısı</string>
     <string name="add_paste">Yapıştır</string>

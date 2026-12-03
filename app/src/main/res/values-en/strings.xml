@@ -61,6 +61,10 @@
     <string name="error_network">The connection dropped. Check your network and retry.</string>
     <string name="error_storage">Not enough space or the file couldn’t be written. Free some space and retry.</string>
     <string name="error_unknown">Something unexpected stopped this download.</string>
+    <string name="action_copy_link">Copy link</string>
+    <string name="delete_also_file">Also delete the file</string>
+    <string name="error_link_expired">The link has expired — get a fresh link from the site</string>
+    <string name="error_wifi_only">Blocked by the Wi-Fi only setting</string>
     <string name="add_title">Add download</string>
     <string name="add_url_label">File or page link</string>
     <string name="add_paste">Paste</string>

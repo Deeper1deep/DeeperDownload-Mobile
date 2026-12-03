@@ -61,6 +61,10 @@
     <string name="error_network">Se perdió la conexión. Revisa la red y reintenta.</string>
     <string name="error_storage">No hay espacio suficiente o no se pudo escribir. Libera espacio y reintenta.</string>
     <string name="error_unknown">Algo inesperado detuvo esta descarga.</string>
+    <string name="action_copy_link">Copiar enlace</string>
+    <string name="delete_also_file">Eliminar también el archivo</string>
+    <string name="error_link_expired">El enlace ha caducado: obtén uno nuevo desde el sitio</string>
+    <string name="error_wifi_only">Bloqueado por el ajuste de solo Wi-Fi</string>
     <string name="add_title">Añadir descarga</string>
     <string name="add_url_label">Enlace del archivo o página</string>
     <string name="add_paste">Pegar</string>
