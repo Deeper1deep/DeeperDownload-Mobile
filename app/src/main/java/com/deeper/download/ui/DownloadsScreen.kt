@@ -69,6 +69,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.deeper.download.R
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.Format
@@ -99,6 +100,7 @@ fun DownloadsScreen(
     snackbar: SnackbarHostState,
     onAddLink: () -> Unit,
     onOpenDetails: (Long) -> Unit,
+    torrentVm: TorrentViewModel = viewModel(),
 ) {
     val all by vm.items.collectAsStateWithLifecycle()
     val visible by vm.visible.collectAsStateWithLifecycle()
@@ -111,6 +113,8 @@ fun DownloadsScreen(
     val organized by vm.organized.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Set<Long>?>(null) }
+    val torrentItems by torrentVm.items.collectAsStateWithLifecycle()
+    var torrentDetailsHash by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -201,7 +205,7 @@ fun DownloadsScreen(
             )
         }
 
-        if (all.isEmpty()) {
+        if (all.isEmpty() && filter != DownloadFilter.TORRENTS) {
             EmptyState(
                 title = stringResource(R.string.empty_title),
                 body = stringResource(R.string.empty_body),
@@ -217,8 +221,30 @@ fun DownloadsScreen(
             ) {
                 item(key = "summary") { SummaryCard(all, history) }
                 item(key = "filters") { FilterRow(filter, vm::setFilter) }
-                item(key = "view") { ViewRow(groupMode, sortMode, vm::setGroupMode, vm::setSortMode) }
-                if (visible.isEmpty()) {
+                if (filter == DownloadFilter.TORRENTS) {
+                    item(key = "torrent-banners") { TorrentBanners(torrentVm) }
+                    if (torrentItems.isEmpty()) {
+                        item(key = "torrent-empty") {
+                            EmptyState(
+                                title = stringResource(R.string.torrent_empty_title),
+                                body = stringResource(R.string.torrent_empty),
+                                modifier = Modifier.height(260.dp),
+                            )
+                        }
+                    }
+                    items(torrentItems, key = { it.record.infoHash }) { tItem ->
+                        TorrentCard(
+                            item = tItem,
+                            torrentVm = torrentVm,
+                            onShowDetails = { torrentDetailsHash = it },
+                            onMessage = { res -> say(context.getString(res)) },
+                        )
+                    }
+                }
+                if (filter != DownloadFilter.TORRENTS) {
+                    item(key = "view") { ViewRow(groupMode, sortMode, vm::setGroupMode, vm::setSortMode) }
+                }
+                if (visible.isEmpty() && filter != DownloadFilter.TORRENTS) {
                     item(key = "empty") {
                         EmptyState(
                             title = stringResource(R.string.empty_filtered_title),
@@ -227,7 +253,7 @@ fun DownloadsScreen(
                         )
                     }
                 }
-                if (groupMode == GroupMode.NONE) {
+                if (filter != DownloadFilter.TORRENTS && groupMode == GroupMode.NONE) {
                     items(organized.firstOrNull()?.items.orEmpty(), key = { it.id }) { item ->
                         DownloadCard(
                             item = item,
@@ -244,7 +270,7 @@ fun DownloadsScreen(
                             onDelete = { confirmDelete = setOf(item.id) },
                         )
                     }
-                } else {
+                } else if (filter != DownloadFilter.TORRENTS) {
                     organized.forEach { section ->
                         item(key = "section-" + (section.statusGroup?.name ?: section.category?.name ?: "")) {
                             SectionHeader(section)
@@ -268,6 +294,12 @@ fun DownloadsScreen(
                     }
                 }
             }
+        }
+    }
+
+    torrentDetailsHash?.let { hash ->
+        torrentItems.firstOrNull { it.record.infoHash == hash }?.let { tItem ->
+            TorrentDetailsSheet(item = tItem, onDismiss = { torrentDetailsHash = null })
         }
     }
 
