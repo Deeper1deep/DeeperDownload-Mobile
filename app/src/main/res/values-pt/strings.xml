@@ -62,7 +62,6 @@
     <string name="error_storage">Sem espaço suficiente ou não foi possível gravar. Liberte espaço e tente de novo.</string>
     <string name="error_unknown">Algo inesperado interrompeu este download.</string>
     <string name="action_copy_link">Copiar link</string>
-    <string name="snack_link_copied">Link copiado</string>
     <string name="delete_also_file">Excluir também o arquivo</string>
     <string name="error_link_expired">O link expirou — obtenha um novo no site</string>
     <string name="error_wifi_only">Bloqueado pela configuração somente Wi-Fi</string>
@@ -283,8 +282,6 @@
     <string name="bookmark_move_to">Mover para…</string>
     <string name="bookmarks_sort">Ordenar</string>
     <string name="sort_manual">Manual</string>
-    <string name="sort_name">Nome</string>
-    <string name="sort_date">Data</string>
     <string name="bookmarks_import">Importar</string>
     <string name="bookmarks_export">Exportar</string>
     <string name="bookmarks_import_result">Importados %1$d, ignorados %2$d duplicados</string>
