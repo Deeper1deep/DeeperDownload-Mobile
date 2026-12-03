@@ -1,13 +1,5 @@
 package com.deeper.download.core
 
-import org.w3c.dom.Element
-import org.w3c.dom.Node
-import org.xml.sax.ErrorHandler
-import org.xml.sax.InputSource
-import org.xml.sax.SAXParseException
-import java.io.StringReader
-import javax.xml.parsers.DocumentBuilder
-import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * A parsed DASH (MPEG-DASH, .mpd) manifest. Only the first Period is
@@ -84,29 +76,214 @@ data class DashSegmentUrl(
 
 // ---- Parsing ----
 
-private fun localName(element: Element): String = element.tagName.substringAfter(':')
+private class XmlParseException : Exception()
 
-private fun childElements(node: Node): List<Element> {
-    val out = ArrayList<Element>()
-    val children = node.childNodes
-    for (i in 0 until children.length) {
-        val child = children.item(i)
-        if (child is Element) out += child
+/** A minimal XML element: the parser below produces these. */
+private class XmlElement(
+    val name: String,
+    val attributes: Map<String, String>,
+    val children: List<XmlElement>,
+    /** The element's own text (entity-decoded, CDATA included), not its children's. */
+    val text: String,
+)
+
+/**
+ * A small, safe XML parser for manifests — deliberately not javax.xml or
+ * XmlPullParser. The platform XML parsers are stubbed in JVM unit tests
+ * (the same reason this project feeds tests a real org.json), so a parser
+ * that only uses the Kotlin standard library behaves identically in tests,
+ * in CI and on the device. It accepts the XML a manifest uses (elements,
+ * quoted attributes, text, CDATA, comments, processing instructions) and
+ * rejects everything else; DOCTYPE is skipped whole and entities are only
+ * the five predefined ones plus numeric references, so there is no DTD and
+ * no XXE surface at all.
+ */
+private class XmlParser(private val s: String) {
+    private var i = 0
+
+    fun parseDocument(): XmlElement? = try {
+        skipMisc()
+        val root = parseElement()
+        skipMisc()
+        root
+    } catch (e: XmlParseException) {
+        null
     }
-    return out
+
+    private fun skipMisc() {
+        while (true) {
+            skipWhitespace()
+            when {
+                s.startsWith("<?", i) -> advancePast("?>")
+                s.startsWith("<!--", i) -> advancePast("-->")
+                s.startsWith("<!DOCTYPE", i) -> skipDoctype()
+                s.startsWith("<!", i) -> advancePast(">")
+                else -> return
+            }
+        }
+    }
+
+    private fun skipWhitespace() {
+        while (i < s.length && s[i].isWhitespace()) i++
+    }
+
+    private fun advancePast(marker: String) {
+        val end = s.indexOf(marker, i)
+        if (end < 0) throw XmlParseException()
+        i = end + marker.length
+    }
+
+    private fun skipDoctype() {
+        var j = i + "<!DOCTYPE".length
+        var depth = 0
+        while (j < s.length) {
+            when (s[j]) {
+                '[' -> depth++
+                ']' -> depth--
+                '>' -> if (depth <= 0) {
+                    i = j + 1
+                    return
+                }
+            }
+            j++
+        }
+        throw XmlParseException()
+    }
+
+    private fun parseElement(): XmlElement {
+        expect('<')
+        if (i >= s.length || s[i] == '/' || s[i] == '?' || s[i] == '!') throw XmlParseException()
+        val name = readName()
+        val attributes = LinkedHashMap<String, String>()
+        while (true) {
+            skipWhitespace()
+            if (i >= s.length) throw XmlParseException()
+            when (s[i]) {
+                '/' -> {
+                    i++
+                    expect('>')
+                    return XmlElement(name, attributes, emptyList(), "")
+                }
+                '>' -> {
+                    i++
+                    break
+                }
+                else -> {
+                    val attrName = readName()
+                    skipWhitespace()
+                    expect('=')
+                    skipWhitespace()
+                    if (i >= s.length || (s[i] != '"' && s[i] != '\'')) throw XmlParseException()
+                    val quote = s[i]
+                    i++
+                    val valueStart = i
+                    val valueEnd = s.indexOf(quote, i)
+                    if (valueEnd < 0) throw XmlParseException()
+                    attributes[attrName] = decodeEntities(s.substring(valueStart, valueEnd))
+                    i = valueEnd + 1
+                }
+            }
+        }
+        val children = ArrayList<XmlElement>()
+        val text = StringBuilder()
+        while (true) {
+            if (i >= s.length) throw XmlParseException()
+            when {
+                s.startsWith("</", i) -> {
+                    i += 2
+                    val close = readName()
+                    skipWhitespace()
+                    expect('>')
+                    if (close != name) throw XmlParseException()
+                    return XmlElement(name, attributes, children, text.toString())
+                }
+                s.startsWith("<!--", i) -> advancePast("-->")
+                s.startsWith("<![CDATA[", i) -> {
+                    val end = s.indexOf("]]>", i)
+                    if (end < 0) throw XmlParseException()
+                    text.append(s, i + 9, end)
+                    i = end + 3
+                }
+                s.startsWith("<?", i) -> advancePast("?>")
+                s[i] == '<' -> children += parseElement()
+                else -> {
+                    val textStart = i
+                    while (i < s.length && s[i] != '<') i++
+                    text.append(decodeEntities(s.substring(textStart, i)))
+                }
+            }
+        }
+    }
+
+    private fun readName(): String {
+        val start = i
+        while (i < s.length && (s[i].isLetterOrDigit() || s[i] == '_' || s[i] == '-' || s[i] == '.' || s[i] == ':')) i++
+        if (i == start) throw XmlParseException()
+        return s.substring(start, i)
+    }
+
+    private fun expect(ch: Char) {
+        if (i >= s.length || s[i] != ch) throw XmlParseException()
+        i++
+    }
+
+    private fun decodeEntities(value: String): String {
+        if ('&' !in value) return value
+        val out = StringBuilder()
+        var j = 0
+        while (j < value.length) {
+            val ch = value[j]
+            if (ch != '&') {
+                out.append(ch)
+                j++
+                continue
+            }
+            val semi = value.indexOf(';', j)
+            if (semi < 0 || semi - j > 10) {
+                out.append(ch)
+                j++
+                continue
+            }
+            val entity = value.substring(j + 1, semi)
+            val decoded: Char? = when (entity) {
+                "amp" -> '&'
+                "lt" -> '<'
+                "gt" -> '>'
+                "quot" -> '"'
+                "apos" -> '\''
+                else -> when {
+                    entity.startsWith("#x") || entity.startsWith("#X") ->
+                        entity.drop(2).toIntOrNull(16)?.let { if (it in 0..0xFFFF) it.toChar() else null }
+                    entity.startsWith("#") ->
+                        entity.drop(1).toIntOrNull()?.let { if (it in 0..0xFFFF) it.toChar() else null }
+                    else -> null
+                }
+            }
+            if (decoded == null) {
+                out.append(ch)
+                j++
+            } else {
+                out.append(decoded)
+                j = semi + 1
+            }
+        }
+        return out.toString()
+    }
 }
 
-private fun childrenNamed(node: Node, name: String): List<Element> =
-    childElements(node).filter { localName(it) == name }
+private fun localName(element: XmlElement): String = element.name.substringAfter(':')
 
-private fun firstNamed(node: Node, name: String): Element? = childrenNamed(node, name).firstOrNull()
+private fun childrenNamed(node: XmlElement, name: String): List<XmlElement> =
+    node.children.filter { localName(it) == name }
 
-private fun attr(element: Element, name: String): String? =
-    element.getAttribute(name).takeIf { it.isNotEmpty() }
+private fun firstNamed(node: XmlElement, name: String): XmlElement? = childrenNamed(node, name).firstOrNull()
+
+private fun attr(element: XmlElement, name: String): String? =
+    element.attributes[name]?.takeIf { it.isNotEmpty() }
 
 /** The text of every direct BaseURL child, in order. */
-private fun baseUrlsOf(element: Element): List<String> =
-    childrenNamed(element, "BaseURL").map { it.textContent.trim() }.filter { it.isNotEmpty() }
+private fun baseUrlsOf(element: XmlElement): List<String> =
+    childrenNamed(element, "BaseURL").map { it.text.trim() }.filter { it.isNotEmpty() }
 
 /** Resolves [ref] against [base] like a browser would; falls back to [ref] itself when that fails. */
 private fun resolveDashUrl(base: String?, ref: String): String {
@@ -129,25 +306,7 @@ fun parseIsoDurationSeconds(value: String?): Double? {
     return part(days) * 86400 + part(hours) * 3600 + part(minutes) * 60 + part(seconds)
 }
 
-private fun newDocumentBuilder(): DocumentBuilder {
-    val factory = DocumentBuilderFactory.newInstance()
-    factory.isNamespaceAware = false
-    factory.isXIncludeAware = false
-    factory.isExpandEntityReferences = false
-    // XXE hardening; each feature is best-effort because parser support varies.
-    runCatching { factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-    runCatching { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) }
-    runCatching { factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
-    return factory.newDocumentBuilder().apply {
-        setErrorHandler(object : ErrorHandler {
-            override fun warning(exception: SAXParseException) = Unit
-            override fun error(exception: SAXParseException): Unit = throw exception
-            override fun fatalError(exception: SAXParseException): Unit = throw exception
-        })
-    }
-}
-
-private fun segmentInfoOf(holder: Element, representationBase: String?): DashSegmentInfo? {
+private fun segmentInfoOf(holder: XmlElement, representationBase: String?): DashSegmentInfo? {
     firstNamed(holder, "SegmentTemplate")?.let { template ->
         val timeline = firstNamed(template, "SegmentTimeline")?.let { timelineElement ->
             var nextStart = 0L
@@ -193,8 +352,9 @@ private fun segmentInfoOf(holder: Element, representationBase: String?): DashSeg
 }
 
 /**
- * Parses [xml] as a DASH manifest served from [manifestUrl]. Returns null
- * when the XML is malformed or the root is not an MPD element.
+ * Parses [xml] as a DASH manifest served from [manifestUrl], using the
+ * built-in parser (see [XmlParser] for why). Returns null when the XML is
+ * malformed or the root is not an MPD element.
  *
  * Segment information and BaseURLs follow the DASH inheritance rules:
  * Representation beats AdaptationSet beats Period beats MPD, and BaseURLs
@@ -202,12 +362,7 @@ private fun segmentInfoOf(holder: Element, representationBase: String?): DashSeg
  * representations are returned.
  */
 fun parseDashManifest(xml: String, manifestUrl: String): DashManifest? {
-    val document = try {
-        newDocumentBuilder().parse(InputSource(StringReader(xml)))
-    } catch (e: Exception) {
-        return null
-    }
-    val root = document.documentElement ?: return null
+    val root = XmlParser(xml).parseDocument() ?: return null
     if (localName(root) != "MPD") return null
 
     val periods = childrenNamed(root, "Period")
