@@ -71,6 +71,27 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
         _filter.value = value
     }
 
+    // ---- Grouping and sorting ----
+
+    private val _groupMode = MutableStateFlow(GroupMode.NONE)
+    val groupMode: StateFlow<GroupMode> = _groupMode.asStateFlow()
+
+    private val _sortMode = MutableStateFlow(SortMode.DATE)
+    val sortMode: StateFlow<SortMode> = _sortMode.asStateFlow()
+
+    /** The visible list, grouped and sorted as the user chose (see DownloadsOrganizer). */
+    val organized: StateFlow<List<DownloadSection>> =
+        combine(visible, _groupMode, _sortMode) { list, group, sort -> organizeDownloads(list, group, sort) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setGroupMode(value: GroupMode) {
+        _groupMode.value = value
+    }
+
+    fun setSortMode(value: SortMode) {
+        _sortMode.value = value
+    }
+
     fun setQuery(value: String) {
         _query.value = value
     }

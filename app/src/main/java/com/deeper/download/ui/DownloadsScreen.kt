@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -67,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
+import com.deeper.download.core.FileCategory
 import com.deeper.download.core.Format
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
@@ -98,6 +100,9 @@ fun DownloadsScreen(
     val filter by vm.filter.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val selection by vm.selection.collectAsStateWithLifecycle()
+    val groupMode by vm.groupMode.collectAsStateWithLifecycle()
+    val sortMode by vm.sortMode.collectAsStateWithLifecycle()
+    val organized by vm.organized.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Set<Long>?>(null) }
     val context = LocalContext.current
@@ -170,6 +175,7 @@ fun DownloadsScreen(
             ) {
                 item(key = "summary") { SummaryCard(all, history) }
                 item(key = "filters") { FilterRow(filter, vm::setFilter) }
+                item(key = "view") { ViewRow(groupMode, sortMode, vm::setGroupMode, vm::setSortMode) }
                 if (visible.isEmpty()) {
                     item(key = "empty") {
                         EmptyState(
@@ -179,21 +185,45 @@ fun DownloadsScreen(
                         )
                     }
                 }
-                items(visible, key = { it.id }) { item ->
-                    DownloadCard(
-                        item = item,
-                        selected = item.id in selection,
-                        selectionMode = selection.isNotEmpty(),
-                        onClick = { if (selection.isNotEmpty()) vm.toggleSelected(item.id) else onOpenDetails(item.id) },
-                        onLongClick = { vm.toggleSelected(item.id) },
-                        onPause = { vm.pause(listOf(item.id)) },
-                        onResume = { vm.resume(listOf(item.id)) },
-                        onRetry = { vm.retry(listOf(item.id)) },
-                        onOpen = { open(item) },
-                        onShare = { share(item) },
-                        onDetails = { onOpenDetails(item.id) },
-                        onDelete = { confirmDelete = setOf(item.id) },
-                    )
+                if (groupMode == GroupMode.NONE) {
+                    items(organized.firstOrNull()?.items.orEmpty(), key = { it.id }) { item ->
+                        DownloadCard(
+                            item = item,
+                            selected = item.id in selection,
+                            selectionMode = selection.isNotEmpty(),
+                            onClick = { if (selection.isNotEmpty()) vm.toggleSelected(item.id) else onOpenDetails(item.id) },
+                            onLongClick = { vm.toggleSelected(item.id) },
+                            onPause = { vm.pause(listOf(item.id)) },
+                            onResume = { vm.resume(listOf(item.id)) },
+                            onRetry = { vm.retry(listOf(item.id)) },
+                            onOpen = { open(item) },
+                            onShare = { share(item) },
+                            onDetails = { onOpenDetails(item.id) },
+                            onDelete = { confirmDelete = setOf(item.id) },
+                        )
+                    }
+                } else {
+                    organized.forEach { section ->
+                        item(key = "section-" + (section.statusGroup?.name ?: section.category?.name ?: "")) {
+                            SectionHeader(section)
+                        }
+                        items(section.items, key = { it.id }) { item ->
+                            DownloadCard(
+                                item = item,
+                                selected = item.id in selection,
+                                selectionMode = selection.isNotEmpty(),
+                                onClick = { if (selection.isNotEmpty()) vm.toggleSelected(item.id) else onOpenDetails(item.id) },
+                                onLongClick = { vm.toggleSelected(item.id) },
+                                onPause = { vm.pause(listOf(item.id)) },
+                                onResume = { vm.resume(listOf(item.id)) },
+                                onRetry = { vm.retry(listOf(item.id)) },
+                                onOpen = { open(item) },
+                                onShare = { share(item) },
+                                onDetails = { onOpenDetails(item.id) },
+                                onDelete = { confirmDelete = setOf(item.id) },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -374,6 +404,90 @@ private fun FilterRow(selected: DownloadFilter, onSelect: (DownloadFilter) -> Un
                 ),
             )
         }
+    }
+}
+
+@Composable
+private fun ViewRow(
+    groupMode: GroupMode,
+    sortMode: SortMode,
+    onGroup: (GroupMode) -> Unit,
+    onSort: (SortMode) -> Unit,
+) {
+    Column {
+        ChipLine(
+            stringResource(R.string.view_group_title),
+            listOf(
+                GroupMode.NONE to R.string.group_none,
+                GroupMode.STATUS to R.string.group_by_status,
+                GroupMode.TYPE to R.string.group_by_type,
+            ),
+            groupMode, onGroup,
+        )
+        ChipLine(
+            stringResource(R.string.view_sort_title),
+            listOf(
+                SortMode.DATE to R.string.sort_date,
+                SortMode.NAME to R.string.sort_name,
+                SortMode.SIZE to R.string.sort_size,
+            ),
+            sortMode, onSort,
+        )
+    }
+}
+
+@Composable
+private fun <T> ChipLine(label: String, options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
+    val c = Deeper.colors
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = c.textSecondary, modifier = Modifier.width(64.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(options, key = { it.first.toString() }) { (value, labelRes) ->
+                FilterChip(
+                    selected = value == selected,
+                    onClick = { onSelect(value) },
+                    label = { Text(stringResource(labelRes)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = c.primaryContainer,
+                        selectedLabelColor = c.onPrimaryContainer,
+                        labelColor = c.textSecondary,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(section: DownloadSection) {
+    val c = Deeper.colors
+    val label = when {
+        section.statusGroup != null -> stringResource(
+            when (section.statusGroup) {
+                StatusGroup.ACTIVE -> R.string.summary_active
+                StatusGroup.QUEUED -> R.string.summary_queued
+                StatusGroup.COMPLETED -> R.string.summary_completed
+                StatusGroup.FAILED -> R.string.group_failed
+            },
+        )
+        section.category != null -> stringResource(
+            when (section.category) {
+                FileCategory.VIDEO -> R.string.cat_video
+                FileCategory.AUDIO -> R.string.cat_audio
+                FileCategory.DOCUMENT -> R.string.cat_document
+                FileCategory.IMAGE -> R.string.cat_image
+                FileCategory.ARCHIVE -> R.string.cat_archive
+                FileCategory.APK -> R.string.cat_apk
+                FileCategory.TORRENT -> R.string.cat_torrent
+                FileCategory.OTHER -> R.string.cat_other
+            },
+        )
+        else -> ""
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
+        Spacer(Modifier.size(8.dp))
+        Text(section.items.size.toString(), style = MaterialTheme.typography.labelMedium.merge(NumberStyle), color = c.textMuted)
     }
 }
 
