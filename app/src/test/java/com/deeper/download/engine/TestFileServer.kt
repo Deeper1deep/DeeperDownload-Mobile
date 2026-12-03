@@ -8,6 +8,7 @@ import okio.Buffer
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /** A small file server for tests that understands range requests like a real one. */
@@ -26,6 +27,33 @@ class TestFileServer(
     /** Cuts the next ranged body that starts after byte 0 in half. */
     val dropNextRangedBody = AtomicBoolean(false)
 
+    /** Arms a one-time cut: the next real (not the 1-byte probe) response sends only this share of its body, then drops. */
+    @Volatile var cutFraction: Double = 0.0
+    private val cutArmed = AtomicBoolean(false)
+
+    /** How many body bytes the cut response really delivered, or -1 before any cut. */
+    val cutBytes = AtomicLong(-1)
+
+    /** Runs at the moment of the cut, e.g. to change the file "while it was downloading". */
+    @Volatile var onCut: (() -> Unit)? = null
+
+    fun armCut(fraction: Double = 0.4) {
+        cutFraction = fraction
+        cutArmed.set(true)
+    }
+
+    private fun maybeCut(r: MockResponse, rangeHeader: String?, body: ByteArray): MockResponse {
+        if (rangeHeader == "bytes=0-0" || !cutArmed.compareAndSet(true, false)) return r
+        val keep = (body.size * cutFraction).toInt()
+        cutBytes.set(keep.toLong())
+        bodyBytesServed.addAndGet(keep.toLong() - body.size)
+        onCut?.invoke()
+        r.setBody(Buffer().write(body, 0, keep))
+        r.setHeader("Content-Length", body.size.toString()) // promise everything, deliver less
+        r.setSocketPolicy(SocketPolicy.DISCONNECT_AT_END)
+        return r
+    }
+
     override fun dispatch(request: RecordedRequest): MockResponse {
         if (request.path == "/missing") return MockResponse().setResponseCode(404)
         val size = data.size
@@ -39,7 +67,8 @@ class TestFileServer(
 
         if (!rangeUsable) {
             bodyBytesServed.addAndGet(size.toLong())
-            return withCommon(MockResponse().setResponseCode(200)).body(data)
+            val full = data
+            return maybeCut(withCommon(MockResponse().setResponseCode(200)).body(full), rangeHeader, full)
         }
         if (size == 0) {
             return MockResponse().setResponseCode(416).setHeader("Content-Range", "bytes */0")
@@ -56,7 +85,7 @@ class TestFileServer(
         if (start > 0 && dropNextRangedBody.compareAndSet(true, false)) {
             response.setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
         }
-        return response.body(slice)
+        return maybeCut(response.body(slice), rangeHeader, slice)
     }
 
     private fun withCommon(r: MockResponse): MockResponse {
