@@ -1,0 +1,32 @@
+package com.deeper.download.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class FailureMessagesTest {
+
+    @Test
+    fun mapsTheNamedFailures() {
+        assertEquals(FailureMessage.NO_NETWORK, failureInfoFor("network").message)
+        assertEquals(FailureMessage.STORAGE_FULL, failureInfoFor("storage").message)
+        assertEquals(FailureMessage.STREAM_ERROR, failureInfoFor("stream").message)
+        assertEquals(FailureMessage.UNKNOWN, failureInfoFor(null).message)
+        assertEquals(FailureMessage.UNKNOWN, failureInfoFor("incomplete").message)
+        assertEquals(FailureMessage.UNKNOWN, failureInfoFor("something-else").message)
+    }
+
+    @Test
+    fun httpCodes() {
+        assertEquals(FailureInfo(FailureMessage.LINK_EXPIRED, 403), failureInfoFor("http:403"))
+        assertEquals(FailureInfo(FailureMessage.LINK_EXPIRED, 410), failureInfoFor("http:410"))
+        assertEquals(FailureInfo(FailureMessage.NOT_FOUND, 404), failureInfoFor("http:404"))
+        assertEquals(FailureInfo(FailureMessage.HTTP_ERROR, 500), failureInfoFor("http:500"))
+        assertEquals(FailureInfo(FailureMessage.HTTP_ERROR, 0), failureInfoFor("http:abc"))
+    }
+
+    @Test
+    fun wifiOnlyWins() {
+        assertEquals(FailureMessage.WIFI_ONLY_BLOCKED, failureInfoFor("network", wifiOnlyBlocked = true).message)
+        assertEquals(FailureMessage.WIFI_ONLY_BLOCKED, failureInfoFor(null, wifiOnlyBlocked = true).message)
+    }
+}
