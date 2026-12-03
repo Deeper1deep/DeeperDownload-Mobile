@@ -24,26 +24,34 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.deeper.download.R
 import com.deeper.download.core.Format
 import com.deeper.download.core.extractFirstUrl
+import com.deeper.download.core.isValidMagnetLink
+import com.deeper.download.core.looksLikeMagnetLink
 import com.deeper.download.engine.AnalysisException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 private fun analysisErrorText(failed: AddState.Failed): String = when (failed.kind) {
@@ -61,6 +69,7 @@ fun AddLinkSheet(
     initialUrl: String,
     onDismiss: () -> Unit,
     onStarted: () -> Unit,
+    torrentVm: TorrentViewModel = viewModel(),
 ) {
     val c = Deeper.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -72,10 +81,38 @@ fun AddLinkSheet(
     val duplicate = remember(url, items) { vm.isDuplicate(url) }
     val settings by vm.settings.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var torrentNote by remember { mutableStateOf<Int?>(null) }
+
+    fun onTorrentOutcome(outcome: TorrentAddOutcome, invalidRes: Int) {
+        when (outcome) {
+            TorrentAddOutcome.ADDED -> onStarted()
+            TorrentAddOutcome.DUPLICATE -> torrentNote = R.string.torrent_duplicate
+            TorrentAddOutcome.INVALID -> torrentNote = invalidRes
+            TorrentAddOutcome.WIFI_BLOCKED -> torrentNote = R.string.torrent_wifi_blocked
+        }
+    }
+
+    val torrentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                if (bytes == null) {
+                    torrentNote = R.string.torrent_invalid_file
+                } else {
+                    onTorrentOutcome(torrentVm.addTorrentFile(bytes), R.string.torrent_invalid_file)
+                }
+            }
+        }
+    }
 
     LaunchedEffect(url) {
+        torrentNote = null
         if (url.isBlank()) {
             vm.analyze("")
+        } else if (looksLikeMagnetLink(url)) {
+            vm.resetAdd() // magnets go to the torrent engine, not the link analyzer
         } else {
             delay(500)
             vm.analyze(url)
@@ -107,8 +144,13 @@ fun AddLinkSheet(
         ) {
             Text(stringResource(R.string.add_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
 
-            TextButton(onClick = { showBatch = true }) {
-                Text(stringResource(R.string.add_import_many))
+            Row {
+                TextButton(onClick = { showBatch = true }) {
+                    Text(stringResource(R.string.add_import_many))
+                }
+                TextButton(onClick = { torrentPicker.launch(arrayOf("application/x-bittorrent", "*/*")) }) {
+                    Text(stringResource(R.string.torrent_pick_file))
+                }
             }
 
             OutlinedTextField(
@@ -135,6 +177,22 @@ fun AddLinkSheet(
             }
             if (duplicate) {
                 Text(stringResource(R.string.add_duplicate_warning), style = MaterialTheme.typography.bodySmall, color = c.warning)
+            }
+
+            if (looksLikeMagnetLink(url)) {
+                if (isValidMagnetLink(url)) {
+                    Button(
+                        onClick = { scope.launch { onTorrentOutcome(torrentVm.addMagnet(url), R.string.torrent_invalid_magnet) } },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) {
+                        Text(stringResource(R.string.torrent_add))
+                    }
+                } else {
+                    Text(stringResource(R.string.torrent_invalid_magnet), style = MaterialTheme.typography.bodyMedium, color = c.error)
+                }
+            }
+            torrentNote?.let { note ->
+                Text(stringResource(note), style = MaterialTheme.typography.bodyMedium, color = c.warning)
             }
 
             when (val s = state) {
