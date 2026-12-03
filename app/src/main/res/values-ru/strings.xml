@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="whats_new_title">Что нового</string>
+    <string name="whats_new_dismiss">Понятно</string>
+    <string name="whats_new_empty">Журнал изменений пока пуст.</string>
     <string name="nav_downloads">Загрузки</string>
     <string name="nav_browser">Браузер</string>
     <string name="nav_torrent">Торрент</string>
@@ -339,7 +342,4 @@
     <string name="browser_bookmarks_empty">Закладок пока нет</string>
     <string name="browser_clear_history">Очистить историю</string>
     <string name="browser_remove_bookmark">Удалить закладку</string>
-    <string name="whats_new_title">Что нового</string>
-    <string name="whats_new_dismiss">Понятно</string>
-    <string name="whats_new_empty">Журнал изменений пока пуст.</string>
 </resources>
