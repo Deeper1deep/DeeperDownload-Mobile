@@ -292,6 +292,7 @@
     <string name="browser_text_zoom">تكبير النص</string>
     <string name="browser_link_copied">تم نسخ الرابط</string>
     <string name="media_title">وسائط هذه الصفحة</string>
+    <string name="quick_links_title">الروابط السريعة</string>
     <string name="media_download_button">تنزيل الوسائط المكتشفة</string>
     <string name="media_empty">لم نجد وسائط بعد. شغّل الفيديو أو مرّر الصفحة ثم جرّب مجددًا.</string>
     <string name="media_kind_video">فيديو</string>
@@ -362,5 +363,4 @@
     <string name="browser_bookmarks_empty">لا توجد إشارات مرجعية بعد</string>
     <string name="browser_clear_history">مسح السجل</string>
     <string name="browser_remove_bookmark">إزالة الإشارة المرجعية</string>
-    <string name="quick_links_title">الروابط السريعة</string>
 </resources>
