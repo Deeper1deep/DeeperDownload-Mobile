@@ -417,12 +417,6 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (media.kind == MediaKind.STREAM) MediaInfo.StreamFailed(reason) else MediaInfo.Failed(reason)
     }
 
-    /** Re-probes every item in [items] (the media sheet's Refresh). */
-    fun refreshInfo(items: List<DetectedMedia>) {
-        items.forEach { started.remove(it.url) }
-        items.forEach { ensureInfo(it) }
-    }
-
     /**
      * Lets the user try again after a failure. Captured addresses can carry short-lived signed tokens, so the
      * page is scanned again first; if it now offers a newly signed address for the same media, that one is
@@ -448,6 +442,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             else -> FailReason(FailReason.Kind.OTHER)
         }
         else -> FailReason.of(e)
+    }
+
+    /** Re-probes every item in [items] (the media sheet's Refresh). */
+    fun refreshInfo(items: List<DetectedMedia>) {
+        items.forEach { started.remove(it.url) }
+        items.forEach { ensureInfo(it) }
     }
 
     private suspend fun resolveFile(media: DetectedMedia): MediaInfo =
