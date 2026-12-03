@@ -57,6 +57,7 @@ fun AppRoot(
     onDownloadStarted: () -> Boolean,
 ) {
     val vm: DownloadsViewModel = viewModel()
+    val torrentVm: TorrentViewModel = viewModel()
     val c = Deeper.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -164,7 +165,7 @@ fun AppRoot(
                     },
                     onFullscreen = { browserFullscreen = it },
                 )
-                Tab.Torrent -> ComingSoonScreen(stringResource(R.string.torrent_soon_title), stringResource(R.string.torrent_soon_body))
+                Tab.Torrent -> TorrentListScreen(torrentVm)
                 Tab.Settings -> SettingsScreen()
             }
             if (tab == Tab.Downloads.ordinal) {
