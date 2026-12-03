@@ -252,6 +252,7 @@
     <string name="settings_wifi_only">Nur WLAN</string>
     <string name="settings_wifi_only_hint">Downloads laufen nur über WLAN, nie über mobile Daten.</string>
     <string name="about_title">Über die App</string>
+    <string name="quick_links_title">Schnellzugriff</string>
     <string name="about_license">Open Source · GPL-3.0</string>
     <string name="about_github">Auf GitHub ansehen</string>
     <string name="about_credits">Erstellt von</string>
@@ -291,7 +292,6 @@
     <string name="browser_text_zoom">Textzoom</string>
     <string name="browser_link_copied">Link kopiert</string>
     <string name="media_title">Medien auf dieser Seite</string>
-    <string name="quick_links_title">Schnellzugriff</string>
     <string name="media_download_button">Erkannte Medien herunterladen</string>
     <string name="media_empty">Noch nichts gefunden. Spiele das Video ab oder scrolle die Seite und prüfe erneut.</string>
     <string name="media_kind_video">Video</string>
