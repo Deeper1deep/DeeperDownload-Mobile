@@ -198,6 +198,17 @@
     <string name="browser_error_title">Sayfa açılamadı</string>
     <string name="browser_error_body">İnternet bağlantınızı kontrol edip yeniden deneyin.</string>
     <string name="browser_copy_link">Bağlantıyı kopyala</string>
+    <string name="tabs_title">Sekmeler</string>
+    <string name="tabs_new">Yeni sekme</string>
+    <string name="tabs_new_incognito">Yeni gizli sekme</string>
+    <string name="tabs_incognito">Gizli</string>
+    <string name="tabs_close">Sekmeyi kapat</string>
+    <string name="browser_desktop_mode">Masaüstü modu</string>
+    <string name="browser_find">Sayfada bul</string>
+    <string name="browser_find_hint">Sayfada bul</string>
+    <string name="browser_find_next">Sonraki eşleşme</string>
+    <string name="browser_find_previous">Önceki eşleşme</string>
+    <string name="browser_text_zoom">Metin yakınlaştırma</string>
     <string name="browser_link_copied">Bağlantı kopyalandı</string>
     <string name="media_title">Bu sayfadaki medya</string>
     <string name="media_download_button">Algılanan medyayı indir</string>
