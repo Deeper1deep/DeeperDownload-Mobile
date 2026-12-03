@@ -33,6 +33,16 @@ import com.deeper.download.core.mergeNetscapeImport
 import com.deeper.download.core.parseNetscapeBookmarks
 import com.deeper.download.core.toFlatBookmarks
 import com.deeper.download.core.writeNetscapeBookmarks
+import com.deeper.download.core.addBookmark
+import com.deeper.download.core.containsUrl
+import com.deeper.download.core.createFolder
+import com.deeper.download.core.deleteFolder
+import com.deeper.download.core.editBookmark
+import com.deeper.download.core.moveBookmark
+import com.deeper.download.core.moveFolder
+import com.deeper.download.core.removeBookmark
+import com.deeper.download.core.removeBookmarkEverywhere
+import com.deeper.download.core.renameFolder
 import com.deeper.download.deeperApp
 import com.deeper.download.engine.AnalysisException
 import com.deeper.download.engine.Candidate
