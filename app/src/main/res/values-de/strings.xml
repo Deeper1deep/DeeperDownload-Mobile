@@ -198,6 +198,17 @@
     <string name="browser_error_title">Seite lässt sich nicht öffnen</string>
     <string name="browser_error_body">Prüfe deine Internetverbindung und versuche es erneut.</string>
     <string name="browser_copy_link">Link kopieren</string>
+    <string name="tabs_title">Tabs</string>
+    <string name="tabs_new">Neuer Tab</string>
+    <string name="tabs_new_incognito">Neuer Inkognito-Tab</string>
+    <string name="tabs_incognito">Inkognito</string>
+    <string name="tabs_close">Tab schließen</string>
+    <string name="browser_desktop_mode">Desktop-Modus</string>
+    <string name="browser_find">Auf Seite suchen</string>
+    <string name="browser_find_hint">Auf Seite suchen</string>
+    <string name="browser_find_next">Nächstes Ergebnis</string>
+    <string name="browser_find_previous">Vorheriges Ergebnis</string>
+    <string name="browser_text_zoom">Textzoom</string>
     <string name="browser_link_copied">Link kopiert</string>
     <string name="media_title">Medien auf dieser Seite</string>
     <string name="media_download_button">Erkannte Medien herunterladen</string>

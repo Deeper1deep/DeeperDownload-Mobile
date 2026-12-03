@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.deeper.download.core.desktopUserAgent
 import com.deeper.download.core.resolveAddressInput
 import com.deeper.download.engine.Http
 import org.json.JSONObject
@@ -51,6 +52,12 @@ class BrowserController(
     var failed by mutableStateOf(false)
         private set
     var customView by mutableStateOf<View?>(null)
+        private set
+
+    /** Find-in-page results: the 1-based current match and the total (both 0 while searching or when there are none). */
+    var findCurrent by mutableStateOf(0)
+        private set
+    var findTotal by mutableStateOf(0)
         private set
 
     private val collector = MediaCollector()
@@ -93,6 +100,12 @@ class BrowserController(
         webViewClient = Client()
         webChromeClient = Chrome()
         setDownloadListener { link, _, _, _, _ -> main.post { onDownloadRequested(link) } }
+        setFindListener { activeMatch, matches, done ->
+            if (done) {
+                findTotal = matches
+                findCurrent = if (matches > 0) activeMatch + 1 else 0
+            }
+        }
     }
 
     // ---- Commands ----
@@ -107,6 +120,71 @@ class BrowserController(
 
     fun reloadOrStop() {
         if (loading) webView.stopLoading() else webView.reload()
+    }
+
+    fun reload() {
+        webView.reload()
+    }
+
+    // ---- Find in page ----
+
+    fun findAll(query: String) {
+        if (query.isEmpty()) {
+            clearFind()
+            return
+        }
+        findCurrent = 0
+        findTotal = 0
+        webView.findAllAsync(query)
+    }
+
+    fun findNext(forward: Boolean) {
+        webView.findNext(forward)
+    }
+
+    fun clearFind() {
+        webView.clearMatches()
+        findCurrent = 0
+        findTotal = 0
+    }
+
+    // ---- Per-tab modes ----
+
+    /**
+     * Desktop mode: a desktop user agent (built from the app's mobile one by
+     * the tested core helper) with the wide viewport the settings already
+     * enable. The caller reloads when it wants the change to take effect.
+     */
+    fun applyDesktopMode(desktop: Boolean) {
+        webView.settings.userAgentString =
+            if (desktop) desktopUserAgent(Http.USER_AGENT) else Http.USER_AGENT
+    }
+
+    fun setTextZoom(percent: Int) {
+        webView.settings.textZoom = percent
+    }
+
+    /**
+     * Incognito tab settings: no saved form data, and pages are never served
+     * from this tab's cache. Applied before the tab's first load.
+     */
+    fun applyIncognitoSettings() {
+        webView.settings.apply {
+            saveFormData = false
+            cacheMode = WebSettings.LOAD_NO_CACHE
+        }
+    }
+
+    /**
+     * What an incognito tab leaves behind, wiped when it closes: its history
+     * inside the WebView, its cached pages and its form data. (The app's
+     * own history list is the view model's business, and cookies are handled
+     * there too — the WebView cookie store is shared by the whole app.)
+     */
+    fun clearIncognitoTraces() {
+        webView.clearHistory()
+        webView.clearCache(true)
+        webView.clearFormData()
     }
 
     fun goBack() {
