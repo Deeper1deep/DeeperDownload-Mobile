@@ -36,7 +36,7 @@ import com.deeper.download.R
 /** The browsing history, newest first; tapping an entry opens it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HistorySheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+fun HistorySheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (String) -> Unit, onManage: () -> Unit = {}) {
     val c = Deeper.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val history by vm.history.collectAsStateWithLifecycle()
@@ -50,6 +50,7 @@ fun HistorySheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (String) -
                     color = c.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
+                TextButton(onClick = onManage) { Text(stringResource(R.string.data_manage)) }
                 if (history.isNotEmpty()) {
                     TextButton(onClick = { vm.clearHistory() }) { Text(stringResource(R.string.browser_clear_history)) }
                 }
@@ -94,14 +95,22 @@ fun HistorySheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (String) -
 /** The bookmarks, newest first; tapping an entry opens it, the cross removes it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookmarksSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+fun BookmarksSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (String) -> Unit, onManage: () -> Unit = {}) {
     val c = Deeper.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
-            Text(stringResource(R.string.browser_bookmarks), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.browser_bookmarks),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = c.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onManage) { Text(stringResource(R.string.data_manage)) }
+            }
             Spacer(Modifier.height(8.dp))
             if (bookmarks.isEmpty()) {
                 Text(
