@@ -361,4 +361,7 @@
     <string name="browser_bookmarks_empty">Aucun favori pour le moment</string>
     <string name="browser_clear_history">Effacer l’historique</string>
     <string name="browser_remove_bookmark">Retirer le favori</string>
+    <string name="media_tab_video">Vidéo</string>
+    <string name="media_tab_audio">Audio</string>
+    <string name="media_tab_other">Autres</string>
 </resources>
