@@ -39,6 +39,8 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -119,6 +121,8 @@ fun BrowserScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     var showMedia by rememberSaveable { mutableStateOf(false) }
     var showProtection by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+    var showBookmarks by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val session by vm.protection.session.collectAsStateWithLifecycle()
     val blockedNow = session.ads + session.trackers + session.popups
@@ -154,6 +158,8 @@ fun BrowserScreen(
                         focusManager.clearFocus()
                         keyboard?.hide()
                     },
+                    onHistory = { showHistory = true },
+                    onBookmarks = { showBookmarks = true },
                 )
                 Box(Modifier.fillMaxWidth().height(2.dp)) {
                     if (controller.loading) {
@@ -228,6 +234,20 @@ fun BrowserScreen(
     if (showProtection) {
         ProtectionSheet(vm = vm, onDismiss = { showProtection = false })
     }
+    if (showHistory) {
+        HistorySheet(
+            vm = vm,
+            onDismiss = { showHistory = false },
+            onOpen = { url -> showHistory = false; vm.openEntry(url) },
+        )
+    }
+    if (showBookmarks) {
+        BookmarksSheet(
+            vm = vm,
+            onDismiss = { showBookmarks = false },
+            onOpen = { url -> showBookmarks = false; vm.openEntry(url) },
+        )
+    }
 }
 
 @Composable
@@ -239,6 +259,8 @@ private fun Toolbar(
     onShield: () -> Unit,
     onCopy: () -> Unit,
     onSubmit: () -> Unit,
+    onHistory: () -> Unit,
+    onBookmarks: () -> Unit,
 ) {
     val c = Deeper.colors
     val controller = vm.controller
@@ -296,6 +318,15 @@ private fun Toolbar(
                 Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.browser_reload))
             }
         }
+        val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
+        val bookmarked = controller.url.isNotEmpty() && bookmarks.any { it.url == controller.url }
+        IconButton(onClick = { vm.toggleBookmark() }, enabled = controller.url.startsWith("http")) {
+            Icon(
+                if (bookmarked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                contentDescription = stringResource(R.string.browser_bookmark),
+                tint = if (bookmarked) c.primary else c.textSecondary,
+            )
+        }
         IconButton(onClick = onShield) {
             BadgedBox(badge = { if (blockedNow > 0) Badge { Text(if (blockedNow > 99) "99+" else blockedNow.toString()) } }) {
                 Icon(Icons.Rounded.Shield, contentDescription = stringResource(R.string.protection_title))
@@ -310,6 +341,14 @@ private fun Toolbar(
                     text = { Text(stringResource(R.string.browser_copy_link)) },
                     enabled = controller.url.isNotEmpty(),
                     onClick = { onMenu(false); onCopy() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.browser_history)) },
+                    onClick = { onMenu(false); onHistory() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.browser_bookmarks)) },
+                    onClick = { onMenu(false); onBookmarks() },
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.protection_title)) },

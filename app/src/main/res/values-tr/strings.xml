@@ -191,4 +191,11 @@
     <string name="protection_allowed_none">Hariç tutulan site yok.</string>
     <string name="protection_remove">Kaldır</string>
     <string name="protection_cosmetic_note">Engelleme istekleri, açılır pencereleri ve sayfalardaki yaygın reklam öğelerini kapsar.</string>
+    <string name="browser_history">Geçmiş</string>
+    <string name="browser_bookmarks">Yer imleri</string>
+    <string name="browser_bookmark">Yer imi</string>
+    <string name="browser_history_empty">Henüz gözatma geçmişi yok</string>
+    <string name="browser_bookmarks_empty">Henüz yer imi yok</string>
+    <string name="browser_clear_history">Geçmişi temizle</string>
+    <string name="browser_remove_bookmark">Yer imini kaldır</string>
 </resources>

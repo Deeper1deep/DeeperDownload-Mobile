@@ -191,4 +191,11 @@
     <string name="protection_allowed_none">Исключений нет.</string>
     <string name="protection_remove">Убрать</string>
     <string name="protection_cosmetic_note">Блокируются запросы, всплывающие окна и типичные рекламные элементы на страницах.</string>
+    <string name="browser_history">История</string>
+    <string name="browser_bookmarks">Закладки</string>
+    <string name="browser_bookmark">Закладка</string>
+    <string name="browser_history_empty">История просмотров пока пуста</string>
+    <string name="browser_bookmarks_empty">Закладок пока нет</string>
+    <string name="browser_clear_history">Очистить историю</string>
+    <string name="browser_remove_bookmark">Удалить закладку</string>
 </resources>

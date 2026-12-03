@@ -4,9 +4,16 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.deeper.download.browser.BrowserController
+import com.deeper.download.browser.BrowserStore
 import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.MediaKind
+import com.deeper.download.core.Bookmark
 import com.deeper.download.core.FileNames
+import com.deeper.download.core.HistoryEntry
+import com.deeper.download.core.addVisit
+import com.deeper.download.core.removeBookmark
+import com.deeper.download.core.isBookmarked as isBookmarkedInList
+import com.deeper.download.core.toggleBookmark as toggleBookmarkInList
 import com.deeper.download.deeperApp
 import com.deeper.download.engine.Candidate
 import com.deeper.download.engine.HlsPlaylist
@@ -23,6 +30,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import java.io.File
 
 /** One quality level of a stream, ready to show. [estimatedBytes] is -1 when unknown. */
 data class StreamVariant(val url: String, val label: String, val estimatedBytes: Long, val separateAudio: Boolean)
@@ -48,6 +56,75 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     val downloadLinks: SharedFlow<String> = _downloadLinks.asSharedFlow()
 
     val controller = BrowserController(app, protection) { _downloadLinks.tryEmit(it) }
+
+    // ---- History and bookmarks (stored locally, see BrowserStore) ----
+
+    private val browserStore = BrowserStore(File(app.filesDir, "browser_data.json"))
+
+    private val _history = MutableStateFlow<List<HistoryEntry>>(emptyList())
+    val history: StateFlow<List<HistoryEntry>> = _history.asStateFlow()
+
+    private val _bookmarks = MutableStateFlow<List<Bookmark>>(emptyList())
+    val bookmarks: StateFlow<List<Bookmark>> = _bookmarks.asStateFlow()
+
+    init {
+        val (storedHistory, storedBookmarks) = browserStore.load()
+        _history.value = storedHistory
+        _bookmarks.value = storedBookmarks
+        controller.onVisit = { url, isReload ->
+            if (!isReload && url.startsWith("http")) recordVisit(url)
+        }
+        controller.onTitleChanged = { refreshTopHistoryTitle() }
+    }
+
+    private fun recordVisit(url: String) {
+        // A visit to the page already at the top (a redirect hop, an anchor) is
+        // not a new entry; the title refresh below keeps its name current.
+        if (_history.value.firstOrNull()?.url == url) return
+        val entry = HistoryEntry(url, controller.title.ifBlank { url }, System.currentTimeMillis())
+        _history.value = addVisit(_history.value, entry, MAX_HISTORY)
+        persistBrowserData()
+    }
+
+    private fun refreshTopHistoryTitle() {
+        val top = _history.value.firstOrNull() ?: return
+        val title = controller.title
+        if (top.url != controller.url || title.isBlank() || top.title == title) return
+        _history.value = listOf(top.copy(title = title)) + _history.value.drop(1)
+        persistBrowserData()
+    }
+
+    private fun persistBrowserData() {
+        val historyNow = _history.value
+        val bookmarksNow = _bookmarks.value
+        viewModelScope.launch { withContext(Io.dispatcher) { browserStore.save(historyNow, bookmarksNow) } }
+    }
+
+    fun clearHistory() {
+        _history.value = emptyList()
+        persistBrowserData()
+    }
+
+    fun isBookmarked(url: String): Boolean = isBookmarkedInList(_bookmarks.value, url)
+
+    /** The star button: bookmarks the current page, or removes its bookmark. */
+    fun toggleBookmark() {
+        val url = controller.url
+        if (!url.startsWith("http")) return
+        val bookmark = Bookmark(url, controller.title.ifBlank { url }, System.currentTimeMillis())
+        _bookmarks.value = toggleBookmarkInList(_bookmarks.value, bookmark)
+        persistBrowserData()
+    }
+
+    fun removeBookmark(url: String) {
+        _bookmarks.value = removeBookmark(_bookmarks.value, url)
+        persistBrowserData()
+    }
+
+    /** Opens a history or bookmark entry in the browser. */
+    fun openEntry(url: String) {
+        controller.load(url)
+    }
 
     private val _info = MutableStateFlow<Map<String, MediaInfo>>(emptyMap())
     val info: StateFlow<Map<String, MediaInfo>> = _info.asStateFlow()
@@ -152,5 +229,10 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         controller.destroy()
         super.onCleared()
+    }
+
+    private companion object {
+        /** The history cap from the browser spec in docs/SPEC_browser_tabs_history.md. */
+        const val MAX_HISTORY = 2000
     }
 }

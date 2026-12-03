@@ -191,4 +191,11 @@
     <string name="protection_allowed_none">Keine Seiten ausgenommen.</string>
     <string name="protection_remove">Entfernen</string>
     <string name="protection_cosmetic_note">Blockiert werden Anfragen, Pop-ups und gängige Werbeelemente auf Seiten.</string>
+    <string name="browser_history">Verlauf</string>
+    <string name="browser_bookmarks">Lesezeichen</string>
+    <string name="browser_bookmark">Lesezeichen</string>
+    <string name="browser_history_empty">Noch kein Verlauf</string>
+    <string name="browser_bookmarks_empty">Noch keine Lesezeichen</string>
+    <string name="browser_clear_history">Verlauf löschen</string>
+    <string name="browser_remove_bookmark">Lesezeichen entfernen</string>
 </resources>

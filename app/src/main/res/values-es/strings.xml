@@ -191,4 +191,11 @@
     <string name="protection_allowed_none">Ningún sitio excluido.</string>
     <string name="protection_remove">Quitar</string>
     <string name="protection_cosmetic_note">El bloqueo cubre solicitudes, ventanas emergentes y elementos de anuncios habituales en las páginas.</string>
+    <string name="browser_history">Historial</string>
+    <string name="browser_bookmarks">Marcadores</string>
+    <string name="browser_bookmark">Marcador</string>
+    <string name="browser_history_empty">Aún no hay historial de navegación</string>
+    <string name="browser_bookmarks_empty">Aún no hay marcadores</string>
+    <string name="browser_clear_history">Borrar historial</string>
+    <string name="browser_remove_bookmark">Quitar marcador</string>
 </resources>
