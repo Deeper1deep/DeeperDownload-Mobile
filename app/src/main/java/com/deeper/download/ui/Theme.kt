@@ -145,7 +145,7 @@ private val DeeperShapes = Shapes(
     extraLarge = RoundedCornerShape(24.dp),
 )
 
-/** [base] with its primary roles replaced by the [preset] accent for the current brightness. */
+/** [base] with its primary, secondary and info roles replaced by the [preset] accent for the current brightness. */
 private fun DeeperColors.withAccent(preset: com.deeper.download.core.AccentPreset, dark: Boolean): DeeperColors =
     DeeperColors(
         isDark = isDark,
@@ -157,8 +157,8 @@ private fun DeeperColors.withAccent(preset: com.deeper.download.core.AccentPrese
         onPrimary = onPrimary,
         primaryContainer = Color(if (dark) preset.containerDark else preset.containerLight),
         onPrimaryContainer = Color(if (dark) preset.onContainerDark else preset.onContainerLight),
-        secondary = secondary,
-        secondaryContainer = secondaryContainer,
+        secondary = Color(if (dark) preset.secondaryDark else preset.secondaryLight),
+        secondaryContainer = Color(if (dark) preset.secondaryContainerDark else preset.secondaryContainerLight),
         textPrimary = textPrimary,
         textSecondary = textSecondary,
         textMuted = textMuted,
@@ -166,7 +166,7 @@ private fun DeeperColors.withAccent(preset: com.deeper.download.core.AccentPrese
         success = success,
         warning = warning,
         error = error,
-        info = info,
+        info = Color(if (dark) preset.infoDark else preset.infoLight),
     )
 
 @Composable
