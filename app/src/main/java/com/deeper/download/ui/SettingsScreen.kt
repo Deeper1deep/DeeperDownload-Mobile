@@ -1,19 +1,27 @@
 package com.deeper.download.ui
 
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -27,6 +35,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -35,9 +45,12 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
 import com.deeper.download.DeeperApp
+import com.deeper.download.core.ACCENT_PRESETS
 import com.deeper.download.core.ChunkPlan
+import com.deeper.download.core.DEFAULT_ACCENT_ID
 import com.deeper.download.core.Format
 import com.deeper.download.deeperApp
+import com.deeper.download.platform.BrowserMode
 import com.deeper.download.platform.SettingsRepository
 import com.deeper.download.platform.ThemeMode
 
@@ -126,6 +139,13 @@ fun SettingsScreen() {
                     SettingBlock(stringResource(R.string.settings_save_location)) {
                         Text("Download/Deeper", style = MaterialTheme.typography.bodyMedium.merge(NumberStyle), color = c.textSecondary)
                     }
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.settings_wifi_only), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+                            Text(stringResource(R.string.settings_wifi_only_hint), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                        }
+                        Switch(checked = settings.wifiOnly, onCheckedChange = { v -> repo.update { it.copy(wifiOnly = v) } })
+                    }
                 }
             }
 
@@ -150,6 +170,9 @@ fun SettingsScreen() {
                             DeeperApp.applyTheme(v)
                         }
                     }
+                    SettingBlock(stringResource(R.string.settings_accent)) {
+                        AccentRow(selected = settings.accentId, onSelect = { v -> repo.update { it.copy(accentId = v) } })
+                    }
                     Row(
                         Modifier.fillMaxWidth().clickable { languageDialog = true }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -160,6 +183,26 @@ fun SettingsScreen() {
                             style = MaterialTheme.typography.bodyMedium,
                             color = c.primary,
                         )
+                    }
+                }
+            }
+
+            SectionTitle(stringResource(R.string.settings_section_browser))
+            Panel(Modifier.fillMaxWidth()) {
+                SettingBlock(stringResource(R.string.settings_browser_mode), stringResource(R.string.settings_browser_mode_hint)) {
+                    ChoiceRow(
+                        BrowserMode.entries,
+                        settings.browserMode,
+                        {
+                            stringResource(
+                                when (it) {
+                                    BrowserMode.MOBILE -> R.string.browser_mode_mobile
+                                    BrowserMode.DESKTOP -> R.string.browser_mode_desktop
+                                },
+                            )
+                        },
+                    ) { v ->
+                        repo.update { it.copy(browserMode = v) }
                     }
                 }
             }
@@ -217,5 +260,69 @@ fun SettingsScreen() {
             },
             confirmButton = { TextButton(onClick = { languageDialog = false }) { Text(stringResource(R.string.action_close)) } },
         )
+    }
+}
+
+/** The string for an accent id's name; unknown ids read as the default. */
+private fun accentNameRes(id: String): Int = when (id) {
+    "teal" -> R.string.accent_teal
+    "green" -> R.string.accent_green
+    "purple" -> R.string.accent_purple
+    "pink" -> R.string.accent_pink
+    "orange" -> R.string.accent_orange
+    "red" -> R.string.accent_red
+    "indigo" -> R.string.accent_indigo
+    else -> R.string.accent_default
+}
+
+/** The accent picker: the default swatch (the palette's own primary) plus one swatch per preset. */
+@Composable
+private fun AccentRow(selected: String, onSelect: (String) -> Unit) {
+    val c = Deeper.colors
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                AccentSwatch(
+                    // The base palettes' own primaries (see Theme.kt), not the
+                    // currently accented primary.
+                    color = if (c.isDark) Color(0xFF4C9AFF) else Color(0xFF1769D2),
+                    selected = selected == DEFAULT_ACCENT_ID,
+                    label = stringResource(R.string.accent_default),
+                    onClick = { onSelect(DEFAULT_ACCENT_ID) },
+                )
+            }
+            items(ACCENT_PRESETS, key = { it.id }) { preset ->
+                AccentSwatch(
+                    color = Color(if (c.isDark) preset.primaryDark else preset.primaryLight),
+                    selected = selected == preset.id,
+                    label = stringResource(accentNameRes(preset.id)),
+                    onClick = { onSelect(preset.id) },
+                )
+            }
+        }
+        Text(stringResource(accentNameRes(selected)), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+    }
+}
+
+@Composable
+private fun AccentSwatch(color: Color, selected: Boolean, label: String, onClick: () -> Unit) {
+    val c = Deeper.colors
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(color)
+            .border(if (selected) 2.dp else 1.dp, if (selected) c.textPrimary else c.border, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Icon(
+                Icons.Rounded.Check,
+                contentDescription = label,
+                tint = if (c.isDark) Color(0xFF0A1428) else Color.White,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
