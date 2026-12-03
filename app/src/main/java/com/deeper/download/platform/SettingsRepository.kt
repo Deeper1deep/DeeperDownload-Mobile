@@ -26,6 +26,8 @@ data class AppSettings(
     val browserMode: BrowserMode = BrowserMode.MOBILE,
     /** Stored only for now; the download engine reads it in a later change. */
     val wifiOnly: Boolean = false,
+    /** The document-tree URI of a custom save folder, or "" for the default. Stored only for now; the engine reads it in a later change. */
+    val saveFolderUri: String = "",
 )
 
 /** Small key-value store for user choices. Nothing here ever leaves the device. */
@@ -46,6 +48,7 @@ class SettingsRepository(context: Context) {
         browserMode = runCatching { BrowserMode.valueOf(prefs.getString(K_BROWSER_MODE, null) ?: "") }
             .getOrDefault(BrowserMode.MOBILE),
         wifiOnly = prefs.getBoolean(K_WIFI_ONLY, false),
+        saveFolderUri = prefs.getString(K_SAVE_FOLDER, null) ?: "",
     )
 
     fun update(transform: (AppSettings) -> AppSettings) {
@@ -59,6 +62,7 @@ class SettingsRepository(context: Context) {
             .putString(K_ACCENT, next.accentId)
             .putString(K_BROWSER_MODE, next.browserMode.name)
             .putBoolean(K_WIFI_ONLY, next.wifiOnly)
+            .putString(K_SAVE_FOLDER, next.saveFolderUri)
             .apply()
         state.value = next
     }
@@ -77,5 +81,6 @@ class SettingsRepository(context: Context) {
         private const val K_ACCENT = "accent"
         private const val K_BROWSER_MODE = "browser_mode"
         private const val K_WIFI_ONLY = "wifi_only"
+        private const val K_SAVE_FOLDER = "save_folder_uri"
     }
 }
