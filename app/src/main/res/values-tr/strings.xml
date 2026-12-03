@@ -145,7 +145,7 @@
     <string name="settings_version">Sürüm</string>
     <string name="about_title">Hakkında</string>
     <string name="about_license">Açık kaynak · GPL-3.0</string>
-    <string name="about_github">GitHub'da görüntüle</string>
+    <string name="about_github">GitHub üzerinde görüntüle</string>
     <string name="about_credits">Geliştiren</string>
     <string name="about_privacy">Gizlilik politikası</string>
     <string name="about_notices_title">Üçüncü taraf bildirimleri</string>
