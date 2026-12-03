@@ -362,4 +362,5 @@
     <string name="browser_bookmarks_empty">لا توجد إشارات مرجعية بعد</string>
     <string name="browser_clear_history">مسح السجل</string>
     <string name="browser_remove_bookmark">إزالة الإشارة المرجعية</string>
+    <string name="quick_links_title">الروابط السريعة</string>
 </resources>
