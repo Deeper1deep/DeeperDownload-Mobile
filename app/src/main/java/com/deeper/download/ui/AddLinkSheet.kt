@@ -3,6 +3,7 @@ package com.deeper.download.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -211,7 +212,7 @@ fun AddLinkSheet(
                             onStarted()
                         },
                         enabled = picked.isNotEmpty() && (candidates.size != 1 || nameText.isNotBlank()),
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp),
                     ) {
                         Text(
                             if (picked.size > 1) stringResource(R.string.add_start_n, picked.size) else stringResource(R.string.add_start),
