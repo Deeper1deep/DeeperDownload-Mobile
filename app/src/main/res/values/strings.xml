@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="onboarding_skip">تخطي</string>
+    <string name="onboarding_next">التالي</string>
+    <string name="onboarding_start">ابدأ</string>
+    <string name="onboarding_about_title">نزّل أي شيء، بلا فوضى</string>
+    <string name="onboarding_about_body">يلتقط Deeper Download الروابط من متصفحك أو أي تطبيق، ويقسّم الملفات الكبيرة لتسريع التنزيل، ويستأنف من حيث توقف — حتى بعد إغلاق التطبيق.</string>
+    <string name="onboarding_permissions_title">أذونات قليلة، ولسبب واضح</string>
+    <string name="onboarding_permissions_body">عند أول تنزيل سنطلب إذن الإشعارات لعرض التقدم والانتهاء. وعلى أندرويد القديم قد نطلب إذن التخزين لوضع الملفات في مجلد التنزيلات. لا شيء آخر.</string>
+    <string name="onboarding_privacy_title">خصوصيتك وعدٌ لا إعداد</string>
+    <string name="onboarding_privacy_body">لا حسابات، لا إعلانات، لا تتبّع. تنزيلاتك وسجلّك وإعداداتك تبقى على هاتفك، ولا يُرسل أي شيء إلينا أبداً.</string>
+    <string name="notif_explain_title">إشعارات التنزيل؟</string>
+    <string name="notif_explain_body">بدونها لن ترى تقدم التنزيل ولا تعرف متى ينتهي ملف. لا نرسل أي إشعارات أخرى أبداً.</string>
+    <string name="notif_allow">سماح</string>
+    <string name="notif_not_now">ليس الآن</string>
+    <string name="notif_banner_text">الإشعارات متوقفة، فلا يظهر تقدم التنزيل.</string>
+    <string name="notif_open_settings">فتح الإعدادات</string>
+    <string name="diagnostics_title">التشخيصات</string>
+    <string name="diagnostics_intro">آخر ٢٠٠ خطأ وحدث في التطبيق، محفوظة على هذا الجهاز فقط. لا يُرسل أي شيء تلقائياً — النسخ والمشاركة يحدثان فقط عندما تختارهما.</string>
+    <string name="diagnostics_empty">لا شيء مسجل بعد.</string>
+    <string name="diagnostics_copy">نسخ</string>
+    <string name="diagnostics_share">مشاركة</string>
+    <string name="diagnostics_clear">مسح السجل</string>
+    <string name="diagnostics_copied">نُسخ إلى الحافظة.</string>
     <string name="app_name" translatable="false">Deeper Download</string>
     <string name="nav_downloads">التنزيلات</string>
     <string name="nav_browser">المتصفح</string>
@@ -140,32 +162,6 @@
     <string name="snack_storage_fallback">لم تُمنح صلاحية التخزين، فسيُحفظ في مجلد التطبيق.</string>
     <string name="torrent_soon_title">التورنت قيد الإنشاء</string>
     <string name="torrent_soon_body">سيصل في تحديث لاحق مع روابط magnet وملفات .torrent.</string>
-    <string name="torrent_phase_metadata">جارٍ جلب بيانات التورنت…</string>
-    <string name="torrent_phase_checking">جارٍ فحص الملفات…</string>
-    <string name="torrent_phase_exporting">جارٍ الحفظ في مجلد التنزيلات…</string>
-    <string name="torrent_engine_error">تعذّر بدء محرك التورنت على هذا الجهاز. القائمة أدناه للقراءة فقط.</string>
-    <string name="torrent_wifi_blocked">خيار «Wi-Fi فقط» مفعّل وأنت لست على Wi-Fi — لن تبدأ التورنتات حتى تتصل بشبكة Wi-Fi.</string>
-    <string name="torrent_peers_seeds">%1$d أقران · %2$d باذرون</string>
-    <string name="torrent_copy_magnet">نسخ رابط المغناطيس</string>
-    <string name="torrent_open_folder">فتح الملف المُصدَّر</string>
-    <string name="torrent_remove_title">إزالة هذا التورنت؟</string>
-    <string name="torrent_remove_body_done">ستتم إزالته من القائمة. تبقى الملفات المُصدَّرة في Download/Deeper/Torrents ما لم تحذفها أيضًا.</string>
-    <string name="torrent_remove_body_active">ستتم إزالته من القائمة وسيتم حذف ملفاته الجزئية.</string>
-    <string name="torrent_delete_exported">حذف الملفات المُصدَّرة أيضًا</string>
-    <string name="torrent_hash">البصمة (Info hash)</string>
-    <string name="torrent_total_size">الحجم الكلي</string>
-    <string name="torrent_downloaded">تم تنزيله</string>
-    <string name="torrent_peers">الأقران</string>
-    <string name="torrent_seeds">الباذرون</string>
-    <string name="torrent_save_path">حفظ في</string>
-    <string name="torrent_files">الملفات</string>
-    <string name="torrent_empty_title">لا تورنتات بعد</string>
-    <string name="torrent_empty">أضف رابط مغناطيس أو ملف .torrent من زر «إضافة رابط» وستظهر التورنتات هنا.</string>
-    <string name="torrent_add">إضافة تورنت</string>
-    <string name="torrent_pick_file">اختيار ملف .torrent</string>
-    <string name="torrent_invalid_magnet">هذا ليس رابط مغناطيس صالحًا (يحتاج xt=urn:btih: مع بصمة كاملة).</string>
-    <string name="torrent_invalid_file">هذا الملف ليس ملف تورنت صالحًا.</string>
-    <string name="torrent_duplicate">هذا التورنت موجود في القائمة بالفعل.</string>
     <string name="settings_section_downloads">التنزيل</string>
     <string name="settings_connections">الاتصالات لكل ملف</string>
     <string name="settings_connections_hint">عدد أكبر قد يسرّع الملفات الكبيرة، لكن بعض الخوادم تحدّ منه.</string>
@@ -340,26 +336,4 @@
     <string name="browser_bookmarks_empty">لا توجد إشارات مرجعية بعد</string>
     <string name="browser_clear_history">مسح السجل</string>
     <string name="browser_remove_bookmark">إزالة الإشارة المرجعية</string>
-    <string name="onboarding_skip">تخطي</string>
-    <string name="onboarding_next">التالي</string>
-    <string name="onboarding_start">ابدأ</string>
-    <string name="onboarding_about_title">نزّل أي شيء، بلا فوضى</string>
-    <string name="onboarding_about_body">يلتقط Deeper Download الروابط من متصفحك أو أي تطبيق، ويقسّم الملفات الكبيرة لتسريع التنزيل، ويستأنف من حيث توقف — حتى بعد إغلاق التطبيق.</string>
-    <string name="onboarding_permissions_title">أذونات قليلة، ولسبب واضح</string>
-    <string name="onboarding_permissions_body">عند أول تنزيل سنطلب إذن الإشعارات لعرض التقدم والانتهاء. وعلى أندرويد القديم قد نطلب إذن التخزين لوضع الملفات في مجلد التنزيلات. لا شيء آخر.</string>
-    <string name="onboarding_privacy_title">خصوصيتك وعدٌ لا إعداد</string>
-    <string name="onboarding_privacy_body">لا حسابات، لا إعلانات، لا تتبّع. تنزيلاتك وسجلّك وإعداداتك تبقى على هاتفك، ولا يُرسل أي شيء إلينا أبداً.</string>
-    <string name="notif_explain_title">إشعارات التنزيل؟</string>
-    <string name="notif_explain_body">بدونها لن ترى تقدم التنزيل ولا تعرف متى ينتهي ملف. لا نرسل أي إشعارات أخرى أبداً.</string>
-    <string name="notif_allow">سماح</string>
-    <string name="notif_not_now">ليس الآن</string>
-    <string name="notif_banner_text">الإشعارات متوقفة، فلا يظهر تقدم التنزيل.</string>
-    <string name="notif_open_settings">فتح الإعدادات</string>
-    <string name="diagnostics_title">التشخيصات</string>
-    <string name="diagnostics_intro">آخر ٢٠٠ خطأ وحدث في التطبيق، محفوظة على هذا الجهاز فقط. لا يُرسل أي شيء تلقائياً — النسخ والمشاركة يحدثان فقط عندما تختارهما.</string>
-    <string name="diagnostics_empty">لا شيء مسجل بعد.</string>
-    <string name="diagnostics_copy">نسخ</string>
-    <string name="diagnostics_share">مشاركة</string>
-    <string name="diagnostics_clear">مسح السجل</string>
-    <string name="diagnostics_copied">نُسخ إلى الحافظة.</string>
 </resources>
