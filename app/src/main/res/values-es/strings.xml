@@ -198,6 +198,17 @@
     <string name="browser_error_title">No se puede abrir la página</string>
     <string name="browser_error_body">Comprueba tu conexión a internet e inténtalo de nuevo.</string>
     <string name="browser_copy_link">Copiar enlace</string>
+    <string name="tabs_title">Pestañas</string>
+    <string name="tabs_new">Nueva pestaña</string>
+    <string name="tabs_new_incognito">Nueva pestaña de incógnito</string>
+    <string name="tabs_incognito">Incógnito</string>
+    <string name="tabs_close">Cerrar pestaña</string>
+    <string name="browser_desktop_mode">Modo de escritorio</string>
+    <string name="browser_find">Buscar en la página</string>
+    <string name="browser_find_hint">Buscar en la página</string>
+    <string name="browser_find_next">Resultado siguiente</string>
+    <string name="browser_find_previous">Resultado anterior</string>
+    <string name="browser_text_zoom">Zoom del texto</string>
     <string name="browser_link_copied">Enlace copiado</string>
     <string name="media_title">Medios de esta página</string>
     <string name="media_download_button">Descargar medios detectados</string>
