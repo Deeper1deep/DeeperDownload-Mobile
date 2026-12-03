@@ -144,6 +144,12 @@
     <string name="settings_folder_per_type">Папка для каждого типа</string>
     <string name="settings_folder_per_type_hint">Видео, аудио, документы и другое внутри Download/Deeper.</string>
     <string name="settings_save_location">Папка сохранения</string>
+    <string name="batch_import_file">Импорт из файла .txt</string>
+    <string name="menu_export_links">Экспорт ссылок (.txt)</string>
+    <string name="menu_export_json">Экспорт данных (.json)</string>
+    <string name="export_failed">Ошибка экспорта</string>
+    <string name="settings_choose_folder">Выбрать папку</string>
+    <string name="settings_reset_folder">Сбросить по умолчанию</string>
     <string name="settings_section_appearance">Оформление и язык</string>
     <string name="settings_theme">Тема</string>
     <string name="theme_system">Системная</string>
