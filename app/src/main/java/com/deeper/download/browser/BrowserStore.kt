@@ -5,6 +5,7 @@ import com.deeper.download.core.HistoryEntry
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Keeps the browser's history and bookmarks on disk so they survive restarts,
@@ -14,6 +15,10 @@ import java.io.File
  * that is renamed over the real one.
  */
 class BrowserStore(private val file: File) {
+
+    /** Serialises saves; see [save]. */
+    private val saveLock = Any()
+    private val saveCounter = AtomicLong(0)
 
     /** The stored history (newest first) and bookmarks (newest first); empty when nothing is stored. */
     fun load(): Pair<List<HistoryEntry>, List<Bookmark>> {
@@ -29,6 +34,12 @@ class BrowserStore(private val file: File) {
         }
     }
 
+    /**
+     * Saves both lists. Safe to call from several threads at once: the writes
+     * are serialised on a lock, and each save goes through its own uniquely
+     * named temp file, so two overlapping saves can never interleave into a
+     * torn file — the save that runs last wins, with a complete snapshot.
+     */
     fun save(history: List<HistoryEntry>, bookmarks: List<Bookmark>) {
         val root = JSONObject()
         val historyArray = JSONArray()
@@ -41,12 +52,18 @@ class BrowserStore(private val file: File) {
         }
         root.put("history", historyArray)
         root.put("bookmarks", bookmarkArray)
-        file.parentFile?.mkdirs()
-        val tmp = File(file.path + ".tmp")
-        tmp.writeText(root.toString())
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            tmp.renameTo(file)
+        synchronized(saveLock) {
+            file.parentFile?.mkdirs()
+            val tmp = File(file.path + ".tmp-" + saveCounter.incrementAndGet())
+            try {
+                tmp.writeText(root.toString())
+                if (!tmp.renameTo(file)) {
+                    file.delete()
+                    tmp.renameTo(file)
+                }
+            } finally {
+                tmp.delete()
+            }
         }
     }
 

@@ -20,6 +20,7 @@ import com.deeper.download.engine.HlsPlaylist
 import com.deeper.download.engine.Io
 import com.deeper.download.engine.LinkAnalyzer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -67,6 +68,9 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val _bookmarks = MutableStateFlow<List<Bookmark>>(emptyList())
     val bookmarks: StateFlow<List<Bookmark>> = _bookmarks.asStateFlow()
 
+    /** Save requests for the store; conflated, so a burst of changes becomes one save of the newest state. */
+    private val browserSaveSignal = Channel<Unit>(Channel.CONFLATED)
+
     init {
         val (storedHistory, storedBookmarks) = browserStore.load()
         _history.value = storedHistory
@@ -75,6 +79,14 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             if (!isReload && url.startsWith("http")) recordVisit(url)
         }
         controller.onTitleChanged = { refreshTopHistoryTitle() }
+        // The one writer for the browser store: saves run one at a time, in
+        // order, and always write the latest state (the same pattern the
+        // download engine uses for its own store).
+        viewModelScope.launch {
+            for (signal in browserSaveSignal) {
+                withContext(Io.dispatcher) { browserStore.save(_history.value, _bookmarks.value) }
+            }
+        }
     }
 
     private fun recordVisit(url: String) {
@@ -95,9 +107,9 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun persistBrowserData() {
-        val historyNow = _history.value
-        val bookmarksNow = _bookmarks.value
-        viewModelScope.launch { withContext(Io.dispatcher) { browserStore.save(historyNow, bookmarksNow) } }
+        // Only signals the writer coroutine (see init); it reads the current
+        // state when it runs, so saves can never overlap or go out of order.
+        browserSaveSignal.trySend(Unit)
     }
 
     fun clearHistory() {
