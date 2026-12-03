@@ -191,4 +191,11 @@
     <string name="protection_allowed_none">No sites are excluded.</string>
     <string name="protection_remove">Remove</string>
     <string name="protection_cosmetic_note">Blocking covers requests, pop-ups and common ad elements inside pages.</string>
+    <string name="browser_history">History</string>
+    <string name="browser_bookmarks">Bookmarks</string>
+    <string name="browser_bookmark">Bookmark</string>
+    <string name="browser_history_empty">No browsing history yet</string>
+    <string name="browser_bookmarks_empty">No bookmarks yet</string>
+    <string name="browser_clear_history">Clear history</string>
+    <string name="browser_remove_bookmark">Remove bookmark</string>
 </resources>
