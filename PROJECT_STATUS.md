@@ -2,30 +2,30 @@
 
 Package `com.deeper.download`, developer Deepe. Original code only. No account, no ads, no telemetry.
 
-## Branch `phase-2-engine` (not merged to main yet)
-Verified by GitHub Actions (tests, lint, debug APK, unsigned release/R8) and by a manual signed-release run
-(`0.2.0-test`, versionCode 2, apksigner verification passed, nothing published to the Updates repo).
+Current state is on branch `phase-3-browser` (phase 2 is merged to `main`; phase 3 is not).
 
-### Done
-- Segmented range downloader (1–32 connections, pause/resume, If-Range validator, speed limit), link/page analyzer, JSON store, unit tests.
-- Android layer: download engine (queue, concurrency, network loss/return), foreground service + notifications,
-  MediaStore saving (API 29+) and legacy saving (API 24–28), share-sheet link intake.
-- Design system: exact dark/light palettes, bundled IBM Plex Sans Arabic + Inter, logo vectors, 8 languages, light/dark/system.
-- Screens: Downloads (summary, filters, search, multi-select, cards), add-link sheet, details, settings. Browser and Torrent tabs are honest "coming soon" screens.
+## Done
 
-### Not verified
-- Nothing has been run on a device or emulator; no screenshots inspected. Translations are machine-quality.
-- Light theme muted text (#8794A7) is below AA contrast; the UI uses secondary text for essential info.
+- **Download engine** — segmented downloader (up to 32 connections, pause/resume, speed limit), queue with a concurrency limit and network loss/return handling, foreground service with notifications, link/page analyzer, JSON persistence. Downloads are saved directly into the final file (MediaStore on Android 10+, a `.part` file renamed in place on 7–9) and resume reopens the same file.
+- **In-app browser** — WebView with address/search bar (Google as home page and search engine), back/forward/reload, fullscreen video, and pop-up/redirect blocking. It is a real tab in the app, not a placeholder.
+- **Ad and tracker blocking** — filter-list engine in the EasyList/EasyPrivacy format (lists downloaded at runtime, plus built-in seed lists), cosmetic hiding, and a protection sheet with block counters, list updates, and allowed sites.
+- **Media detection** — video and other media are detected from page requests and from the page itself (tags, links, Open Graph), with a floating download button and a sheet listing what was found. Cookies and Referer are sent for browser-found media.
+- **HLS** — playlist parser and downloader: quality (variant) choice, segments joined into one file, AES-128 decryption, resume per segment.
+- Screens for Downloads, Browser, and Settings; design system with 8 languages and light/dark/system themes. Unit tests cover the engine, HLS, the filter engine, and media detection, and an emulator workflow in the repo walks the main flow, including browser detection and MP4 + HLS downloads.
 
-### Next
-1. Install the signed test APK on a phone and report problems.
-2. Built-in browser (WebView) + filter-list ad protection.
-3. Torrent, then yt-dlp wrapper, Grabber, bulk links, import/export, clipboard watch, cookies, in-app update (SHA-256), encrypted credentials.
+## Not done yet
 
-## Phase 3 — browser, ad blocking, media detection, direct save (branch phase-3-browser)
-CI green (unit tests, lint, debug, unsigned release). Not run on a device yet.
-- Direct save: download is written straight into its final file (pending MediaStore entry on Android 10+, `name.part` renamed in place on 7-9); resume reopens the same file; only a tiny progress file lives in the app folder. SAF (custom folder) not built yet.
-- Browser: WebView, address/search bar, back/forward/reload, fullscreen video, pop-up/redirect blocking, request blocking (EasyList/EasyPrivacy downloaded at runtime + built-in seed lists), cosmetic hiding, protection sheet (counters, lists with last update + update button, allowed sites).
-- Media: detection from page requests and from page tags/links/og meta; floating download button + sheet with sizes; HLS quality choice; HLS downloader (pieces joined into .ts/.mp4, AES-128, resume per piece). Cookies and Referer sent for browser-found media.
-- Known limits: HLS video with a separate audio stream is shown but disabled (needs FFmpeg merge); DASH/mpd, live, SAMPLE-AES/DRM not supported; blob: video not downloadable.
-- Next: merge to main, torrent, then yt-dlp/FFmpeg extras. Nothing published to the Updates repo.
+- **Torrent** — no torrent engine and no magnet support. The Torrent tab is still a "coming soon" screen; only a torrent file category/filter exists.
+- **yt-dlp** — not integrated; no extractor-based site downloads.
+- **Audio merge** — no FFmpeg. HLS variants whose audio is a separate stream are skipped, because video and audio cannot be merged yet.
+- **Scheduling** — downloads cannot be set to start at a chosen time; the engine only pumps its queue immediately, up to the concurrency limit.
+- **Browser tabs and history** — the browser holds a single page; there are no multiple tabs, no browsable history, and no bookmarks.
+- **Batch download** — links are added one at a time in the add-link sheet (a single URL field, first URL taken from the clipboard).
+- **Link import** — no importing a list of links from a file, and no export.
+- **Expired-link refresh** — if a link expires (e.g. HTTP 403/410), it is not re-resolved automatically; the link has to be added again.
+
+## Known limits
+
+- HLS: DASH (`.mpd`), live streams, and SAMPLE-AES/DRM are not supported; `blob:` video cannot be downloaded.
+- No SAF custom download folder yet.
+- Light theme muted text (#8794A7) is below AA contrast; the UI uses secondary text for essential info. Translations are machine-quality.
