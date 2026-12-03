@@ -99,6 +99,8 @@ import com.deeper.download.browser.MediaKind
 import com.deeper.download.browser.UrlInput
 import com.deeper.download.deeperApp
 import com.deeper.download.core.FailReason
+import com.deeper.download.core.qualityLabel
+import com.deeper.download.core.qualitySizeText
 import com.deeper.download.core.Format
 import kotlinx.coroutines.launch
 
@@ -461,18 +463,19 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
                 }
                 info.variants.forEach { v ->
                     Row(
-                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                        Modifier.fillMaxWidth().padding(top = 6.dp)
+                            .clickable(enabled = !v.separateAudio) { if (vm.download(media, v)) onAdded() },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                v.label.ifBlank { kindLabel(media.kind) },
+                                qualityLabel(v.height, v.bandwidth).ifBlank { v.label }.ifBlank { kindLabel(media.kind) },
                                 style = MaterialTheme.typography.titleMedium.merge(NumberStyle),
                                 color = c.textPrimary,
                             )
-                            if (v.estimatedBytes > 0) {
-                                Text("≈ " + Format.bytes(v.estimatedBytes), style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textSecondary)
+                            qualitySizeText(v.estimatedBytes)?.let { size ->
+                                Text("≈ $size", style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textSecondary)
                             }
                             if (v.separateAudio) Note(stringResource(R.string.media_separate_audio), error = false)
                         }
