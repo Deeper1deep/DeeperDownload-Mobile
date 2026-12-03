@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="onboarding_skip">تخطي</string>
+    <string name="onboarding_next">التالي</string>
+    <string name="onboarding_start">ابدأ</string>
+    <string name="onboarding_about_title">نزّل أي شيء، بلا فوضى</string>
+    <string name="onboarding_about_body">يلتقط Deeper Download الروابط من متصفحك أو أي تطبيق، ويقسّم الملفات الكبيرة لتسريع التنزيل، ويستأنف من حيث توقف — حتى بعد إغلاق التطبيق.</string>
+    <string name="onboarding_permissions_title">أذونات قليلة، ولسبب واضح</string>
+    <string name="onboarding_permissions_body">عند أول تنزيل سنطلب إذن الإشعارات لعرض التقدم والانتهاء. وعلى أندرويد القديم قد نطلب إذن التخزين لوضع الملفات في مجلد التنزيلات. لا شيء آخر.</string>
+    <string name="onboarding_privacy_title">خصوصيتك وعدٌ لا إعداد</string>
+    <string name="onboarding_privacy_body">لا حسابات، لا إعلانات، لا تتبّع. تنزيلاتك وسجلّك وإعداداتك تبقى على هاتفك، ولا يُرسل أي شيء إلينا أبداً.</string>
+    <string name="notif_explain_title">إشعارات التنزيل؟</string>
+    <string name="notif_explain_body">بدونها لن ترى تقدم التنزيل ولا تعرف متى ينتهي ملف. لا نرسل أي إشعارات أخرى أبداً.</string>
+    <string name="notif_allow">سماح</string>
+    <string name="notif_not_now">ليس الآن</string>
+    <string name="notif_banner_text">الإشعارات متوقفة، فلا يظهر تقدم التنزيل.</string>
+    <string name="notif_open_settings">فتح الإعدادات</string>
+    <string name="diagnostics_title">التشخيصات</string>
+    <string name="diagnostics_intro">آخر ٢٠٠ خطأ وحدث في التطبيق، محفوظة على هذا الجهاز فقط. لا يُرسل أي شيء تلقائياً — النسخ والمشاركة يحدثان فقط عندما تختارهما.</string>
+    <string name="diagnostics_empty">لا شيء مسجل بعد.</string>
+    <string name="diagnostics_copy">نسخ</string>
+    <string name="diagnostics_share">مشاركة</string>
+    <string name="diagnostics_clear">مسح السجل</string>
+    <string name="diagnostics_copied">نُسخ إلى الحافظة.</string>
     <string name="app_name" translatable="false">Deeper Download</string>
     <string name="nav_downloads">التنزيلات</string>
     <string name="nav_browser">المتصفح</string>

@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="onboarding_skip">Passer</string>
+    <string name="onboarding_next">Suivant</string>
+    <string name="onboarding_start">Commencer</string>
+    <string name="onboarding_about_title">Tout télécharger, sans le désordre</string>
+    <string name="onboarding_about_body">Deeper Download capte les liens de votre navigateur ou de toute application, divise les gros fichiers pour les télécharger plus vite et reprend où il s\'était arrêté, même après la fermeture de l\'application.</string>
+    <string name="onboarding_permissions_title">Peu d\'autorisations, chacune justifiée</string>
+    <string name="onboarding_permissions_body">Au premier téléchargement, nous demandons les notifications pour afficher la progression et la fin. Sur Android ancien, parfois le stockage pour placer les fichiers dans votre dossier Téléchargements. Rien d\'autre.</string>
+    <string name="onboarding_privacy_title">Votre vie privée est une promesse, pas un réglage</string>
+    <string name="onboarding_privacy_body">Aucun compte, aucune publicité, aucun suivi. Vos téléchargements, votre historique et vos réglages restent sur votre téléphone; rien ne nous est jamais envoyé.</string>
+    <string name="notif_explain_title">Notifications de téléchargement ?</string>
+    <string name="notif_explain_body">Sans elles, vous ne verrez pas la progression et ne saurez pas quand un fichier se termine. Nous n\'envoyons jamais d\'autres notifications.</string>
+    <string name="notif_allow">Autoriser</string>
+    <string name="notif_not_now">Pas maintenant</string>
+    <string name="notif_banner_text">Les notifications sont désactivées; la progression des téléchargements n\'est pas affichée.</string>
+    <string name="notif_open_settings">Ouvrir les réglages</string>
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_intro">Les 200 dernières erreurs et événements de l\'application, stockés uniquement sur cet appareil. Rien n\'est jamais envoyé automatiquement: la copie et le partage n\'ont lieu que si vous les choisissez.</string>
+    <string name="diagnostics_empty">Rien d\'enregistré pour le moment.</string>
+    <string name="diagnostics_copy">Copier</string>
+    <string name="diagnostics_share">Partager</string>
+    <string name="diagnostics_clear">Effacer le journal</string>
+    <string name="diagnostics_copied">Copié dans le presse-papiers.</string>
     <string name="nav_downloads">Téléchargements</string>
     <string name="nav_browser">Navigateur</string>
     <string name="nav_torrent">Torrent</string>

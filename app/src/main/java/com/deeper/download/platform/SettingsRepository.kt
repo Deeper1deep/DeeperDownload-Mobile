@@ -32,6 +32,10 @@ data class AppSettings(
     val wifiOnly: Boolean = false,
     /** The document-tree URI of a custom save folder, or "" for the default. Stored only for now; the engine reads it in a later change. */
     val saveFolderUri: String = "",
+    /** True once the first-run intro was finished or skipped. */
+    val onboardingDone: Boolean = false,
+    /** True once the system notification-permission prompt has been shown. */
+    val notificationAsked: Boolean = false,
 )
 
 /** Small key-value store for user choices. Nothing here ever leaves the device. */
@@ -56,6 +60,8 @@ class SettingsRepository(context: Context) {
         blockCosmeticAds = prefs.getBoolean(K_BLOCK_COSMETIC, true),
         wifiOnly = prefs.getBoolean(K_WIFI_ONLY, false),
         saveFolderUri = prefs.getString(K_SAVE_FOLDER, null) ?: "",
+        onboardingDone = prefs.getBoolean(K_ONBOARDING_DONE, false),
+        notificationAsked = prefs.getBoolean(K_NOTIFICATION_ASKED, false),
     )
 
     fun update(transform: (AppSettings) -> AppSettings) {
@@ -73,6 +79,8 @@ class SettingsRepository(context: Context) {
             .putBoolean(K_BLOCK_COSMETIC, next.blockCosmeticAds)
             .putBoolean(K_WIFI_ONLY, next.wifiOnly)
             .putString(K_SAVE_FOLDER, next.saveFolderUri)
+            .putBoolean(K_ONBOARDING_DONE, next.onboardingDone)
+            .putBoolean(K_NOTIFICATION_ASKED, next.notificationAsked)
             .apply()
         state.value = next
     }
@@ -95,5 +103,7 @@ class SettingsRepository(context: Context) {
         private const val K_BLOCK_COSMETIC = "block_cosmetic_ads"
         private const val K_WIFI_ONLY = "wifi_only"
         private const val K_SAVE_FOLDER = "save_folder_uri"
+        private const val K_ONBOARDING_DONE = "onboarding_done"
+        private const val K_NOTIFICATION_ASKED = "notification_asked"
     }
 }

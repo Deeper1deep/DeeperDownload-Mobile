@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="onboarding_skip">Überspringen</string>
+    <string name="onboarding_next">Weiter</string>
+    <string name="onboarding_start">Loslegen</string>
+    <string name="onboarding_about_title">Alles herunterladen, ohne Chaos</string>
+    <string name="onboarding_about_body">Deeper Download fängt Links aus dem Browser oder jeder App ab, teilt große Dateien für schnellere Downloads und setzt dort fort, wo es aufgehört hat — auch nach dem Schließen der App.</string>
+    <string name="onboarding_permissions_title">Wenige Berechtigungen, jede mit Grund</string>
+    <string name="onboarding_permissions_body">Beim ersten Download fragen wir nach Benachrichtigungen, um Fortschritt und Abschluss zu zeigen. Auf älterem Android ggf. nach Speicher, um Dateien im Download-Ordner abzulegen. Sonst nichts.</string>
+    <string name="onboarding_privacy_title">Datenschutz als Versprechen, nicht als Einstellung</string>
+    <string name="onboarding_privacy_body">Keine Konten, keine Werbung, kein Tracking. Downloads, Verlauf und Einstellungen bleiben auf dem Handy; nichts wird je an uns gesendet.</string>
+    <string name="notif_explain_title">Download-Benachrichtigungen?</string>
+    <string name="notif_explain_body">Ohne sie sehen Sie keinen Fortschritt und erfahren nicht, wann eine Datei fertig ist. Andere Benachrichtigungen senden wir nie.</string>
+    <string name="notif_allow">Erlauben</string>
+    <string name="notif_not_now">Nicht jetzt</string>
+    <string name="notif_banner_text">Benachrichtigungen sind aus; der Download-Fortschritt wird nicht angezeigt.</string>
+    <string name="notif_open_settings">Einstellungen öffnen</string>
+    <string name="diagnostics_title">Diagnose</string>
+    <string name="diagnostics_intro">Die letzten 200 App-Fehler und Ereignisse, nur auf diesem Gerät gespeichert. Nichts wird automatisch gesendet — Kopieren und Teilen geschehen nur auf Ihre Auswahl.</string>
+    <string name="diagnostics_empty">Noch nichts aufgezeichnet.</string>
+    <string name="diagnostics_copy">Kopieren</string>
+    <string name="diagnostics_share">Teilen</string>
+    <string name="diagnostics_clear">Protokoll löschen</string>
+    <string name="diagnostics_copied">In die Zwischenablage kopiert.</string>
     <string name="nav_downloads">Downloads</string>
     <string name="nav_browser">Browser</string>
     <string name="nav_torrent">Torrent</string>

@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="onboarding_skip">Atla</string>
+    <string name="onboarding_next">İleri</string>
+    <string name="onboarding_start">Başla</string>
+    <string name="onboarding_about_title">Her şeyi indirin, karmaşasız</string>
+    <string name="onboarding_about_body">Deeper Download, bağlantıları tarayıcınızdan veya herhangi bir uygulamadan yakalar, büyük dosyaları daha hızlı indirmek için böler ve uygulama kapatılsa bile kaldığı yerden devam eder.</string>
+    <string name="onboarding_permissions_title">Az izin, her biri gerekçeli</string>
+    <string name="onboarding_permissions_body">İlk indirmenizde ilerlemeyi ve tamamlanmayı göstermek için bildirim izni isteriz. Eski Android sürümlerinde dosyaları İndirilenler klasörüne koymak için depolama izni gerekebilir. Başka hiçbir şey yok.</string>
+    <string name="onboarding_privacy_title">Gizliliğiniz bir ayar değil, bir sözdür</string>
+    <string name="onboarding_privacy_body">Hesap yok, reklam yok, takip yok. İndirmeleriniz, geçmişiniz ve ayarlarınız telefonunuzda kalır; bize asla hiçbir şey gönderilmez.</string>
+    <string name="notif_explain_title">İndirme bildirimleri?</string>
+    <string name="notif_explain_body">Onlar olmadan indirme ilerlemesini göremez ve bir dosyanın ne zaman bittiğini bilemezsiniz. Başka bildirim asla göndermeyiz.</string>
+    <string name="notif_allow">İzin ver</string>
+    <string name="notif_not_now">Şimdi değil</string>
+    <string name="notif_banner_text">Bildirimler kapalı; indirme ilerlemesi gösterilmiyor.</string>
+    <string name="notif_open_settings">Ayarları aç</string>
+    <string name="diagnostics_title">Tanılama</string>
+    <string name="diagnostics_intro">Uygulamanın son 200 hatası ve olayı, yalnızca bu cihazda saklanır. Hiçbir şey otomatik gönderilmez — kopyalama ve paylaşma yalnızca siz seçerseniz olur.</string>
+    <string name="diagnostics_empty">Henüz kayıt yok.</string>
+    <string name="diagnostics_copy">Kopyala</string>
+    <string name="diagnostics_share">Paylaş</string>
+    <string name="diagnostics_clear">Günlüğü temizle</string>
+    <string name="diagnostics_copied">Panoya kopyalandı.</string>
     <string name="nav_downloads">İndirilenler</string>
     <string name="nav_browser">Tarayıcı</string>
     <string name="nav_torrent">Torrent</string>

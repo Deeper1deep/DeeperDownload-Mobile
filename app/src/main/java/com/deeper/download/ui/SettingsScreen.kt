@@ -404,11 +404,13 @@ private fun AccentSwatch(color: Color, selected: Boolean, label: String, onClick
     val c = Deeper.colors
     Box(
         Modifier
-            .size(40.dp)
+            // 48dp touch target around the 40dp circle (padding inside the target).
+            .size(48.dp)
+            .clickable(onClick = onClick)
+            .padding(4.dp)
             .clip(CircleShape)
             .background(color)
-            .border(if (selected) 2.dp else 1.dp, if (selected) c.textPrimary else c.border, CircleShape)
-            .clickable(onClick = onClick),
+            .border(if (selected) 2.dp else 1.dp, if (selected) c.textPrimary else c.border, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (selected) {

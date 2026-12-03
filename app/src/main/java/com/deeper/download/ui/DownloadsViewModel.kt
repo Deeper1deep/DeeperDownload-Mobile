@@ -34,6 +34,24 @@ sealed interface AddState {
 
 class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
     private val engine = app.deeperApp.engine
+    private val diagnostics = app.deeperApp.diagnostics
+
+    init {
+        // Download failures land in the local diagnostics log (once per
+        // item; the URL's query string is redacted by the log itself).
+        viewModelScope.launch {
+            var knownFailed = emptySet<Long>()
+            engine.items.collect { list ->
+                val failed = list.filter { it.status == DownloadStatus.FAILED }
+                for (item in failed) {
+                    if (item.id !in knownFailed) {
+                        diagnostics.log("download", "FAILED ${item.fileName} — ${item.errorCode ?: "unknown"} — ${item.url}")
+                    }
+                }
+                knownFailed = failed.map { it.id }.toSet()
+            }
+        }
+    }
     private val analyzer = LinkAnalyzer(app.deeperApp.httpClient)
 
     val items: StateFlow<List<DownloadItem>> = engine.items

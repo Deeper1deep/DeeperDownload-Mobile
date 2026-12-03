@@ -75,10 +75,9 @@ class MainActivity : AppCompatActivity() {
 
     /** Asks for what a running download needs, only when it is first needed. Returns true if files will use the app folder. */
     private fun afterDownloadStarted(): Boolean {
+        // POST_NOTIFICATIONS is not asked for here any more: the Compose
+        // layer asks at the first download, with an explanation first.
         val missing = ArrayList<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
-            missing += Manifest.permission.POST_NOTIFICATIONS
-        }
         val needsStorage = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && !granted(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         if (needsStorage) missing += Manifest.permission.WRITE_EXTERNAL_STORAGE
         if (missing.isNotEmpty()) permissions.launch(missing.toTypedArray())
