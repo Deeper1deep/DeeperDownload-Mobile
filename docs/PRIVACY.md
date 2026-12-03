@@ -27,7 +27,9 @@ All of it stays in the app's private storage on your phone:
 - **Settings** (Android shared preferences): your choices — connections,
   speed limits, theme, language, folders.
 - **Ad-blocking data**: the filter lists the app downloads (see below),
-  your allowed-sites list, and block counters, all stored locally.
+  any filter lists you add yourself, your own custom blocking rules,
+  your allowed-sites list, and block counters (today and all time), all
+  stored locally.
 - **The downloaded files themselves**, in `Download/Deeper` on your
   storage (or the app's own folder on older Android versions without the
   storage permission).
@@ -51,12 +53,38 @@ Only the requests needed to do what you asked:
   the developer or to third parties.
 - **Filter lists:** the ad blocker downloads its EasyList and EasyPrivacy
   lists from `easylist.to` and refreshes them from there. *(What easylist.to
-  itself logs is governed by that site, not by this app.)*
+  itself logs is governed by that site, not by this app.)* If you add your
+  own filter list in Settings → Privacy, the app downloads it from the
+  address you gave, under that host's own policy. Two small rule lists are
+  bundled inside the app itself and never downloaded.
 - **Links you tap in the app** (GitHub, Telegram, this policy) open in your
   browser, under those sites' own policies.
 
 The app does **not** check for updates or phone home in any other way;
 there is no update mechanism in the app's code.
+
+## Managing the ad blocker (Settings → Privacy)
+
+- **Filter lists:** every list is shown with its on/off switch, when it
+  was last updated and how many rules it has. You can add your own list by
+  https address and remove it again; the built-in lists and the two
+  bundled seed lists cannot be removed. "Update now" refreshes all
+  downloadable lists and reports how many succeeded.
+- **Your own rules:** you can keep a set of custom blocking rules in
+  Adblock syntax. They are stored on the device like the other lists, can
+  be imported and exported as a text file, and lines the engine cannot
+  understand are flagged in the editor and ignored.
+- **Allowed sites and counters:** the sites where you allowed ads are
+  listed in one place (searchable, removable), next to the counters of
+  blocked ads, trackers and popups — for today and for all time. The
+  counters can be reset; they are only numbers on your device and are
+  never sent anywhere.
+- **Privacy toggles:** three switches are stored with your settings —
+  block third-party cookies, send a Do Not Track header, and block
+  cosmetic ads. They are preferences the browser will apply in a later
+  update; for now they are only stored, and they do not change how pages
+  load. (Cosmetic filtering itself is part of the blocker and already
+  runs whenever protection is on.)
 
 ## How to clear your data
 
