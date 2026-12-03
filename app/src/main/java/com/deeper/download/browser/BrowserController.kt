@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.view.View
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -115,7 +116,10 @@ class BrowserController(
         // as-is, a bare domain gets https, everything else becomes a Google search.
         if (input.isBlank()) return
         failed = false
-        webView.loadUrl(resolveAddressInput(input))
+        webView.loadUrl(
+            resolveAddressInput(input),
+            if (doNotTrack) mapOf("DNT" to "1") else emptyMap(),
+        )
     }
 
     fun reloadOrStop() {
@@ -173,6 +177,21 @@ class BrowserController(
             saveFormData = false
             cacheMode = WebSettings.LOAD_NO_CACHE
         }
+    }
+
+    /** Whether main-frame loads from this tab carry the DNT header; set by [applyPrivacySettings]. */
+    private var doNotTrack = false
+
+    /**
+     * Applies the stored privacy settings to this tab's WebView: third-party
+     * cookies are refused when [blockThirdPartyCookies] is set, and
+     * main-frame loads through [load] send a "DNT: 1" header when
+     * [doNotTrack] is set. (In-page navigations are the WebView's own; the
+     * header covers loads the app itself starts.)
+     */
+    fun applyPrivacySettings(blockThirdPartyCookies: Boolean, doNotTrack: Boolean) {
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, !blockThirdPartyCookies)
+        this.doNotTrack = doNotTrack
     }
 
     /**
