@@ -50,6 +50,7 @@
     <string name="sort_date">Tarih</string>
     <string name="sort_name">Ad</string>
     <string name="sort_size">Boyut</string>
+    <string name="view_options_title">Görünüm seçenekleri</string>
     <string name="clipboard_title">Bu bağlantı indirilsin mi?</string>
     <string name="clipboard_download">İndir</string>
     <string name="clipboard_dismiss">Yoksay</string>
