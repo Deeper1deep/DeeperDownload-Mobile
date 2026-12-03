@@ -8,6 +8,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import com.deeper.download.R
+import com.deeper.download.deeperApp
 
 /** Deeper's own palette. Material's scheme is derived from it, but the extra roles (success, border…) live here. */
 @Immutable
@@ -142,10 +145,37 @@ private val DeeperShapes = Shapes(
     extraLarge = RoundedCornerShape(24.dp),
 )
 
+/** [base] with its primary roles replaced by the [preset] accent for the current brightness. */
+private fun DeeperColors.withAccent(preset: com.deeper.download.core.AccentPreset, dark: Boolean): DeeperColors =
+    DeeperColors(
+        isDark = isDark,
+        background = background,
+        surface = surface,
+        surfaceVariant = surfaceVariant,
+        elevated = elevated,
+        primary = Color(if (dark) preset.primaryDark else preset.primaryLight),
+        onPrimary = onPrimary,
+        primaryContainer = Color(if (dark) preset.containerDark else preset.containerLight),
+        onPrimaryContainer = Color(if (dark) preset.onContainerDark else preset.onContainerLight),
+        secondary = secondary,
+        secondaryContainer = secondaryContainer,
+        textPrimary = textPrimary,
+        textSecondary = textSecondary,
+        textMuted = textMuted,
+        border = border,
+        success = success,
+        warning = warning,
+        error = error,
+        info = info,
+    )
+
 @Composable
 fun DeeperTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val c = if (dark) DarkPalette else LightPalette
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val settings by context.deeperApp.settings.settings.collectAsState()
+    val base = if (dark) DarkPalette else LightPalette
+    val c = com.deeper.download.core.accentPreset(settings.accentId)?.let { base.withAccent(it, dark) } ?: base
     val language = LocalConfiguration.current.locales.get(0)?.language
     val arabic = language == "ar" || language == "fa" || language == "ur"
     val scheme = if (dark) {
