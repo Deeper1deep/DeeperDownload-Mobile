@@ -156,7 +156,7 @@ class HlsDownloader(private val client: OkHttpClient) {
         var failures = 0
         while (true) {
             try {
-                return fetchBytes(p, url)
+                return withHttpRetry { fetchBytes(p, url) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SegmentedDownloader.HttpStatusException) {
@@ -173,7 +173,7 @@ class HlsDownloader(private val client: OkHttpClient) {
     private suspend fun fetchBytes(p: Params, url: String): ByteArray {
         val request = Request.Builder().url(url).apply { p.headers.forEach { (k, v) -> header(k, v) } }.build()
         return client.newCall(request).executeCancellable { resp ->
-            if (!resp.isSuccessful) throw SegmentedDownloader.HttpStatusException(resp.code)
+            if (!resp.isSuccessful) throw statusError(resp)
             val body = resp.body ?: throw IOException("Empty response")
             val out = ByteArrayOutputStream(body.contentLength().coerceIn(1024, 8L * 1024 * 1024).toInt())
             val buf = ByteArray(64 * 1024)

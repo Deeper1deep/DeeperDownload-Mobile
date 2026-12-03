@@ -80,6 +80,8 @@
     <string name="status_saving">Dosya kaydediliyor</string>
     <string name="error_http" formatted="true">Sunucu isteği reddetti (kod %1$d)</string>
     <string name="error_http_404">Dosya artık sunucuda değil (404)</string>
+    <string name="error_rate_limited">Sunucu meşgul veya istekleri sınırlıyor (429). Birkaç kez denedik — biraz sonra tekrar dene.</string>
+    <string name="error_server_error" formatted="true">Sunucuda bir sorun var (%1$d). Birkaç kez denedik — daha sonra tekrar dene.</string>
     <string name="error_network">Bağlantı koptu. Ağı kontrol edip yeniden deneyin.</string>
     <string name="error_storage">Yeterli alan yok veya yazılamadı. Yer açıp yeniden deneyin.</string>
     <string name="error_unknown">Beklenmeyen bir sorun bu indirmeyi durdurdu.</string>

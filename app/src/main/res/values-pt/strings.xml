@@ -80,6 +80,8 @@
     <string name="status_saving">A guardar ficheiro</string>
     <string name="error_http" formatted="true">O servidor recusou o pedido (código %1$d)</string>
     <string name="error_http_404">O ficheiro já não está no servidor (404)</string>
+    <string name="error_rate_limited">O servidor está ocupado ou limita os pedidos (429). Tentámos várias vezes; tente novamente daqui a pouco.</string>
+    <string name="error_server_error" formatted="true">O servidor está com problemas (%1$d). Tentámos várias vezes; tente novamente mais tarde.</string>
     <string name="error_network">A ligação caiu. Verifique a rede e tente de novo.</string>
     <string name="error_storage">Sem espaço suficiente ou não foi possível gravar. Liberte espaço e tente de novo.</string>
     <string name="error_unknown">Algo inesperado interrompeu este download.</string>

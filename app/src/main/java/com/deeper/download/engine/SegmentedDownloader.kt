@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicLongArray
  */
 class SegmentedDownloader(private val client: OkHttpClient) {
 
-    class HttpStatusException(val code: Int) : IOException("HTTP $code")
+    class HttpStatusException(val code: Int, val retryAfterMs: Long? = null) : IOException("HTTP $code")
     class RangeIgnoredException : IOException("The server ignored a range request")
 
     data class Params(
@@ -91,7 +91,7 @@ class SegmentedDownloader(private val client: OkHttpClient) {
 
     private suspend fun probe(p: Params): Probe {
         val request = newRequest(p).header("Range", "bytes=0-0").build()
-        return client.newCall(request).executeCancellable { resp ->
+        return withHttpRetry { client.newCall(request).executeCancellable { resp ->
             when (resp.code) {
                 206 -> {
                     val total = ContentRange.parse(resp.header("Content-Range"))?.total
@@ -102,9 +102,9 @@ class SegmentedDownloader(private val client: OkHttpClient) {
                     val total = ContentRange.parseUnsatisfiedTotal(resp.header("Content-Range"))
                     if (total == 0L) Probe(true, 0, validatorOf(resp)) else throw HttpStatusException(416)
                 }
-                else -> throw HttpStatusException(resp.code)
+                else -> throw statusError(resp)
             }
-        }
+        } }
     }
 
     // ---------------------------------------------------------------- single connection
@@ -112,8 +112,8 @@ class SegmentedDownloader(private val client: OkHttpClient) {
     private suspend fun single(p: Params, probe: Probe, onProgress: (Long, Long, Int) -> Unit): Result {
         p.meta.delete()
         val job = currentCoroutineContext().job
-        val total = client.newCall(newRequest(p).build()).executeCancellable { resp ->
-            if (!resp.isSuccessful) throw HttpStatusException(resp.code)
+        val total = withHttpRetry { client.newCall(newRequest(p).build()).executeCancellable { resp ->
+            if (!resp.isSuccessful) throw statusError(resp)
             val body = resp.body ?: throw IOException("Empty response")
             val length = body.contentLength()
             val buf = ByteArray(BUFFER_SIZE)
@@ -139,7 +139,7 @@ class SegmentedDownloader(private val client: OkHttpClient) {
             if (length >= 0 && done != length) throw IOException("Connection closed early")
             onProgress(done, done, 1)
             done
-        }
+        } }
         return Result(total, false, 1, probe.validator ?: p.validator)
     }
 
@@ -290,7 +290,7 @@ class SegmentedDownloader(private val client: OkHttpClient) {
             try {
                 active.incrementAndGet()
                 try {
-                    fetchRange(index, p, probe, state, target, buf, downloaded)
+                    withHttpRetry { fetchRange(index, p, probe, state, target, buf, downloaded) }
                 } finally {
                     active.decrementAndGet()
                 }
@@ -328,7 +328,7 @@ class SegmentedDownloader(private val client: OkHttpClient) {
             when (resp.code) {
                 206 -> Unit
                 200 -> throw RangeIgnoredException()
-                else -> throw HttpStatusException(resp.code)
+                else -> throw statusError(resp)
             }
             val range = ContentRange.parse(resp.header("Content-Range"))
             if (range == null || range.start != from) throw IOException("Unexpected Content-Range")

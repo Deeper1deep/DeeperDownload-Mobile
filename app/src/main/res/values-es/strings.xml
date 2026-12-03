@@ -80,6 +80,8 @@
     <string name="status_saving">Guardando archivo</string>
     <string name="error_http" formatted="true">El servidor rechazó la solicitud (código %1$d)</string>
     <string name="error_http_404">El archivo ya no está en el servidor (404)</string>
+    <string name="error_rate_limited">El servidor está ocupado o limita las solicitudes (429). Lo intentamos varias veces; vuelve a probar en un momento.</string>
+    <string name="error_server_error" formatted="true">El servidor tiene un problema (%1$d). Lo intentamos varias veces; vuelve a probar más tarde.</string>
     <string name="error_network">Se perdió la conexión. Revisa la red y reintenta.</string>
     <string name="error_storage">No hay espacio suficiente o no se pudo escribir. Libera espacio y reintenta.</string>
     <string name="error_unknown">Algo inesperado detuvo esta descarga.</string>

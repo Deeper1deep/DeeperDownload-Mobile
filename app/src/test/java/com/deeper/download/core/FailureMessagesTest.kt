@@ -20,7 +20,10 @@ class FailureMessagesTest {
         assertEquals(FailureInfo(FailureMessage.LINK_EXPIRED, 403), failureInfoFor("http:403"))
         assertEquals(FailureInfo(FailureMessage.LINK_EXPIRED, 410), failureInfoFor("http:410"))
         assertEquals(FailureInfo(FailureMessage.NOT_FOUND, 404), failureInfoFor("http:404"))
-        assertEquals(FailureInfo(FailureMessage.HTTP_ERROR, 500), failureInfoFor("http:500"))
+        assertEquals(FailureInfo(FailureMessage.SERVER_ERROR, 500), failureInfoFor("http:500"))
+        assertEquals(FailureInfo(FailureMessage.SERVER_ERROR, 503), failureInfoFor("http:503"))
+        assertEquals(FailureInfo(FailureMessage.RATE_LIMITED, 429), failureInfoFor("http:429"))
+        assertEquals(FailureInfo(FailureMessage.HTTP_ERROR, 400), failureInfoFor("http:400"))
         assertEquals(FailureInfo(FailureMessage.HTTP_ERROR, 0), failureInfoFor("http:abc"))
     }
 

@@ -7,6 +7,8 @@ enum class FailureMessage {
     LINK_EXPIRED,
     WIFI_ONLY_BLOCKED,
     NOT_FOUND,
+    RATE_LIMITED,
+    SERVER_ERROR,
     HTTP_ERROR,
     STREAM_ERROR,
     UNKNOWN,
@@ -24,6 +26,8 @@ data class FailureInfo(val message: FailureMessage, val httpCode: Int = 0)
  * - `http:403` / `http:410` → LINK_EXPIRED (the server refuses or the
  *   link is gone for good — the actionable advice is a fresh link)
  * - `http:404` → NOT_FOUND
+ * - `http:429` → RATE_LIMITED (the engine already retried with backoff)
+ * - `http:5xx` → SERVER_ERROR with the code (retried too before giving up)
  * - other `http:N` → HTTP_ERROR with the code
  * - `stream` → STREAM_ERROR
  * - anything else (including null and `incomplete`) → UNKNOWN
@@ -45,6 +49,8 @@ fun failureInfoFor(errorCode: String?, wifiOnlyBlocked: Boolean = false): Failur
             when (code) {
                 403, 410 -> FailureInfo(FailureMessage.LINK_EXPIRED, code)
                 404 -> FailureInfo(FailureMessage.NOT_FOUND, code)
+                429 -> FailureInfo(FailureMessage.RATE_LIMITED, code)
+                in 500..599 -> FailureInfo(FailureMessage.SERVER_ERROR, code)
                 else -> FailureInfo(FailureMessage.HTTP_ERROR, code)
             }
         }

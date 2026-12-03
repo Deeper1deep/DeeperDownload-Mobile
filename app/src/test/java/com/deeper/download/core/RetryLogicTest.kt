@@ -79,3 +79,67 @@ class RetryLogicTest {
         assertFalse(shouldRetry(500, attempt = 0, maxAttempts = 0))
     }
 }
+
+class RetryAfterAndJitterTest {
+    private val now = 1_445_412_480_000L // Wed, 21 Oct 2015 07:28:00 GMT
+
+    @Test
+    fun retryAfterSeconds() {
+        assertEquals(5000L, parseRetryAfterMs("5", now))
+        assertEquals(0L, parseRetryAfterMs("0", now))
+        assertEquals(7000L, parseRetryAfterMs("  7 ", now))
+    }
+
+    @Test
+    fun retryAfterIsCapped() {
+        assertEquals(MAX_RETRY_AFTER_MS, parseRetryAfterMs("3600", now))
+        assertEquals(MAX_RETRY_AFTER_MS, parseRetryAfterMs(Long.MAX_VALUE.toString(), now))
+    }
+
+    @Test
+    fun retryAfterHttpDate() {
+        assertEquals(30_000L, parseRetryAfterMs("Wed, 21 Oct 2015 07:28:30 GMT", now))
+        assertEquals(0L, parseRetryAfterMs("Wed, 21 Oct 2015 07:00:00 GMT", now))
+        assertEquals(MAX_RETRY_AFTER_MS, parseRetryAfterMs("Thu, 22 Oct 2015 07:28:00 GMT", now))
+    }
+
+    @Test
+    fun retryAfterGarbageIsIgnored() {
+        assertEquals(null, parseRetryAfterMs(null, now))
+        assertEquals(null, parseRetryAfterMs("", now))
+        assertEquals(null, parseRetryAfterMs("soon", now))
+        assertEquals(null, parseRetryAfterMs("-5", now))
+    }
+
+    @Test
+    fun serverWaitBeatsBackoff() {
+        assertEquals(9000L, retryDelayMs(0, 9000L, 0.5))
+        assertEquals(MAX_RETRY_AFTER_MS, retryDelayMs(0, 10_000_000L, 0.0))
+        assertEquals(0L, retryDelayMs(3, 0L, 0.9))
+    }
+
+    @Test
+    fun jitterStaysBetweenHalfAndFullBackoff() {
+        for (attempt in 0..8) {
+            val full = nextRetryDelayMs(attempt)
+            assertEquals(full / 2, retryDelayMs(attempt, null, 0.0))
+            val high = retryDelayMs(attempt, null, 0.999999)
+            assertTrue(high in (full / 2)..full)
+            assertTrue(high >= retryDelayMs(attempt, null, 0.3))
+        }
+    }
+
+    @Test
+    fun jitterGrowsWithAttemptAndHonoursCap() {
+        assertTrue(retryDelayMs(1, null, 0.5) > retryDelayMs(0, null, 0.5))
+        assertTrue(retryDelayMs(50, null, 1.0) <= 60_000L)
+    }
+
+    @Test
+    fun onlyThrottleAndServerErrorsRetryAndOnlyUpToTheCap() {
+        assertTrue(shouldRetry(429, 0, 4))
+        assertTrue(shouldRetry(503, 3, 4))
+        assertFalse(shouldRetry(503, 4, 4))
+        for (code in listOf(400, 401, 403, 404, 410, 416)) assertFalse(shouldRetry(code, 0, 4))
+    }
+}

@@ -105,6 +105,8 @@ fun errorText(code: String?): String {
         com.deeper.download.core.FailureMessage.LINK_EXPIRED -> stringResource(R.string.error_link_expired)
         com.deeper.download.core.FailureMessage.WIFI_ONLY_BLOCKED -> stringResource(R.string.error_wifi_only)
         com.deeper.download.core.FailureMessage.NOT_FOUND -> stringResource(R.string.error_http_404)
+        com.deeper.download.core.FailureMessage.RATE_LIMITED -> stringResource(R.string.error_rate_limited)
+        com.deeper.download.core.FailureMessage.SERVER_ERROR -> stringResource(R.string.error_server_error, info.httpCode)
         com.deeper.download.core.FailureMessage.HTTP_ERROR -> stringResource(R.string.error_http, info.httpCode)
         com.deeper.download.core.FailureMessage.STREAM_ERROR -> stringResource(R.string.error_stream)
         com.deeper.download.core.FailureMessage.UNKNOWN -> stringResource(R.string.error_unknown)

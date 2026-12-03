@@ -80,6 +80,8 @@
     <string name="status_saving">Datei wird gespeichert</string>
     <string name="error_http" formatted="true">Der Server hat die Anfrage abgelehnt (Code %1$d)</string>
     <string name="error_http_404">Die Datei ist nicht mehr auf dem Server (404)</string>
+    <string name="error_rate_limited">Der Server ist ausgelastet oder begrenzt Anfragen (429). Mehrere Versuche sind fehlgeschlagen – versuche es gleich noch einmal.</string>
+    <string name="error_server_error" formatted="true">Der Server hat ein Problem (%1$d). Mehrere Versuche sind fehlgeschlagen – versuche es später noch einmal.</string>
     <string name="error_network">Die Verbindung brach ab. Prüfe das Netzwerk und versuche es erneut.</string>
     <string name="error_storage">Zu wenig Speicher oder Schreibfehler. Gib Speicher frei und versuche es erneut.</string>
     <string name="error_unknown">Etwas Unerwartetes hat diesen Download gestoppt.</string>

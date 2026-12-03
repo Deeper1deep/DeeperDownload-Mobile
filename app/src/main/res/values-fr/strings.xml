@@ -80,6 +80,8 @@
     <string name="status_saving">Enregistrement</string>
     <string name="error_http" formatted="true">Le serveur a refusé la requête (code %1$d)</string>
     <string name="error_http_404">Le fichier n’existe plus sur le serveur (404)</string>
+    <string name="error_rate_limited">Le serveur est occupé ou limite les requêtes (429). Plusieurs essais ont échoué ; réessayez dans un instant.</string>
+    <string name="error_server_error" formatted="true">Le serveur rencontre un problème (%1$d). Plusieurs essais ont échoué ; réessayez plus tard.</string>
     <string name="error_network">La connexion a été coupée. Vérifiez le réseau et réessayez.</string>
     <string name="error_storage">Espace insuffisant ou écriture impossible. Libérez de l’espace et réessayez.</string>
     <string name="error_unknown">Un problème inattendu a interrompu ce téléchargement.</string>

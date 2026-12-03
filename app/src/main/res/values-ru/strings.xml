@@ -80,6 +80,8 @@
     <string name="status_saving">Сохранение файла</string>
     <string name="error_http" formatted="true">Сервер отклонил запрос (код %1$d)</string>
     <string name="error_http_404">Файла больше нет на сервере (404)</string>
+    <string name="error_rate_limited">Сервер занят или ограничивает запросы (429). Мы пробовали несколько раз — повторите чуть позже.</string>
+    <string name="error_server_error" formatted="true">На сервере неполадки (%1$d). Мы пробовали несколько раз — повторите позже.</string>
     <string name="error_network">Соединение прервано. Проверьте сеть и повторите.</string>
     <string name="error_storage">Недостаточно места или не удалось записать файл. Освободите место и повторите.</string>
     <string name="error_unknown">Неожиданная ошибка остановила загрузку.</string>

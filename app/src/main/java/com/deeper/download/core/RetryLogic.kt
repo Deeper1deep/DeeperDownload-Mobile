@@ -39,3 +39,48 @@ fun shouldRetry(httpStatus: Int?, attempt: Int, maxAttempts: Int): Boolean {
         else -> false
     }
 }
+
+/** The longest pause we accept from a server's `Retry-After`; anything bigger is cut to this. */
+const val MAX_RETRY_AFTER_MS = 120_000L
+
+/**
+ * Reads a `Retry-After` header into milliseconds from now. It is either a whole number of
+ * seconds ("120") or an HTTP date ("Wed, 21 Oct 2015 07:28:00 GMT"); a date in the past
+ * means "no wait" (0). Missing, blank, negative or unreadable values give null, so the
+ * caller falls back to its own backoff. The result is cut to [MAX_RETRY_AFTER_MS].
+ */
+fun parseRetryAfterMs(header: String?, nowMs: Long): Long? {
+    val text = header?.trim().orEmpty()
+    if (text.isEmpty()) return null
+    val seconds = text.toLongOrNull()
+    if (seconds != null) {
+        if (seconds < 0) return null
+        return if (seconds > MAX_RETRY_AFTER_MS / 1000) MAX_RETRY_AFTER_MS else seconds * 1000
+    }
+    val date = try {
+        java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("GMT")
+            isLenient = false
+        }.parse(text)
+    } catch (e: java.text.ParseException) {
+        null
+    } ?: return null
+    return (date.time - nowMs).coerceIn(0, MAX_RETRY_AFTER_MS)
+}
+
+/**
+ * How long to wait before retry [attempt] (0 is the first retry).
+ *
+ * When the server sent a usable `Retry-After` ([retryAfterMs] not null) that is the wait, cut
+ * to [MAX_RETRY_AFTER_MS] — the server knows best. Otherwise it is the exponential backoff from
+ * [nextRetryDelayMs] with "equal jitter": half of it fixed plus a random half, so the result is
+ * always between half and all of the backoff, and many connections do not retry in lockstep.
+ * [random] is a number in [0, 1) (injected so tests are exact).
+ */
+fun retryDelayMs(attempt: Int, retryAfterMs: Long?, random: Double): Long {
+    if (retryAfterMs != null) return retryAfterMs.coerceIn(0, MAX_RETRY_AFTER_MS)
+    val backoff = nextRetryDelayMs(attempt)
+    val half = backoff / 2
+    val r = random.coerceIn(0.0, 0.999999)
+    return half + (half * r).toLong() + (backoff - half * 2)
+}

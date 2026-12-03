@@ -81,6 +81,8 @@
     <string name="status_saving">جارٍ الحفظ</string>
     <string name="error_http" formatted="true">رفض الخادم الطلب (الرمز %1$d)</string>
     <string name="error_http_404">الملف غير موجود على الخادم (404)</string>
+    <string name="error_rate_limited">الخادم مشغول أو حدّ من الطلبات (429). حاولنا عدة مرات — أعد المحاولة بعد قليل.</string>
+    <string name="error_server_error" formatted="true">الخادم يواجه مشكلة (%1$d). حاولنا عدة مرات — أعد المحاولة لاحقًا.</string>
     <string name="error_network">انقطع الاتصال. تحقّق من الشبكة ثم أعد المحاولة.</string>
     <string name="error_storage">لا توجد مساحة كافية أو تعذّرت الكتابة. حرّر مساحة ثم أعد المحاولة.</string>
     <string name="error_unknown">حدث خطأ غير متوقع أثناء التنزيل.</string>
