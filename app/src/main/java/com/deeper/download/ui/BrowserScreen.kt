@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -92,11 +93,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -115,6 +120,9 @@ import com.deeper.download.browser.MediaKind
 import com.deeper.download.browser.UrlInput
 import com.deeper.download.deeperApp
 import com.deeper.download.core.FailReason
+import com.deeper.download.core.QUICK_LINKS
+import com.deeper.download.core.QuickLink
+import com.deeper.download.core.QuickLinkBrand
 import com.deeper.download.core.qualityLabel
 import com.deeper.download.core.qualitySizeText
 import com.deeper.download.core.Format
@@ -249,7 +257,11 @@ fun BrowserScreen(
                 }
                 if (controller.url.isEmpty() && !controller.loading) {
                     Box(Modifier.fillMaxSize().background(c.background)) {
-                        EmptyState(stringResource(R.string.browser_start_title), stringResource(R.string.browser_start_body))
+                        EmptyState(
+                            title = stringResource(R.string.browser_start_title),
+                            body = stringResource(R.string.browser_start_body),
+                            action = { QuickLinksSection(onOpen = { url -> controller.load(url) }) },
+                        )
                     }
                 } else if (controller.failed) {
                     Box(Modifier.fillMaxSize().background(c.background)) {
@@ -642,6 +654,61 @@ private fun Toolbar(
                 )
             }
         }
+    }
+}
+
+/**
+ * The start page's quick links: one rounded tile per site in
+ * [QUICK_LINKS]. Glyphs are drawn from Material icons and text — no
+ * image files, nothing downloaded. Tiles are 64dp with the brand
+ * name as their content description, and the row follows the layout
+ * direction (RTL-safe).
+ */
+@Composable
+private fun QuickLinksSection(onOpen: (String) -> Unit) {
+    val c = Deeper.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.quick_links_title), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            QUICK_LINKS.forEach { link ->
+                QuickLinkTile(link, onClick = { onOpen(link.url) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickLinkTile(link: QuickLink, onClick: () -> Unit) {
+    val c = Deeper.colors
+    val tileShape = RoundedCornerShape(16.dp)
+    val instagramBrush = Brush.linearGradient(
+        listOf(Color(0xFFFEDA75), Color(0xFFFA7E1E), Color(0xFFD62976), Color(0xFF962FBF), Color(0xFF4F5BD5)),
+    )
+    val solid = when (link.brand) {
+        QuickLinkBrand.YOUTUBE -> Color(0xFFFF0000)
+        QuickLinkBrand.TIKTOK -> Color(0xFF000000)
+        QuickLinkBrand.INSTAGRAM -> Color(0xFFD62976)
+        QuickLinkBrand.FACEBOOK -> Color(0xFF1877F2)
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(64.dp).clip(tileShape)
+                .then(if (link.brand == QuickLinkBrand.INSTAGRAM) Modifier.background(instagramBrush) else Modifier.background(solid))
+                .border(1.dp, c.border, tileShape)
+                .clickable(onClick = onClick)
+                .semantics { contentDescription = link.name },
+            contentAlignment = Alignment.Center,
+        ) {
+            when (link.brand) {
+                QuickLinkBrand.YOUTUBE -> Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+                QuickLinkBrand.TIKTOK -> Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+                QuickLinkBrand.INSTAGRAM -> Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+                QuickLinkBrand.FACEBOOK -> Text("f", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(link.name, style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
     }
 }
 
