@@ -339,4 +339,7 @@
     <string name="browser_bookmarks_empty">Henüz yer imi yok</string>
     <string name="browser_clear_history">Geçmişi temizle</string>
     <string name="browser_remove_bookmark">Yer imini kaldır</string>
+    <string name="whats_new_title">Yenilikler</string>
+    <string name="whats_new_dismiss">Anladım</string>
+    <string name="whats_new_empty">Henüz değişiklik günlüğü yok.</string>
 </resources>
