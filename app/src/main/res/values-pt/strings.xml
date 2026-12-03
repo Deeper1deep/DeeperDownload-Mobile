@@ -252,6 +252,9 @@
     <string name="settings_wifi_only">Somente Wi-Fi</string>
     <string name="settings_wifi_only_hint">Os downloads só usam Wi-Fi, nunca dados móveis.</string>
     <string name="about_title">Sobre</string>
+    <string name="hold_wifi_only">Aguardando Wi-Fi (somente Wi-Fi ativado)</string>
+    <string name="event_wifi_hold">Pausado: aguardando Wi-Fi</string>
+    <string name="event_save_folder_fallback">Pasta escolhida indisponível — salvo na pasta do app</string>
     <string name="quick_links_title">Links rápidos</string>
     <string name="about_license">Código aberto · GPL-3.0</string>
     <string name="about_github">Ver no GitHub</string>
