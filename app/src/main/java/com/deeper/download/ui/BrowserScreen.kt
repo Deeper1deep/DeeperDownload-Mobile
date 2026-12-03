@@ -200,63 +200,6 @@ fun BrowserScreen(
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize()) {
-            if (fullscreenView == null) {
-                Toolbar(
-                    vm = vm,
-                    blockedNow = blockedNow,
-                    menuOpen = menuOpen,
-                    onMenu = { menuOpen = it },
-                    onShield = { showProtection = true },
-                    onCopy = {
-                        clipboard.setText(AnnotatedString(controller.url))
-                        scope.launch { snackbar.showSnackbar(context.getString(R.string.browser_link_copied)) }
-                    },
-                    onSubmit = {
-                        focusManager.clearFocus()
-                        keyboard?.hide()
-                    },
-                    onHistory = { showHistory = true },
-                    onBookmarks = { showBookmarks = true },
-                    tabCount = tabs.size,
-                    incognito = incognito,
-                    desktopMode = activeTab?.desktop == true,
-                    onTabs = { showTabs = true },
-                    onNewTab = { vm.newTab() },
-                    onNewIncognito = { vm.newTab(incognito = true) },
-                    onDesktopToggle = { vm.toggleDesktopMode() },
-                    onFind = { findOpen = true },
-                    onZoom = { showZoom = true },
-                    onShare = {
-                        val link = controller.url
-                        if (link.isNotEmpty()) {
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, link)
-                            }
-                            context.startActivity(Intent.createChooser(intent, null))
-                        }
-                    },
-                )
-                if (findOpen) {
-                    FindBar(
-                        controller = controller,
-                        onClose = {
-                            findOpen = false
-                            controller.clearFind()
-                        },
-                    )
-                }
-                Box(Modifier.fillMaxWidth().height(2.dp)) {
-                    if (controller.loading) {
-                        LinearProgressIndicator(
-                            progress = { controller.progress },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = c.primary,
-                            trackColor = c.surfaceVariant,
-                        )
-                    }
-                }
-            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 // One AndroidView per tab: keyed by the tab id, so switching
                 // tabs swaps in that tab's own WebView with its state intact.
@@ -310,6 +253,63 @@ fun BrowserScreen(
                         }
                     }
                 }
+            }
+            if (fullscreenView == null) {
+                Box(Modifier.fillMaxWidth().height(2.dp)) {
+                    if (controller.loading) {
+                        LinearProgressIndicator(
+                            progress = { controller.progress },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = c.primary,
+                            trackColor = c.surfaceVariant,
+                        )
+                    }
+                }
+                if (findOpen) {
+                    FindBar(
+                        controller = controller,
+                        onClose = {
+                            findOpen = false
+                            controller.clearFind()
+                        },
+                    )
+                }
+                Toolbar(
+                    vm = vm,
+                    blockedNow = blockedNow,
+                    menuOpen = menuOpen,
+                    onMenu = { menuOpen = it },
+                    onShield = { showProtection = true },
+                    onCopy = {
+                        clipboard.setText(AnnotatedString(controller.url))
+                        scope.launch { snackbar.showSnackbar(context.getString(R.string.browser_link_copied)) }
+                    },
+                    onSubmit = {
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                    },
+                    onHistory = { showHistory = true },
+                    onBookmarks = { showBookmarks = true },
+                    tabCount = tabs.size,
+                    incognito = incognito,
+                    desktopMode = activeTab?.desktop == true,
+                    onTabs = { showTabs = true },
+                    onNewTab = { vm.newTab() },
+                    onNewIncognito = { vm.newTab(incognito = true) },
+                    onDesktopToggle = { vm.toggleDesktopMode() },
+                    onFind = { findOpen = true },
+                    onZoom = { showZoom = true },
+                    onShare = {
+                        val link = controller.url
+                        if (link.isNotEmpty()) {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, link)
+                            }
+                            context.startActivity(Intent.createChooser(intent, null))
+                        }
+                    },
+                )
             }
         }
     }
