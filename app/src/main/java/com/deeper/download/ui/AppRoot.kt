@@ -20,7 +20,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,20 +37,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import com.deeper.download.core.ChangelogEntry
-import com.deeper.download.core.entryForVersion
-import com.deeper.download.core.shouldShowWhatsNew
+import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.deeper.download.core.NotificationPermissionAction
+import com.deeper.download.core.notificationPermissionAction
+import com.deeper.download.core.shouldShowOnboarding
 import com.deeper.download.deeperApp
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.deeper.download.R
+import com.deeper.download.core.ChangelogEntry
 import com.deeper.download.core.clipboardOfferLink
+import com.deeper.download.core.entryForVersion
+import com.deeper.download.core.shouldShowWhatsNew
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: Int, val icon: ImageVector) {
@@ -65,6 +75,18 @@ fun AppRoot(
     val torrentVm: TorrentViewModel = viewModel()
     val c = Deeper.colors
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var tab by rememberSaveable { mutableStateOf(Tab.Downloads.ordinal) }
+    var detailsId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
+    var prefill by rememberSaveable { mutableStateOf("") }
+    var browserFullscreen by remember { mutableStateOf(false) }
+    val browserVm: BrowserViewModel = viewModel()
+    val view = LocalView.current
+    val downloadsList = rememberLazyListState()
+    val selection by vm.selection.collectAsStateWithLifecycle()
+
     // What's New: after an update, show the current version's changelog
     // entry once. A first install only records the version (no dialog).
     val settingsRepo = context.deeperApp.settings
@@ -87,17 +109,6 @@ fun AppRoot(
             }
         }
     }
-    val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
-    var tab by rememberSaveable { mutableStateOf(Tab.Downloads.ordinal) }
-    var detailsId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var showAdd by rememberSaveable { mutableStateOf(false) }
-    var prefill by rememberSaveable { mutableStateOf("") }
-    var browserFullscreen by remember { mutableStateOf(false) }
-    val browserVm: BrowserViewModel = viewModel()
-    val view = LocalView.current
-    val downloadsList = rememberLazyListState()
-    val selection by vm.selection.collectAsStateWithLifecycle()
 
     LaunchedEffect(incomingLink) {
         if (incomingLink != null) {
@@ -212,13 +223,6 @@ fun AppRoot(
         }
     }
 
-    whatsNewEntry?.let { entry ->
-        WhatsNewDialog(entry = entry, onDismiss = {
-            whatsNewEntry = null
-            settingsRepo.update { it.copy(lastSeenVersionCode = currentVersionCode) }
-        })
-    }
-
     if (showAdd) {
         AddLinkSheet(
             vm = vm,
@@ -234,6 +238,13 @@ fun AppRoot(
             },
         )
     }
+    whatsNewEntry?.let { entry ->
+        WhatsNewDialog(entry = entry, onDismiss = {
+            whatsNewEntry = null
+            settingsRepo.update { it.copy(lastSeenVersionCode = currentVersionCode) }
+        })
+    }
+
 }
 
 /** The small "Download this link?" banner shown once when the clipboard holds a new link. */
