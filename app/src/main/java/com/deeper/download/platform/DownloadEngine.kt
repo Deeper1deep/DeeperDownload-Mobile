@@ -74,6 +74,7 @@ class DownloadEngine(
     private val itemLimiters = ConcurrentHashMap<Long, RateLimiter>()
     private val globalLimiter = RateLimiter(0)
     private val dirty = Channel<Unit>(Channel.CONFLATED)
+    private val saveLock = Any()
     private val lastId = AtomicLong(0)
 
     init {
@@ -84,7 +85,7 @@ class DownloadEngine(
 
         scope.launch {
             for (signal in dirty) {
-                runCatching { store.save(_items.value) }
+                persistNow()
                 delay(SAVE_INTERVAL_MS)
             }
         }
@@ -178,6 +179,7 @@ class DownloadEngine(
                 val item = _items.value.firstOrNull { it.id == id } ?: continue
                 val job = synchronized(this@DownloadEngine) { jobs[id] }
                 _items.update { list -> list.filterNot { it.id == id } }
+                persistNow()
                 job?.cancelAndJoin()
                 metaFile(id).delete()
                 itemLimiters.remove(id)
@@ -498,6 +500,7 @@ class DownloadEngine(
                 errorCode = null,
             ).withEvent(DownloadEvent.COMPLETED)
         }
+        persistNow()
         get(id)?.let { notifier.completed(it) }
     }
 
@@ -506,6 +509,7 @@ class DownloadEngine(
             it.copy(status = DownloadStatus.FAILED, errorCode = code, speedBps = 0, activeConnections = 0)
                 .withEvent(DownloadEvent.FAILED, code)
         }
+        persistNow()
         get(id)?.let { notifier.failed(it) }
     }
 
@@ -523,6 +527,16 @@ class DownloadEngine(
 
     private fun markDirty() {
         dirty.trySend(Unit)
+    }
+
+    /**
+     * Writes the list to disk right now. Used for terminal transitions (completed, failed,
+     * removed) so a kill inside the throttle window cannot roll them back; progress still goes
+     * through the throttled loop. The snapshot is read inside the lock, so a slower save can
+     * never overwrite a newer one with older state.
+     */
+    private fun persistNow() {
+        synchronized(saveLock) { runCatching { store.save(_items.value) } }
     }
 
     private fun nextId(): Long {
