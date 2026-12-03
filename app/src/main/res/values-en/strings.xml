@@ -361,4 +361,5 @@
     <string name="browser_bookmarks_empty">No bookmarks yet</string>
     <string name="browser_clear_history">Clear history</string>
     <string name="browser_remove_bookmark">Remove bookmark</string>
+    <string name="quick_links_title">Quick links</string>
 </resources>
