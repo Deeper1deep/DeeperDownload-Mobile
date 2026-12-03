@@ -12,7 +12,6 @@ class RefreshLogicTest {
     @Test
     fun expiredStatusesRefresh() {
         assertTrue(shouldRefreshLink(403, null, now))
-        assertTrue(shouldRefreshLink(404, null, now))
         assertTrue(shouldRefreshLink(410, null, now))
     }
 
@@ -33,7 +32,8 @@ class RefreshLogicTest {
     @Test
     fun otherErrorStatusesDoNotRefresh() {
         // Auth, bad request, throttling and server errors are not an expired link.
-        for (status in listOf(400, 401, 405, 408, 429, 500, 502, 503)) {
+        // 404 is here on purpose: the spec offers Refresh for exactly 403 and 410.
+        for (status in listOf(400, 401, 404, 405, 408, 429, 500, 502, 503)) {
             assertFalse("status $status", shouldRefreshLink(status, null, now))
         }
     }
