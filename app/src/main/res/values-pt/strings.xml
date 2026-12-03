@@ -143,6 +143,14 @@
     <string name="privacy_body">Sem conta, sem anúncios, sem rastreio. A app não envia dados sobre si a ninguém.</string>
     <string name="settings_section_about">Acerca da app</string>
     <string name="settings_version">Versão</string>
+    <string name="about_title">Sobre</string>
+    <string name="about_license">Código aberto · GPL-3.0</string>
+    <string name="about_github">Ver no GitHub</string>
+    <string name="about_credits">Criado por</string>
+    <string name="about_privacy">Política de privacidade</string>
+    <string name="about_notices_title">Avisos de terceiros</string>
+    <string name="about_notices_summary">O Deeper Download usa AndroidX, OkHttp, Kotlin Coroutines e libtorrent4j, e as fontes Inter e IBM Plex Sans Arabic — todos sob as suas próprias licenças abertas.</string>
+    <string name="about_notices_open">Ler os avisos completos</string>
     <string name="settings_developer">Programador</string>
     <string name="settings_fonts">Tipos de letra: IBM Plex Sans Arabic e Inter (SIL OFL)</string>
     <string name="notif_channel_progress">Downloads em curso</string>
