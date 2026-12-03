@@ -12,7 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -120,11 +120,11 @@ import com.deeper.download.browser.MediaKind
 import com.deeper.download.browser.UrlInput
 import com.deeper.download.deeperApp
 import com.deeper.download.core.FailReason
+import com.deeper.download.core.qualityLabel
+import com.deeper.download.core.qualitySizeText
 import com.deeper.download.core.QUICK_LINKS
 import com.deeper.download.core.QuickLink
 import com.deeper.download.core.QuickLinkBrand
-import com.deeper.download.core.qualityLabel
-import com.deeper.download.core.qualitySizeText
 import com.deeper.download.core.Format
 import kotlinx.coroutines.launch
 
