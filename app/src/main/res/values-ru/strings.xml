@@ -62,7 +62,6 @@
     <string name="error_storage">Недостаточно места или не удалось записать файл. Освободите место и повторите.</string>
     <string name="error_unknown">Неожиданная ошибка остановила загрузку.</string>
     <string name="action_copy_link">Копировать ссылку</string>
-    <string name="snack_link_copied">Ссылка скопирована</string>
     <string name="delete_also_file">Также удалить файл</string>
     <string name="error_link_expired">Срок действия ссылки истёк — получите новую на сайте</string>
     <string name="error_wifi_only">Заблокировано настройкой «только Wi-Fi»</string>
@@ -283,8 +282,6 @@
     <string name="bookmark_move_to">Переместить в…</string>
     <string name="bookmarks_sort">Сортировка</string>
     <string name="sort_manual">Вручную</string>
-    <string name="sort_name">По имени</string>
-    <string name="sort_date">По дате</string>
     <string name="bookmarks_import">Импорт</string>
     <string name="bookmarks_export">Экспорт</string>
     <string name="bookmarks_import_result">Импортировано %1$d, пропущено дублей %2$d</string>
