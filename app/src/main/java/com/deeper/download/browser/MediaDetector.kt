@@ -1,10 +1,15 @@
 package com.deeper.download.browser
 
 import com.deeper.download.core.FileNames
+import com.deeper.download.core.ImageSizes
+import com.deeper.download.core.PlaylistSiblings
 import org.json.JSONArray
 import org.json.JSONObject
 
 enum class MediaKind { VIDEO, AUDIO, IMAGE, STREAM, FILE }
+
+/** Where an entry came from. A player's own source is the best sign of "the" video of a page. */
+enum class MediaSource(val rank: Int) { PLAYER(3), REQUEST(2), LINK(1), META(0) }
 
 /** A file or stream the page offers. [label] is a readable name for the list. */
 data class DetectedMedia(
@@ -13,6 +18,7 @@ data class DetectedMedia(
     val label: String,
     val width: Int = 0,
     val height: Int = 0,
+    val source: MediaSource = MediaSource.REQUEST,
 )
 
 /** Works out what a web address is, from the address alone. */
@@ -119,6 +125,30 @@ return JSON.stringify(r)})()"""
     }
 }
 
+/** Chooses what to show from everything detected. Pure, so it is tested without a phone. */
+object MediaPicker {
+    fun pick(items: List<DetectedMedia>): List<DetectedMedia> {
+        val videoLike = items.filter { (it.kind == MediaKind.STREAM || it.kind == MediaKind.VIDEO) && it.source != MediaSource.LINK }
+        val shown: List<DetectedMedia> = if (videoLike.isNotEmpty()) {
+            // The player's own video wins; a stream beats a plain file; otherwise the biggest picture.
+            val main = videoLike.withIndex().maxWith(
+                compareBy<IndexedValue<DetectedMedia>> { (if (it.value.source == MediaSource.PLAYER) 2 else 0) + (if (it.value.kind == MediaKind.STREAM) 1 else 0) }
+                    .thenBy { it.value.height }
+                    .thenByDescending { it.index },
+            ).value
+            listOf(main) + items.filter { it !== main && it.kind != MediaKind.IMAGE && (it.source == MediaSource.LINK || it.kind == MediaKind.FILE) }
+        } else {
+            items.filter { it.kind != MediaKind.IMAGE }
+        }
+        if (shown.isNotEmpty()) return shown.distinctBy { it.url }
+
+        // Nothing but pictures: keep one entry per picture, the biggest.
+        return items.filter { it.kind == MediaKind.IMAGE }
+            .groupBy { ImageSizes.sameImageKey(it.url) }
+            .values.map { group -> group.maxByOrNull { it.width.toLong() * it.height } ?: group.first() }
+    }
+}
+
 /**
  * Keeps the media found on the current page: from requests the page makes, and from what is in the page.
  * The same file reached with different tokens in its address is listed once.
@@ -127,7 +157,15 @@ class MediaCollector(private val max: Int = 40) {
     private val found = LinkedHashMap<String, DetectedMedia>()
     private val hidden = HashSet<String>()
 
-    val items: List<DetectedMedia> get() = found.values.filter { keyOf(it.url) !in hidden }
+    /** Everything found, minus what is hidden: by quality playlists read from a master, or by sitting next to a master. */
+    val items: List<DetectedMedia>
+        get() {
+            val siblings = PlaylistSiblings.hiddenUrls(found.values.filter { it.kind == MediaKind.STREAM }.map { it.url })
+            return found.values.filter { keyOf(it.url) !in hidden && it.url !in siblings }
+        }
+
+    /** What the sheet shows: one main video or stream, deliberate links, and pictures only as a last resort. */
+    val listed: List<DetectedMedia> get() = MediaPicker.pick(items)
 
     fun clear() {
         found.clear()
@@ -159,15 +197,16 @@ class MediaCollector(private val max: Int = 40) {
         if (MediaClassifier.isSegment(m.url)) return null
         val fromAddress = MediaClassifier.fromRequest(m.url)
         return when (m.source) {
-            "video" -> DetectedMedia(m.url, fromAddress ?: MediaKind.VIDEO, labelFor(m.url, pageTitle), m.width, m.height)
-            "audio" -> DetectedMedia(m.url, fromAddress ?: MediaKind.AUDIO, labelFor(m.url, pageTitle))
+            "video" -> DetectedMedia(m.url, fromAddress ?: MediaKind.VIDEO, labelFor(m.url, pageTitle), m.width, m.height, MediaSource.PLAYER)
+            "audio" -> DetectedMedia(m.url, fromAddress ?: MediaKind.AUDIO, labelFor(m.url, pageTitle), source = MediaSource.PLAYER)
             "img" -> {
                 if (m.width < PageScan.MIN_IMAGE_SIDE || m.height < PageScan.MIN_IMAGE_SIDE) return null
                 DetectedMedia(m.url, MediaKind.IMAGE, labelFor(m.url, null), m.width, m.height)
             }
             // The page's own preview picture; it has no size to check.
-            "cover" -> DetectedMedia(m.url, MediaKind.IMAGE, labelFor(m.url, pageTitle))
-            "link", "meta" -> fromAddress?.let { DetectedMedia(m.url, it, labelFor(m.url, null)) }
+            "cover" -> DetectedMedia(m.url, MediaKind.IMAGE, labelFor(m.url, pageTitle), source = MediaSource.META)
+            "link" -> fromAddress?.let { DetectedMedia(m.url, it, labelFor(m.url, null), source = MediaSource.LINK) }
+            "meta" -> fromAddress?.let { DetectedMedia(m.url, it, labelFor(m.url, null), source = MediaSource.META) }
             else -> null
         }
     }
@@ -176,9 +215,14 @@ class MediaCollector(private val max: Int = 40) {
         val key = keyOf(media.url)
         val existing = found[key]
         if (existing != null) {
+            val source = if (media.source.rank > existing.source.rank) media.source else existing.source
             // Prefer the entry that knows its size.
             if (existing.height == 0 && media.height > 0) {
-                found[key] = media.copy(label = existing.label)
+                found[key] = media.copy(label = existing.label, source = source)
+                return true
+            }
+            if (source != existing.source) {
+                found[key] = existing.copy(source = source)
                 return true
             }
             return false

@@ -145,7 +145,7 @@ class BrowserController(
     }
 
     private fun refreshMedia() {
-        media = collector.items
+        media = collector.listed
     }
 
     /** Hides the quality playlists of a stream that is already listed. */
@@ -153,6 +153,9 @@ class BrowserController(
         collector.hide(urls)
         refreshMedia()
     }
+
+    /** The browser's own User-Agent, sent with requests the app makes for this page's media. */
+    val userAgent: String get() = webView.settings.userAgentString ?: Http.USER_AGENT
 
     /** Looks at the page again, for players that appear after it has loaded. */
     fun scanNow() = scanForMedia(webView)

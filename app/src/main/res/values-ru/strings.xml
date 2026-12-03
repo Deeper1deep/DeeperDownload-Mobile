@@ -211,6 +211,8 @@
     <string name="media_choose_quality">Выберите качество</string>
     <string name="media_reading_stream">Чтение доступных вариантов качества…</string>
     <string name="media_stream_failed">Не удалось прочитать этот поток.</string>
+    <string name="media_reason_not_playlist">это не плейлист</string>
+    <string name="media_reason_network">ошибка сети</string>
     <string name="media_stream_unsupported">Поток идёт в прямом эфире или использует неподдерживаемую защиту.</string>
     <string name="media_separate_audio">Звук идёт отдельным потоком и требует склейки — будет с шагом FFmpeg</string>
     <string name="media_stream_note">Поток сохраняется как TS-файл склейкой частей, без перекодирования.</string>

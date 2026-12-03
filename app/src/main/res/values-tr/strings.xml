@@ -211,6 +211,8 @@
     <string name="media_choose_quality">Kalite seçin</string>
     <string name="media_reading_stream">Mevcut kaliteler okunuyor…</string>
     <string name="media_stream_failed">Bu akış okunamadı.</string>
+    <string name="media_reason_not_playlist">oynatma listesi değil</string>
+    <string name="media_reason_network">ağ hatası</string>
     <string name="media_stream_unsupported">Bu akış canlı veya desteklemediğimiz bir koruma kullanıyor.</string>
     <string name="media_separate_audio">Ses ayrı bir akış ve birleştirme gerektirir — FFmpeg adımıyla gelecek</string>
     <string name="media_stream_note">Akış, parçaları yeniden kodlamadan birleştirilerek TS dosyası olarak kaydedilir.</string>

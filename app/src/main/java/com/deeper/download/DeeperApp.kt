@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import android.webkit.CookieManager
 import com.deeper.download.browser.ProtectionManager
+import com.deeper.download.core.RequestHeaders
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStore
 import com.deeper.download.engine.Http
@@ -24,6 +25,9 @@ import java.io.File
 class DeeperApp : Application() {
     /** Set only by debug builds started with the `deeper.skip_home` extra (the emulator test), so it can use its own page. */
     @Volatile var skipHomePage = false
+
+    /** The WebView's User-Agent, once the browser exists; downloads send the same one. */
+    @Volatile var webUserAgent: String? = null
 
     lateinit var settings: SettingsRepository
         private set
@@ -64,7 +68,7 @@ class DeeperApp : Application() {
             store = DownloadStore(File(filesDir, "downloads.json")),
             metaDir = partDir,
             startService = { DownloadService.start(this) },
-            headersFor = { item: DownloadItem -> item.referer?.let { mapOf("Referer" to it) } ?: emptyMap() },
+            headersFor = { item: DownloadItem -> RequestHeaders.build(item.referer, webUserAgent) },
             client = httpClient,
         )
     }

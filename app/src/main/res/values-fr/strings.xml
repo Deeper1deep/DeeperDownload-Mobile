@@ -211,6 +211,8 @@
     <string name="media_choose_quality">Choisir la qualité</string>
     <string name="media_reading_stream">Lecture des qualités disponibles…</string>
     <string name="media_stream_failed">Impossible de lire ce flux.</string>
+    <string name="media_reason_not_playlist">ce n’est pas une liste de lecture</string>
+    <string name="media_reason_network">erreur réseau</string>
     <string name="media_stream_unsupported">Ce flux est en direct ou utilise une protection non prise en charge.</string>
     <string name="media_separate_audio">Le son est un flux séparé à fusionner — prévu avec l’étape FFmpeg</string>
     <string name="media_stream_note">Le flux est enregistré en fichier TS en assemblant ses morceaux, sans réencodage.</string>

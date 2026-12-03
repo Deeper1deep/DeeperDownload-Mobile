@@ -153,3 +153,18 @@ class HlsPlaylistTest {
         assertNotNull(HlsPlaylist.parse("\uFEFF#EXTM3U\n", base))
     }
 }
+
+class HlsPlaylistAudioUrlsTest {
+    @Test
+    fun masterListsItsSeparateAudioPlaylists() {
+        val text = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="en",URI="audio/en.m3u8"
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="sub",NAME="en",URI="subs/en.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360,AUDIO="aud"
+            v360/index.m3u8
+        """.trimIndent()
+        val master = HlsPlaylist.parse(text, "https://cdn.example.com/v/master.m3u8") as HlsPlaylist.Master
+        assertEquals(listOf("https://cdn.example.com/v/audio/en.m3u8"), master.audioUrls)
+    }
+}

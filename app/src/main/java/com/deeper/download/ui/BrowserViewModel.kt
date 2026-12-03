@@ -8,13 +8,17 @@ import com.deeper.download.browser.BrowserStore
 import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.MediaKind
 import com.deeper.download.core.Bookmark
+import com.deeper.download.core.FailReason
 import com.deeper.download.core.FileNames
+import com.deeper.download.core.HttpFailure
+import com.deeper.download.core.RequestHeaders
 import com.deeper.download.core.HistoryEntry
 import com.deeper.download.core.addVisit
 import com.deeper.download.core.removeBookmark
 import com.deeper.download.core.isBookmarked as isBookmarkedInList
 import com.deeper.download.core.toggleBookmark as toggleBookmarkInList
 import com.deeper.download.deeperApp
+import com.deeper.download.engine.AnalysisException
 import com.deeper.download.engine.Candidate
 import com.deeper.download.engine.HlsPlaylist
 import com.deeper.download.engine.Io
@@ -39,10 +43,10 @@ data class StreamVariant(val url: String, val label: String, val estimatedBytes:
 /** What the app has learned about one detected item. */
 sealed interface MediaInfo {
     data object Loading : MediaInfo
-    data object Failed : MediaInfo
+    data class Failed(val reason: FailReason? = null) : MediaInfo
     data class File(val candidate: Candidate) : MediaInfo
     data class Stream(val variants: List<StreamVariant>, val durationSeconds: Double, val fragmented: Boolean) : MediaInfo
-    data object StreamFailed : MediaInfo
+    data class StreamFailed(val reason: FailReason? = null) : MediaInfo
     data object StreamUnsupported : MediaInfo
 }
 
@@ -72,6 +76,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val browserSaveSignal = Channel<Unit>(Channel.CONFLATED)
 
     init {
+        deeper.webUserAgent = controller.userAgent
         val (storedHistory, storedBookmarks) = browserStore.load()
         _history.value = storedHistory
         _bookmarks.value = storedBookmarks
@@ -142,7 +147,9 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     val info: StateFlow<Map<String, MediaInfo>> = _info.asStateFlow()
     private val started = HashSet<String>()
 
-    private fun headers(): Map<String, String> = controller.url.takeIf { it.startsWith("http") }?.let { mapOf("Referer" to it) } ?: emptyMap()
+    /** Referer, Origin and the WebView's User-Agent for requests about this page's media. Cookies are added per address by the HTTP client. */
+    private fun headers(): Map<String, String> =
+        RequestHeaders.build(controller.url.takeIf { it.startsWith("http") }, controller.userAgent)
 
     /** Starts looking at an item (size, name, qualities) once. */
     fun ensureInfo(media: DetectedMedia) {
@@ -154,7 +161,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (media.kind == MediaKind.STREAM) MediaInfo.StreamFailed else MediaInfo.Failed
+                val reason = reasonOf(e)
+                if (media.kind == MediaKind.STREAM) MediaInfo.StreamFailed(reason) else MediaInfo.Failed(reason)
             }
             _info.update { it + (media.url to result) }
         }
@@ -166,19 +174,28 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         ensureInfo(media)
     }
 
+    private fun reasonOf(e: Exception): FailReason = when (e) {
+        is AnalysisException -> when (e.kind) {
+            AnalysisException.Kind.HTTP -> FailReason(FailReason.Kind.HTTP, e.httpCode)
+            AnalysisException.Kind.NETWORK -> FailReason(FailReason.Kind.NETWORK)
+            else -> FailReason(FailReason.Kind.OTHER)
+        }
+        else -> FailReason.of(e)
+    }
+
     private suspend fun resolveFile(media: DetectedMedia): MediaInfo =
         MediaInfo.File(analyzer.analyze(media.url, headers()).candidates.first())
 
     private suspend fun fetchText(url: String): String = withContext(Io.dispatcher) {
         val request = Request.Builder().url(url).apply { headers().forEach { (k, v) -> header(k, v) } }.build()
         deeper.httpClient.newCall(request).execute().use { resp ->
-            if (!resp.isSuccessful) throw java.io.IOException("HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw HttpFailure(resp.code)
             resp.peekBody(2L * 1024 * 1024).string()
         }
     }
 
     private suspend fun resolveStream(media: DetectedMedia): MediaInfo {
-        val parsed = HlsPlaylist.parse(fetchText(media.url), media.url) ?: return MediaInfo.StreamFailed
+        val parsed = HlsPlaylist.parse(fetchText(media.url), media.url) ?: return MediaInfo.StreamFailed(FailReason.NOT_PLAYLIST)
         return when (parsed) {
             is HlsPlaylist.Media -> {
                 if (!parsed.supported) MediaInfo.StreamUnsupported
@@ -189,8 +206,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             is HlsPlaylist.Master -> {
-                if (parsed.variants.isEmpty()) return MediaInfo.StreamFailed
-                controller.hideMedia(parsed.variants.map { it.url })
+                if (parsed.variants.isEmpty()) return MediaInfo.StreamFailed(FailReason.NOT_PLAYLIST)
+                controller.hideMedia(parsed.variants.map { it.url } + parsed.audioUrls)
                 // All levels have the same length, so one of them tells us the duration.
                 val sample = parsed.variants.firstOrNull { !it.separateAudio } ?: parsed.variants.first()
                 val inner = runCatching { HlsPlaylist.parse(fetchText(sample.url), sample.url) as? HlsPlaylist.Media }.getOrNull()

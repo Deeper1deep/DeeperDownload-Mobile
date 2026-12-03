@@ -211,6 +211,8 @@
     <string name="media_choose_quality">Qualität wählen</string>
     <string name="media_reading_stream">Verfügbare Qualitäten werden gelesen…</string>
     <string name="media_stream_failed">Dieser Stream konnte nicht gelesen werden.</string>
+    <string name="media_reason_not_playlist">keine Wiedergabeliste</string>
+    <string name="media_reason_network">Netzwerkfehler</string>
     <string name="media_stream_unsupported">Dieser Stream ist live oder nutzt einen nicht unterstützten Schutz.</string>
     <string name="media_separate_audio">Der Ton ist ein eigener Stream und muss zusammengeführt werden — kommt mit FFmpeg</string>
     <string name="media_stream_note">Der Stream wird als TS-Datei gespeichert, die Teile werden ohne Neukodierung zusammengefügt.</string>

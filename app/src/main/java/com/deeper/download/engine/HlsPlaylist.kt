@@ -29,7 +29,11 @@ data class HlsSegment(val url: String, val durationSeconds: Double)
 
 sealed interface HlsPlaylist {
     /** A list of quality levels. */
-    data class Master(val variants: List<HlsVariant>) : HlsPlaylist
+    data class Master(
+        val variants: List<HlsVariant>,
+        /** Playlists of the separate audio tracks (EXT-X-MEDIA TYPE=AUDIO with a URI). */
+        val audioUrls: List<String> = emptyList(),
+    ) : HlsPlaylist
 
     /** The actual pieces of one quality level. */
     data class Media(
@@ -102,7 +106,11 @@ sealed interface HlsPlaylist {
             }
             val distinct = variants.distinctBy { it.url }
                 .sortedWith(compareByDescending<HlsVariant> { it.height }.thenByDescending { it.bandwidth })
-            return Master(distinct)
+            val audioUrls = lines.filter { it.startsWith("#EXT-X-MEDIA") }.mapNotNull { line ->
+                val a = attributes(line)
+                if (a["TYPE"] == "AUDIO") a["URI"]?.takeIf { it.isNotEmpty() }?.let { resolveUrl(base, it) } else null
+            }.distinct()
+            return Master(distinct, audioUrls)
         }
 
         private fun media(lines: List<String>, base: String): Media {

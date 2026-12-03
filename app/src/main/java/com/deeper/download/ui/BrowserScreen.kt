@@ -98,6 +98,7 @@ import com.deeper.download.browser.ListStatus
 import com.deeper.download.browser.MediaKind
 import com.deeper.download.browser.UrlInput
 import com.deeper.download.deeperApp
+import com.deeper.download.core.FailReason
 import com.deeper.download.core.Format
 import kotlinx.coroutines.launch
 
@@ -411,6 +412,18 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
     }
 }
 
+/** The message plus a short reason in brackets: HTTP 403, not a playlist, network error. */
+@Composable
+private fun withReason(message: String, reason: FailReason?): String {
+    val text = when (reason?.kind) {
+        FailReason.Kind.HTTP -> "HTTP ${reason?.code ?: 0}"
+        FailReason.Kind.NOT_PLAYLIST -> stringResource(R.string.media_reason_not_playlist)
+        FailReason.Kind.NETWORK -> stringResource(R.string.media_reason_network)
+        else -> return message
+    }
+    return "$message ($text)"
+}
+
 @Composable
 private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewModel, onAdded: () -> Unit) {
     val c = Deeper.colors
@@ -433,13 +446,13 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
             when (info) {
                 null, MediaInfo.Loading -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = c.primary)
                 is MediaInfo.File -> Button(onClick = { if (vm.download(media)) onAdded() }) { Text(stringResource(R.string.media_download)) }
-                MediaInfo.Failed, MediaInfo.StreamFailed -> TextButton(onClick = { vm.retry(media) }) { Text(stringResource(R.string.action_retry)) }
+                is MediaInfo.Failed, is MediaInfo.StreamFailed -> TextButton(onClick = { vm.retry(media) }) { Text(stringResource(R.string.action_retry)) }
                 else -> Unit
             }
         }
         when (info) {
-            MediaInfo.Failed -> Note(stringResource(R.string.media_probe_failed), error = true)
-            MediaInfo.StreamFailed -> Note(stringResource(R.string.media_stream_failed), error = true)
+            is MediaInfo.Failed -> Note(withReason(stringResource(R.string.media_probe_failed), info.reason), error = true)
+            is MediaInfo.StreamFailed -> Note(withReason(stringResource(R.string.media_stream_failed), info.reason), error = true)
             MediaInfo.StreamUnsupported -> Note(stringResource(R.string.media_stream_unsupported), error = true)
             is MediaInfo.Stream -> {
                 if (info.variants.size > 1) {

@@ -212,6 +212,8 @@
     <string name="media_choose_quality">اختر الجودة</string>
     <string name="media_reading_stream">جارٍ قراءة الجودات المتاحة…</string>
     <string name="media_stream_failed">تعذّرت قراءة هذا البث.</string>
+    <string name="media_reason_not_playlist">ليست قائمة تشغيل</string>
+    <string name="media_reason_network">خطأ في الشبكة</string>
     <string name="media_stream_unsupported">هذا البث مباشر أو محمي بتشفير لا ندعمه.</string>
     <string name="media_separate_audio">الصوت منفصل ويحتاج دمجًا — يتوفر مع خطوة FFmpeg لاحقًا</string>
     <string name="media_stream_note">يُحفظ البث كملف TS بضمّ القطع دون إعادة ترميز.</string>

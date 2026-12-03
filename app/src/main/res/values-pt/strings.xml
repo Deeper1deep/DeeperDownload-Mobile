@@ -211,6 +211,8 @@
     <string name="media_choose_quality">Escolha a qualidade</string>
     <string name="media_reading_stream">A ler as qualidades disponíveis…</string>
     <string name="media_stream_failed">Não foi possível ler esta transmissão.</string>
+    <string name="media_reason_not_playlist">não é uma lista de reprodução</string>
+    <string name="media_reason_network">erro de rede</string>
     <string name="media_stream_unsupported">Esta transmissão é em direto ou usa uma proteção não suportada.</string>
     <string name="media_separate_audio">O áudio é separado e precisa de junção — chega com o passo do FFmpeg</string>
     <string name="media_stream_note">A transmissão é guardada como ficheiro TS juntando as partes, sem recodificar.</string>

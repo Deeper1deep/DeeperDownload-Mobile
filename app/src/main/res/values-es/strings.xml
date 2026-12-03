@@ -211,6 +211,8 @@
     <string name="media_choose_quality">Elige la calidad</string>
     <string name="media_reading_stream">Leyendo las calidades disponibles…</string>
     <string name="media_stream_failed">No se pudo leer esta emisión.</string>
+    <string name="media_reason_not_playlist">no es una lista de reproducción</string>
+    <string name="media_reason_network">error de red</string>
     <string name="media_stream_unsupported">Esta emisión es en directo o usa una protección no compatible.</string>
     <string name="media_separate_audio">El audio va aparte y requiere fusión — llegará con el paso de FFmpeg</string>
     <string name="media_stream_note">La emisión se guarda como archivo TS uniendo sus partes, sin recodificar.</string>

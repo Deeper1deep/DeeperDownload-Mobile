@@ -211,6 +211,8 @@
     <string name="media_choose_quality">Choose quality</string>
     <string name="media_reading_stream">Reading available qualities…</string>
     <string name="media_stream_failed">Couldn’t read this stream.</string>
+    <string name="media_reason_not_playlist">not a playlist</string>
+    <string name="media_reason_network">network error</string>
     <string name="media_stream_unsupported">This stream is live or uses protection we don’t support.</string>
     <string name="media_separate_audio">Audio is a separate stream and needs merging — coming with the FFmpeg step</string>
     <string name="media_stream_note">The stream is saved as a TS file by joining its pieces, without re-encoding.</string>

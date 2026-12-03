@@ -183,3 +183,69 @@ class PageScanTest {
         assertTrue(PageScan.parse("").isEmpty())
     }
 }
+
+class MediaPickerTest {
+    private fun stream(url: String, source: MediaSource = MediaSource.REQUEST) = DetectedMedia(url, MediaKind.STREAM, "s", source = source)
+    private fun video(url: String, h: Int = 0, source: MediaSource = MediaSource.REQUEST) = DetectedMedia(url, MediaKind.VIDEO, "v", height = h, source = source)
+    private fun image(url: String, w: Int, h: Int) = DetectedMedia(url, MediaKind.IMAGE, "i", w, h, MediaSource.PLAYER)
+
+    @Test
+    fun theMasterPlaylistNextToItsLevelsIsListedOnce() {
+        val c = MediaCollector()
+        c.addRequest("https://cdn.example.com/v/master.m3u8?t=1")
+        c.addRequest("https://cdn.example.com/v/index-v1-a1.m3u8?t=1")
+        assertEquals(listOf("https://cdn.example.com/v/master.m3u8?t=1"), c.items.map { it.url })
+    }
+
+    @Test
+    fun onlyTheMainVideoIsListedAndPlayerStreamsWin() {
+        val picked = MediaPicker.pick(
+            listOf(
+                video("https://cdn.example.com/ad.mp4", 360),
+                stream("https://cdn.example.com/main/master.m3u8", MediaSource.PLAYER),
+                video("https://cdn.example.com/other.mp4", 1080),
+            ),
+        )
+        assertEquals(listOf("https://cdn.example.com/main/master.m3u8"), picked.map { it.url })
+    }
+
+    @Test
+    fun withoutAStreamThePlayersVideoThenTheBiggestWins() {
+        val picked = MediaPicker.pick(listOf(video("https://x.com/a.mp4", 1080), video("https://x.com/b.mp4", 480, MediaSource.PLAYER)))
+        assertEquals(listOf("https://x.com/b.mp4"), picked.map { it.url })
+        val biggest = MediaPicker.pick(listOf(video("https://x.com/a.mp4", 480), video("https://x.com/b.mp4", 1080)))
+        assertEquals(listOf("https://x.com/b.mp4"), biggest.map { it.url })
+    }
+
+    @Test
+    fun picturesAreDroppedWhenAnythingElseWasFound() {
+        val picked = MediaPicker.pick(listOf(image("https://x.com/p.jpg", 800, 600), video("https://x.com/a.mp4", 480)))
+        assertEquals(listOf(MediaKind.VIDEO), picked.map { it.kind })
+    }
+
+    @Test
+    fun picturesAloneAreKeptOncePerPictureAtTheirBiggestSize() {
+        val picked = MediaPicker.pick(
+            listOf(
+                image("https://img.x.com/cat.jpg@200w", 200, 200),
+                image("https://img.x.com/cat.jpg@800w", 800, 800),
+                image("https://img.x.com/dog.jpg@300w", 300, 300),
+            ),
+        )
+        assertEquals(listOf("https://img.x.com/cat.jpg@800w", "https://img.x.com/dog.jpg@300w"), picked.map { it.url })
+    }
+
+    @Test
+    fun deliberateLinksStayNextToTheMainVideo() {
+        val c = MediaCollector()
+        c.addPage(
+            listOf(
+                PageMedia("https://x.com/clip.mp4", "video", 1280, 720),
+                PageMedia("https://x.com/files/manual.pdf", "link", 0, 0),
+                PageMedia("https://x.com/hls/master.m3u8", "link", 0, 0),
+            ),
+            null,
+        )
+        assertEquals(listOf("clip.mp4", "manual.pdf", "master.m3u8"), c.listed.map { it.label })
+    }
+}
