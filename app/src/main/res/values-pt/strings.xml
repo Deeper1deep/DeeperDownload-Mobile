@@ -313,4 +313,26 @@
     <string name="browser_bookmarks_empty">Ainda não há favoritos</string>
     <string name="browser_clear_history">Limpar histórico</string>
     <string name="browser_remove_bookmark">Remover favorito</string>
+    <string name="onboarding_skip">Pular</string>
+    <string name="onboarding_next">Seguinte</string>
+    <string name="onboarding_start">Começar</string>
+    <string name="onboarding_about_title">Baixe qualquer coisa, sem bagunça</string>
+    <string name="onboarding_about_body">O Deeper Download captura links do navegador ou de qualquer app, divide arquivos grandes para baixar mais rápido e continua de onde parou — mesmo depois de fechar o app.</string>
+    <string name="onboarding_permissions_title">Poucas permissões, cada uma com motivo</string>
+    <string name="onboarding_permissions_body">No primeiro download pedimos notificações para mostrar o progresso e a conclusão. Em Androids antigos, talvez armazenamento para salvar na pasta de Downloads. Nada mais.</string>
+    <string name="onboarding_privacy_title">Sua privacidade é uma promessa, não uma configuração</string>
+    <string name="onboarding_privacy_body">Sem contas, sem anúncios, sem rastreamento. Seus downloads, histórico e configurações ficam no telefone e nada é enviado para nós.</string>
+    <string name="notif_explain_title">Notificações de download?</string>
+    <string name="notif_explain_body">Sem elas você não verá o progresso nem saberá quando um arquivo terminar. Nunca enviamos outras notificações.</string>
+    <string name="notif_allow">Permitir</string>
+    <string name="notif_not_now">Agora não</string>
+    <string name="notif_banner_text">As notificações estão desativadas; o progresso dos downloads não é exibido.</string>
+    <string name="notif_open_settings">Abrir configurações</string>
+    <string name="diagnostics_title">Diagnósticos</string>
+    <string name="diagnostics_intro">Os últimos 200 erros e eventos do app, guardados só neste aparelho. Nada é enviado automaticamente — copiar e compartilhar só acontecem se você escolher.</string>
+    <string name="diagnostics_empty">Nada registrado ainda.</string>
+    <string name="diagnostics_copy">Copiar</string>
+    <string name="diagnostics_share">Compartilhar</string>
+    <string name="diagnostics_clear">Limpar registro</string>
+    <string name="diagnostics_copied">Copiado para a área de transferência.</string>
 </resources>
