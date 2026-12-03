@@ -131,6 +131,7 @@ fun DownloadsScreen(
     val organized by vm.organized.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Set<Long>?>(null) }
+    var renameItem by remember { mutableStateOf<DownloadItem?>(null) }
     val torrentItems by torrentVm.items.collectAsStateWithLifecycle()
     var torrentDetailsHash by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -289,6 +290,7 @@ fun DownloadsScreen(
                             onShare = { share(item) },
                             onDetails = { onOpenDetails(item.id) },
                             onDelete = { confirmDelete = setOf(item.id) },
+                            onRename = { renameItem = item },
                             onCopyLink = {
                                 clipboard.setText(androidx.compose.ui.text.AnnotatedString(item.url))
                                 say(context.getString(R.string.snack_link_copied))
@@ -314,6 +316,7 @@ fun DownloadsScreen(
                                 onShare = { share(item) },
                                 onDetails = { onOpenDetails(item.id) },
                                 onDelete = { confirmDelete = setOf(item.id) },
+                                onRename = { renameItem = item },
                                 onCopyLink = {
                                     clipboard.setText(androidx.compose.ui.text.AnnotatedString(item.url))
                                     say(context.getString(R.string.snack_link_copied))
@@ -330,6 +333,14 @@ fun DownloadsScreen(
         torrentItems.firstOrNull { it.record.infoHash == hash }?.let { tItem ->
             TorrentDetailsSheet(item = tItem, onDismiss = { torrentDetailsHash = null })
         }
+    }
+
+    renameItem?.let { target ->
+        RenameDialog(
+            item = target,
+            onDismiss = { renameItem = null },
+            onRename = vm::rename,
+        )
     }
 
     confirmDelete?.let { ids ->
@@ -644,6 +655,7 @@ private fun DownloadCard(
     onDetails: () -> Unit,
     onDelete: () -> Unit,
     onCopyLink: () -> Unit,
+    onRename: () -> Unit,
 ) {
     val c = Deeper.colors
     val shape = MaterialTheme.shapes.large
@@ -715,6 +727,10 @@ private fun DownloadCard(
                                 onClick = { menu = false; onCopyLink() },
                             )
                             if (item.status == DownloadStatus.COMPLETED) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.rename_action)) },
+                                    onClick = { menu = false; onRename() },
+                                )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.action_share)) },
                                     leadingIcon = { Icon(Icons.Rounded.Share, null) },
