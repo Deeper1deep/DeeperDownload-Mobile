@@ -191,4 +191,11 @@
     <string name="protection_allowed_none">Aucun site exclu.</string>
     <string name="protection_remove">Retirer</string>
     <string name="protection_cosmetic_note">Le blocage couvre les requêtes, les pop-ups et les éléments publicitaires courants des pages.</string>
+    <string name="browser_history">Historique</string>
+    <string name="browser_bookmarks">Favoris</string>
+    <string name="browser_bookmark">Favori</string>
+    <string name="browser_history_empty">Aucun historique de navigation pour le moment</string>
+    <string name="browser_bookmarks_empty">Aucun favori pour le moment</string>
+    <string name="browser_clear_history">Effacer l’historique</string>
+    <string name="browser_remove_bookmark">Retirer le favori</string>
 </resources>
