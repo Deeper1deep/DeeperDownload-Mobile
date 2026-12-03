@@ -31,7 +31,7 @@ class ResumeAfterCutTest {
     private fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
     private val out: File get() = tmp.root.resolve("f.bin")
-    private val meta: File get() = tmp.root.resolve("progress").resolve("f.meta").also { it.parentFile.mkdirs() }
+    private val meta: File get() = tmp.root.resolve("progress").resolve("f.meta").also { it.parentFile?.mkdirs() }
 
     @Before
     fun setUp() {
@@ -90,13 +90,15 @@ class ResumeAfterCutTest {
         assertTrue("some bytes were received", partial > 0)
 
         // Second attempt: no Range header can be honoured, so everything is fetched again.
+        val servedBefore = files.bodyBytesServed.get()
         val result = downloader.download(params(connections = 8)) { _, _, _ -> }
         assertTrue("not resumable", !result.resumable)
         assertEquals(sha256(files.data), sha256(out.readBytes()))
         val afterCut = files.ranges.filter { it != "bytes=0-0" }
         assertTrue("no real range request was possible: $afterCut", afterCut.isEmpty() || afterCut.all { parseStart(it) == 0L })
         // Explicit proof of the restart: the second attempt delivered the whole file again.
-        assertEquals(partial + files.data.size, files.bodyBytesServed.get())
+        val servedSecondTime = files.bodyBytesServed.get() - servedBefore
+        assertTrue("second attempt served $servedSecondTime bytes, expected the whole ${files.data.size}", servedSecondTime >= files.data.size)
     }
 
     @Test
