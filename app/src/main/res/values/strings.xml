@@ -192,4 +192,11 @@
     <string name="protection_allowed_none">لا توجد مواقع مستثناة.</string>
     <string name="protection_remove">إزالة</string>
     <string name="protection_cosmetic_note">الحجب يشمل الطلبات والنوافذ المنبثقة وعناصر الإعلانات الشائعة داخل الصفحة.</string>
+    <string name="browser_history">السجل</string>
+    <string name="browser_bookmarks">الإشارات المرجعية</string>
+    <string name="browser_bookmark">إشارة مرجعية</string>
+    <string name="browser_history_empty">لا يوجد سجل تصفح بعد</string>
+    <string name="browser_bookmarks_empty">لا توجد إشارات مرجعية بعد</string>
+    <string name="browser_clear_history">مسح السجل</string>
+    <string name="browser_remove_bookmark">إزالة الإشارة المرجعية</string>
 </resources>
