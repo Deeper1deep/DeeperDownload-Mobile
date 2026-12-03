@@ -373,4 +373,6 @@
     <string name="media_tab_video">Видео</string>
     <string name="media_tab_audio">Аудио</string>
     <string name="media_tab_other">Прочее</string>
+    <string name="media_refresh">Обновить</string>
+    <string name="media_clear_all">Очистить всё</string>
 </resources>
