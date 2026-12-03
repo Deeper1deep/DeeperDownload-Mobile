@@ -62,7 +62,6 @@
     <string name="error_storage">Yeterli alan yok veya yazılamadı. Yer açıp yeniden deneyin.</string>
     <string name="error_unknown">Beklenmeyen bir sorun bu indirmeyi durdurdu.</string>
     <string name="action_copy_link">Bağlantıyı kopyala</string>
-    <string name="snack_link_copied">Bağlantı kopyalandı</string>
     <string name="delete_also_file">Dosyayı da sil</string>
     <string name="error_link_expired">Bağlantının süresi dolmuş — siteden yeni bir bağlantı alın</string>
     <string name="error_wifi_only">Yalnızca Wi-Fi ayarı tarafından engellendi</string>
@@ -283,8 +282,6 @@
     <string name="bookmark_move_to">Taşı…</string>
     <string name="bookmarks_sort">Sırala</string>
     <string name="sort_manual">Manuel</string>
-    <string name="sort_name">Ad</string>
-    <string name="sort_date">Tarih</string>
     <string name="bookmarks_import">İçe aktar</string>
     <string name="bookmarks_export">Dışa aktar</string>
     <string name="bookmarks_import_result">%1$d içe aktarıldı, %2$d yinelenen atlandı</string>
