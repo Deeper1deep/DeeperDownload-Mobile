@@ -193,6 +193,15 @@ def open_page():
     time.sleep(1)
     shot("06_browser_page_with_fab")
 
+NOISE = re.compile(r"Using default boot image|Leaving lock profiling|RuntimeInit uid|Calling main entry|Shutting down VM|WakeLock")
+
+def app_log_now(limit=60):
+    """Errors, crashes and process deaths seen so far, without the uiautomator noise."""
+    raw = adb("logcat", "-d", "-v", "threadtime", check=False).decode(errors="ignore").splitlines()
+    pat = re.compile(r"FATAL EXCEPTION|AndroidRuntime|Fatal signal|ANR in|has died|Force finishing|am_crash|am_proc_died|Process: |Caused by|\tat com\.deeper|" + re.escape(PKG))
+    hits = [l[:260] for l in raw if pat.search(l) and not NOISE.search(l)]
+    return hits[-limit:]
+
 def open_sheet():
     """Taps the floating button until the media sheet shows (retries, with the tap point logged)."""
     last = None
@@ -207,6 +216,9 @@ def open_sheet():
             last = e
             shot(f"06b_sheet_missing_attempt{attempt}")
             root = dump()
+            print("app log after the tap:")
+            for l in app_log_now():
+                print("   ", l)
             print("screen after tap:", sorted({n["text"] or n["desc"] for n in nodes(root) if n["text"] or n["desc"]}))
             time.sleep(1)
     raise last
@@ -273,14 +285,14 @@ with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
 with open(os.path.join(OUT, "device_files.txt"), "w") as f:
     f.write(repr(device_files()))
 
-def key_logcat(text, limit=50):
+def key_logcat(text, limit=80):
     keep = []
     for line in text.splitlines():
         m = re.match(r"\S+\s+\S+\s+\d+\s+\d+\s+([A-Z])\s", line)
 
         lvl = m.group(1) if m else ""
         if (lvl in ("E", "F") or re.search(r"FATAL EXCEPTION|AndroidRuntime|ANR in|has died|Force finishing|Start proc " + re.escape(PKG) + r"|Displayed " + re.escape(PKG), line)):
-            if "audit" in line or "chatty" in line:
+            if "audit" in line or "chatty" in line or NOISE.search(line):
                 continue
             keep.append(line[:240])
     return keep[-limit:]
