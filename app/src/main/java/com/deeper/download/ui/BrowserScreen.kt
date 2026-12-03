@@ -95,6 +95,7 @@ import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.ListStatus
 import com.deeper.download.browser.MediaKind
 import com.deeper.download.browser.UrlInput
+import com.deeper.download.deeperApp
 import com.deeper.download.core.Format
 import kotlinx.coroutines.launch
 
@@ -126,7 +127,7 @@ fun BrowserScreen(
     DisposableEffect(Unit) {
         controller.setActive(true)
         // The home page is Google; the start screen is only shown for a moment, or if loading it fails.
-        if (controller.url.isEmpty() && !controller.loading) controller.load(UrlInput.HOME_URL)
+        if (controller.url.isEmpty() && !controller.loading && !context.deeperApp.skipHomePage) controller.load(UrlInput.HOME_URL)
         onDispose { controller.setActive(false) }
     }
     LaunchedEffect(Unit) { vm.downloadLinks.collect { onLinkDownload(it) } }

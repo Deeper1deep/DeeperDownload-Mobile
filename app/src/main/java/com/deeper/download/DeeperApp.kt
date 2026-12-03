@@ -22,6 +22,9 @@ import com.deeper.download.platform.ThemeMode
 import java.io.File
 
 class DeeperApp : Application() {
+    /** Set only by debug builds started with the `deeper.skip_home` extra (the emulator test), so it can use its own page. */
+    @Volatile var skipHomePage = false
+
     lateinit var settings: SettingsRepository
         private set
     lateinit var notifier: Notifier

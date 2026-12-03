@@ -27,6 +27,9 @@ class MainActivity : AppCompatActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
+            intent?.getBooleanExtra("deeper.skip_home", false) == true
+        ) deeperApp.skipHomePage = true
         if (savedInstanceState == null) readLink(intent)
         setContent {
             DeeperTheme {

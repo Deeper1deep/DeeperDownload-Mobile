@@ -163,7 +163,7 @@ def launch():
     adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS", check=False)
     shell(f"am force-stop {PKG}")
     shell("logcat -c", check=False)
-    out = shell(f"am start -W -n {PKG}/{ACTIVITY}")
+    out = shell(f"am start -W -n {PKG}/{ACTIVITY} --ez deeper.skip_home true")
     print(out)
     if "Error" in out or "Exception" in out:
         raise RuntimeError("am start failed: " + out.strip()[:250])
