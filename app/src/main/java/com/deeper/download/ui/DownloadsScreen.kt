@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -82,14 +84,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun errorText(code: String?): String = when {
-    code == null -> stringResource(R.string.error_unknown)
-    code == "http:404" -> stringResource(R.string.error_http_404)
-    code.startsWith("http:") -> stringResource(R.string.error_http, code.removePrefix("http:").toIntOrNull() ?: 0)
-    code == "network" -> stringResource(R.string.error_network)
-    code == "storage" -> stringResource(R.string.error_storage)
-    code == "stream" -> stringResource(R.string.error_stream)
-    else -> stringResource(R.string.error_unknown)
+fun errorText(code: String?): String {
+    val info = com.deeper.download.core.failureInfoFor(code)
+    return when (info.message) {
+        com.deeper.download.core.FailureMessage.NO_NETWORK -> stringResource(R.string.error_network)
+        com.deeper.download.core.FailureMessage.STORAGE_FULL -> stringResource(R.string.error_storage)
+        com.deeper.download.core.FailureMessage.LINK_EXPIRED -> stringResource(R.string.error_link_expired)
+        com.deeper.download.core.FailureMessage.WIFI_ONLY_BLOCKED -> stringResource(R.string.error_wifi_only)
+        com.deeper.download.core.FailureMessage.NOT_FOUND -> stringResource(R.string.error_http_404)
+        com.deeper.download.core.FailureMessage.HTTP_ERROR -> stringResource(R.string.error_http, info.httpCode)
+        com.deeper.download.core.FailureMessage.STREAM_ERROR -> stringResource(R.string.error_stream)
+        com.deeper.download.core.FailureMessage.UNKNOWN -> stringResource(R.string.error_unknown)
+    }
 }
 
 @Composable
@@ -112,6 +118,7 @@ fun DownloadsScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Set<Long>?>(null) }
     val context = LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
     fun say(text: String) {
@@ -242,6 +249,10 @@ fun DownloadsScreen(
                             onShare = { share(item) },
                             onDetails = { onOpenDetails(item.id) },
                             onDelete = { confirmDelete = setOf(item.id) },
+                            onCopyLink = {
+                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(item.url))
+                                say(context.getString(R.string.snack_link_copied))
+                            },
                         )
                     }
                 } else {
@@ -263,6 +274,10 @@ fun DownloadsScreen(
                                 onShare = { share(item) },
                                 onDetails = { onOpenDetails(item.id) },
                                 onDelete = { confirmDelete = setOf(item.id) },
+                                onCopyLink = {
+                                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(item.url))
+                                    say(context.getString(R.string.snack_link_copied))
+                                },
                             )
                         }
                     }
@@ -582,6 +597,7 @@ private fun DownloadCard(
     onShare: () -> Unit,
     onDetails: () -> Unit,
     onDelete: () -> Unit,
+    onCopyLink: () -> Unit,
 ) {
     val c = Deeper.colors
     val shape = MaterialTheme.shapes.large
@@ -648,6 +664,11 @@ private fun DownloadCard(
                                 text = { Text(stringResource(R.string.action_details)) },
                                 onClick = { menu = false; onDetails() },
                             )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_copy_link)) },
+                                leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
+                                onClick = { menu = false; onCopyLink() },
+                            )
                             if (item.status == DownloadStatus.COMPLETED) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.action_share)) },
@@ -702,15 +723,12 @@ private fun SizeLine(item: DownloadItem) {
 private fun StatusLine(item: DownloadItem) {
     val c = Deeper.colors
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(statusLabel(item.status)),
-            style = MaterialTheme.typography.labelMedium,
-            color = statusColor(item.status),
-        )
-        if (item.status == DownloadStatus.DOWNLOADING && item.speedBps > 0) {
-            val eta = Format.etaSeconds(item.downloadedBytes, item.totalBytes, item.speedBps)
-            val meta = Format.speed(item.speedBps) + if (eta >= 0) " · " + Format.eta(eta) else ""
-            Text("· $meta", style = MaterialTheme.typography.labelMedium.merge(NumberStyle), color = c.textSecondary)
+        StatusChip(item.status)
+        if (item.status == DownloadStatus.DOWNLOADING) {
+            val meta = progressMetaText(item.downloadedBytes, item.totalBytes, item.speedBps)
+            if (meta.isNotEmpty()) {
+                Text(meta, style = MaterialTheme.typography.labelMedium.merge(NumberStyle), color = c.textSecondary)
+            }
         }
     }
 }
@@ -718,6 +736,7 @@ private fun StatusLine(item: DownloadItem) {
 @Composable
 private fun DeleteDialog(items: List<DownloadItem>, onDismiss: () -> Unit, onConfirm: (deleteFile: Boolean) -> Unit) {
     val anyFinished = items.any { it.status == DownloadStatus.COMPLETED }
+    var deleteFile by remember { mutableStateOf(false) }
     val title = when {
         items.size > 1 -> stringResource(R.string.delete_selected_title, items.size)
         anyFinished -> stringResource(R.string.delete_title_done)
@@ -726,21 +745,27 @@ private fun DeleteDialog(items: List<DownloadItem>, onDismiss: () -> Unit, onCon
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(stringResource(if (anyFinished) R.string.delete_body_done else R.string.delete_body_active)) },
-        confirmButton = {
-            Column(horizontalAlignment = Alignment.End) {
+        text = {
+            Column {
+                Text(stringResource(if (anyFinished) R.string.delete_body_done else R.string.delete_body_active))
                 if (anyFinished) {
-                    TextButton(onClick = { onConfirm(true) }) {
-                        Text(stringResource(R.string.delete_with_file), color = Deeper.colors.error)
-                    }
-                    TextButton(onClick = { onConfirm(false) }) { Text(stringResource(R.string.delete_remove_only)) }
-                } else {
-                    TextButton(onClick = { onConfirm(false) }) {
-                        Text(stringResource(R.string.action_cancel), color = Deeper.colors.error)
+                    Row(
+                        Modifier.fillMaxWidth().clickable { deleteFile = !deleteFile }.padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = deleteFile, onCheckedChange = { deleteFile = it })
+                        Text(stringResource(R.string.delete_also_file), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.delete_keep)) }
             }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(deleteFile && anyFinished) }) {
+                Text(stringResource(R.string.action_delete), color = Deeper.colors.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.delete_keep)) }
         },
     )
 }
