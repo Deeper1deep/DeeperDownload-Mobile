@@ -124,6 +124,44 @@ class BrowserStoreTest {
     }
 
     @Test
+    fun oldFormatFileLoadsAsRootBookmarks() {
+        // A version-1 file: no "version" field, no folders, flat bookmarks.
+        val file = tempFile()
+        file.writeText(
+            """{"history":[{"url":"https://a.com","title":"Ay","visitedAt":100}],""" +
+                """"bookmarks":[{"url":"https://a.com","title":"Ay","addedAt":300},{"url":"https://b.com","title":"Bee","addedAt":200}],""" +
+                """"tabs":[],"activeTab":0}""",
+        )
+        val library = BrowserStore(file).loadLibrary()
+        assertTrue(library.folders.isEmpty())
+        assertEquals(2, library.bookmarks.size)
+        assertTrue(library.bookmarks.all { it.folderId == null })
+        assertEquals("https://a.com", library.bookmarks[0].url)
+    }
+
+    @Test
+    fun libraryRoundTripsAndWritesVersion2() {
+        val file = tempFile()
+        val store = BrowserStore(file)
+        val library = com.deeper.download.core.BookmarkLibrary(
+            folders = listOf(
+                com.deeper.download.core.BookmarkFolder("f1", "Work", null),
+                com.deeper.download.core.BookmarkFolder("f2", "Docs", "f1"),
+            ),
+            bookmarks = listOf(
+                com.deeper.download.core.FolderBookmark("https://a.com", "Ay", 300, folderId = null, order = 0),
+                com.deeper.download.core.FolderBookmark("https://c.com", "Cee", 200, folderId = "f2", order = 0),
+            ),
+        )
+        store.save(emptyList(), emptyList(), library = library)
+        assertEquals(library, store.loadLibrary())
+        assertTrue(file.readText().contains("\"version\":2"))
+        // The flat view still loads for older readers of the same file shape.
+        val (_, flat) = store.load()
+        assertEquals(2, flat.size)
+    }
+
+    @Test
     fun savingTwiceKeepsTheLatest() {
         val file = tempFile()
         val store = BrowserStore(file)
