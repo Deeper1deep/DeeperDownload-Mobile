@@ -252,6 +252,7 @@
     <string name="settings_wifi_only">Только Wi-Fi</string>
     <string name="settings_wifi_only_hint">Загрузки идут только через Wi-Fi, никогда через мобильные данные.</string>
     <string name="about_title">О приложении</string>
+    <string name="quick_links_title">Быстрые ссылки</string>
     <string name="about_license">Открытый исходный код · GPL-3.0</string>
     <string name="about_github">Смотреть на GitHub</string>
     <string name="about_credits">Автор</string>
@@ -291,7 +292,6 @@
     <string name="browser_text_zoom">Масштаб текста</string>
     <string name="browser_link_copied">Ссылка скопирована</string>
     <string name="media_title">Медиа на странице</string>
-    <string name="quick_links_title">Быстрые ссылки</string>
     <string name="media_download_button">Скачать найденное</string>
     <string name="media_empty">Пока ничего нет. Запустите видео или прокрутите страницу и проверьте снова.</string>
     <string name="media_kind_video">Видео</string>
