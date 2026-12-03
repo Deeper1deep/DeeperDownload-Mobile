@@ -83,7 +83,6 @@ private fun <T> ChoiceRow(options: List<T>, selected: T, label: @Composable (T) 
     }
 }
 
-@Composable
 /** A tappable Settings row that opens one of the privacy manager sheets. */
 @Composable
 private fun PrivacyRow(title: String, onClick: () -> Unit) {
@@ -110,6 +109,7 @@ private fun PrivacySwitch(title: String, checked: Boolean, onCheckedChange: (Boo
     }
 }
 
+@Composable
 private fun SettingBlock(title: String, hint: String? = null, content: @Composable () -> Unit) {
     val c = Deeper.colors
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
