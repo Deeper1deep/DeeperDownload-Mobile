@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="whats_new_title">Nouveautés</string>
+    <string name="whats_new_dismiss">Compris</string>
+    <string name="whats_new_empty">Aucun journal des modifications pour le moment.</string>
     <string name="nav_downloads">Téléchargements</string>
     <string name="nav_browser">Navigateur</string>
     <string name="nav_torrent">Torrent</string>
@@ -339,7 +342,4 @@
     <string name="browser_bookmarks_empty">Aucun favori pour le moment</string>
     <string name="browser_clear_history">Effacer l’historique</string>
     <string name="browser_remove_bookmark">Retirer le favori</string>
-    <string name="whats_new_title">Nouveautés</string>
-    <string name="whats_new_dismiss">Compris</string>
-    <string name="whats_new_empty">Aucun journal des modifications pour le moment.</string>
 </resources>
