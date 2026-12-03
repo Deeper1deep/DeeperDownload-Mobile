@@ -79,6 +79,32 @@ private fun <T> ChoiceRow(options: List<T>, selected: T, label: @Composable (T) 
 }
 
 @Composable
+/** A tappable Settings row that opens one of the privacy manager sheets. */
+@Composable
+private fun PrivacyRow(title: String, onClick: () -> Unit) {
+    val c = Deeper.colors
+    Row(
+        Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, modifier = Modifier.weight(1f))
+        Text("›", style = MaterialTheme.typography.titleMedium, color = c.textSecondary)
+    }
+}
+
+/** A Settings switch row for one of the stored privacy toggles. */
+@Composable
+private fun PrivacySwitch(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val c = Deeper.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
 private fun SettingBlock(title: String, hint: String? = null, content: @Composable () -> Unit) {
     val c = Deeper.colors
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -92,7 +118,11 @@ private fun SettingBlock(title: String, hint: String? = null, content: @Composab
 fun SettingsScreen() {
     val context = LocalContext.current
     val repo = context.deeperApp.settings
+    val protection = context.deeperApp.protection
     val settings by repo.settings.collectAsStateWithLifecycle()
+    var showFilterLists by remember { mutableStateOf(false) }
+    var showCustomRules by remember { mutableStateOf(false) }
+    var showAllowedSites by remember { mutableStateOf(false) }
     val c = Deeper.colors
     var languageDialog by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
@@ -209,7 +239,24 @@ fun SettingsScreen() {
 
             SectionTitle(stringResource(R.string.settings_section_privacy))
             Panel(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.privacy_body), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.padding(16.dp))
+                Column {
+                    Text(stringResource(R.string.privacy_body), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.padding(16.dp))
+                    PrivacyRow(stringResource(R.string.privacy_filter_lists)) { showFilterLists = true }
+                    PrivacyRow(stringResource(R.string.privacy_custom_rules)) { showCustomRules = true }
+                    PrivacyRow(stringResource(R.string.protection_allowed_sites)) { showAllowedSites = true }
+                    PrivacySwitch(
+                        stringResource(R.string.privacy_block_cookies),
+                        settings.blockThirdPartyCookies,
+                    ) { v -> repo.update { it.copy(blockThirdPartyCookies = v) } }
+                    PrivacySwitch(
+                        stringResource(R.string.privacy_do_not_track),
+                        settings.doNotTrack,
+                    ) { v -> repo.update { it.copy(doNotTrack = v) } }
+                    PrivacySwitch(
+                        stringResource(R.string.privacy_block_cosmetic),
+                        settings.blockCosmeticAds,
+                    ) { v -> repo.update { it.copy(blockCosmeticAds = v) } }
+                }
             }
 
             SectionTitle(stringResource(R.string.settings_section_about))
@@ -235,6 +282,15 @@ fun SettingsScreen() {
 
     if (showAbout) {
         AboutSheet(onDismiss = { showAbout = false })
+    }
+    if (showFilterLists) {
+        FilterListsSheet(protection = protection, onDismiss = { showFilterLists = false })
+    }
+    if (showCustomRules) {
+        CustomRulesSheet(protection = protection, onDismiss = { showCustomRules = false })
+    }
+    if (showAllowedSites) {
+        AllowedSitesSheet(protection = protection, onDismiss = { showAllowedSites = false })
     }
 
     if (languageDialog) {
