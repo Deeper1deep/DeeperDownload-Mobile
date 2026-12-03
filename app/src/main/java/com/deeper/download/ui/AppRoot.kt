@@ -75,6 +75,27 @@ fun AppRoot(
     val torrentVm: TorrentViewModel = viewModel()
     val c = Deeper.colors
     val context = LocalContext.current
+    val repo = context.deeperApp.settings
+    val appSettings by repo.settings.collectAsStateWithLifecycle()
+    var showNotifExplain by remember { mutableStateOf(false) }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        repo.update { it.copy(notificationAsked = true) }
+    }
+
+    // A download just started: the existing permission/storage flow runs,
+    // and the notification permission is asked for here — the first
+    // sensible moment — with a short explanation first (never at launch).
+    fun handleDownloadStarted(): Boolean {
+        val fallback = onDownloadStarted()
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (notificationPermissionAction(Build.VERSION.SDK_INT, granted, appSettings.notificationAsked, canAskAgain = false) ==
+            NotificationPermissionAction.ASK_WITH_EXPLANATION
+        ) {
+            showNotifExplain = true
+        }
+        return fallback
+    }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableStateOf(Tab.Downloads.ordinal) }
@@ -149,6 +170,11 @@ fun AppRoot(
         return
     }
 
+    if (shouldShowOnboarding(appSettings.onboardingDone)) {
+        OnboardingScreen(onDone = { repo.update { it.copy(onboardingDone = true) } })
+        return
+    }
+
     Scaffold(
         containerColor = if (tab == Tab.Browser.ordinal && !browserFullscreen) c.surface else c.background,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -195,7 +221,7 @@ fun AppRoot(
                     snackbar = snackbar,
                     onLinkDownload = { link -> prefill = link; showAdd = true },
                     onAdded = {
-                        val fallback = onDownloadStarted()
+                        val fallback = handleDownloadStarted()
                         scope.launch {
                             snackbar.showSnackbar(context.getString(R.string.snack_added))
                             if (fallback) snackbar.showSnackbar(context.getString(R.string.snack_storage_fallback))
@@ -223,6 +249,23 @@ fun AppRoot(
         }
     }
 
+    if (showNotifExplain) {
+        AlertDialog(
+            onDismissRequest = { showNotifExplain = false },
+            title = { Text(stringResource(R.string.notif_explain_title)) },
+            text = { Text(stringResource(R.string.notif_explain_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showNotifExplain = false
+                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }) { Text(stringResource(R.string.notif_allow)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNotifExplain = false }) { Text(stringResource(R.string.notif_not_now)) }
+            },
+        )
+    }
+
     if (showAdd) {
         AddLinkSheet(
             vm = vm,
@@ -230,7 +273,7 @@ fun AppRoot(
             onDismiss = { showAdd = false },
             onStarted = {
                 showAdd = false
-                val fallback = onDownloadStarted()
+                val fallback = handleDownloadStarted()
                 scope.launch {
                     snackbar.showSnackbar(context.getString(R.string.snack_added))
                     if (fallback) snackbar.showSnackbar(context.getString(R.string.snack_storage_fallback))
