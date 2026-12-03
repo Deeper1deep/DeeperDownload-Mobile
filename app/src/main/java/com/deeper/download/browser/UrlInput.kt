@@ -4,7 +4,8 @@ import java.net.URLEncoder
 
 /** Turns what the user typed in the address bar into something a web view can load. */
 object UrlInput {
-    const val SEARCH_URL = "https://duckduckgo.com/?q="
+    const val SEARCH_URL = "https://www.google.com/search?q="
+    const val HOME_URL = "https://www.google.com/"
 
     private val HOST_LIKE = Regex("""^([\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+|localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?#].*)?$""")
 

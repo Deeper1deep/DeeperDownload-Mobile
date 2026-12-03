@@ -4,6 +4,9 @@ import android.text.format.DateUtils
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -122,6 +125,8 @@ fun BrowserScreen(
 
     DisposableEffect(Unit) {
         controller.setActive(true)
+        // The home page is Google; the start screen is only shown for a moment, or if loading it fails.
+        if (controller.url.isEmpty() && !controller.loading) controller.load(UrlInput.HOME_URL)
         onDispose { controller.setActive(false) }
     }
     LaunchedEffect(Unit) { vm.downloadLinks.collect { onLinkDownload(it) } }
@@ -236,6 +241,7 @@ private fun Toolbar(
 ) {
     val c = Deeper.colors
     val controller = vm.controller
+    val addressLabel = stringResource(R.string.browser_address_hint)
     var field by remember { mutableStateOf(TextFieldValue("")) }
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(controller.url, focused) {
@@ -252,7 +258,9 @@ private fun Toolbar(
             Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = stringResource(R.string.browser_forward))
         }
         Row(
-            Modifier.weight(1f).height(44.dp).clip(CircleShape).background(c.surfaceVariant).padding(horizontal = 14.dp),
+            Modifier.weight(1f).height(44.dp).clip(CircleShape).background(c.surfaceVariant)
+                .border(1.dp, c.border, CircleShape).padding(horizontal = 14.dp)
+                .semantics { contentDescription = addressLabel },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
@@ -273,7 +281,7 @@ private fun Toolbar(
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (field.text.isEmpty()) {
-                            Text(stringResource(R.string.browser_address_hint), style = MaterialTheme.typography.bodyMedium, color = c.textMuted, maxLines = 1)
+                            Text(stringResource(R.string.browser_address_hint), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, maxLines = 1)
                         }
                         inner()
                     }

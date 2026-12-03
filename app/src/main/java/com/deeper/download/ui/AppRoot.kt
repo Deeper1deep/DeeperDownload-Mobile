@@ -91,7 +91,7 @@ fun AppRoot(
     }
 
     Scaffold(
-        containerColor = c.background,
+        containerColor = if (tab == Tab.Browser.ordinal && !browserFullscreen) c.surface else c.background,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (tab == Tab.Downloads.ordinal && selection.isEmpty()) {

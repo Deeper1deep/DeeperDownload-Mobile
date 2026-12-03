@@ -152,9 +152,9 @@ class UrlInputTest {
 
     @Test
     fun anythingElseIsASearch() {
-        assertEquals("https://duckduckgo.com/?q=hello+world", UrlInput.resolve("hello world"))
-        assertEquals("https://duckduckgo.com/?q=hello", UrlInput.resolve("hello"))
-        assertEquals("https://duckduckgo.com/?q=a+b.com", UrlInput.resolve("a b.com"))
+        assertEquals("https://www.google.com/search?q=hello+world", UrlInput.resolve("hello world"))
+        assertEquals("https://www.google.com/search?q=hello", UrlInput.resolve("hello"))
+        assertEquals("https://www.google.com/search?q=a+b.com", UrlInput.resolve("a b.com"))
         assertNull(UrlInput.resolve("   "))
     }
 
