@@ -50,6 +50,23 @@ private fun cleanTrailingUrl(raw: String): String {
     return s
 }
 
+private val MAGNET_REGEX = Regex("""magnet:\?[^\s<>"']+""", RegexOption.IGNORE_CASE)
+
+/**
+ * The first link another app would mean by sharing [text]: an http(s) URL or a
+ * magnet link, whichever appears first. Used by the share-sheet intake, where
+ * torrent apps share magnet links as plain text.
+ */
+fun extractSharedLink(text: String): String? {
+    val url = URL_REGEX.find(text)?.let { match ->
+        cleanTrailingUrl(match.value).takeIf { isValidLink(it) }?.let { match.range.first to it }
+    }
+    val magnet = MAGNET_REGEX.find(text)?.let { match ->
+        match.range.first to cleanTrailingUrl(match.value)
+    }
+    return listOfNotNull(url, magnet).minByOrNull { it.first }?.second
+}
+
 /** Turns a link found inside a document (possibly relative) into a full web address. */
 fun resolveUrl(base: String, ref: String): String? = try {
     java.net.URI(base).resolve(ref.trim()).toString().takeIf { it.startsWith("http") }
