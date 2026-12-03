@@ -1,6 +1,8 @@
 package com.deeper.download.ui
 
 import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,10 +72,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.Format
+import com.deeper.download.core.formatDownloadsJson
+import com.deeper.download.core.formatLinksTxt
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
 import com.deeper.download.platform.FileActions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun errorText(code: String?): String = when {
@@ -137,6 +143,38 @@ fun DownloadsScreen(
         }
     }
 
+    // ---- Export (links .txt / data .json, via the system document creator) ----
+
+    var pendingExport by remember { mutableStateOf<String?>(null) }
+
+    fun writeExport(uri: android.net.Uri, content: String) {
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
+                        ?: throw java.io.IOException("no output stream")
+                }.isSuccess
+            }
+            if (!ok) say(context.getString(R.string.export_failed))
+        }
+    }
+
+    val exportTxtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val content = pendingExport
+        pendingExport = null
+        if (uri != null && content != null) writeExport(uri, content)
+    }
+    val exportJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val content = pendingExport
+        pendingExport = null
+        if (uri != null && content != null) writeExport(uri, content)
+    }
+
+    fun export(items: List<DownloadItem>, json: Boolean) {
+        pendingExport = if (json) formatDownloadsJson(items) else formatLinksTxt(items)
+        if (json) exportJsonLauncher.launch("deeper-downloads.json") else exportTxtLauncher.launch("deeper-links.txt")
+    }
+
     Column(Modifier.fillMaxSize()) {
         when {
             selection.isNotEmpty() -> SelectionBar(
@@ -146,6 +184,8 @@ fun DownloadsScreen(
                 onPause = { vm.pause(selection); vm.clearSelection() },
                 onResume = { vm.resume(selection); vm.clearSelection() },
                 onDelete = { confirmDelete = selection },
+                onExportLinks = { export(all.filter { it.id in selection }, json = false) },
+                onExportJson = { export(all.filter { it.id in selection }, json = true) },
             )
             searching -> SearchBar(
                 query = query,
@@ -156,6 +196,8 @@ fun DownloadsScreen(
                 onSearch = { searching = true },
                 onPauseAll = vm::pauseAll,
                 onResumeAll = vm::resumeAll,
+                onExportLinks = { export(all, json = false) },
+                onExportJson = { export(all, json = true) },
             )
         }
 
@@ -243,7 +285,13 @@ fun DownloadsScreen(
 }
 
 @Composable
-private fun TopHeader(onSearch: () -> Unit, onPauseAll: () -> Unit, onResumeAll: () -> Unit) {
+private fun TopHeader(
+    onSearch: () -> Unit,
+    onPauseAll: () -> Unit,
+    onResumeAll: () -> Unit,
+    onExportLinks: () -> Unit,
+    onExportJson: () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
     val c = Deeper.colors
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp)) {
@@ -269,6 +317,16 @@ private fun TopHeader(onSearch: () -> Unit, onPauseAll: () -> Unit, onResumeAll:
                         text = { Text(stringResource(R.string.menu_resume_all)) },
                         leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) },
                         onClick = { menu = false; onResumeAll() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_export_links)) },
+                        leadingIcon = { Icon(Icons.Rounded.Share, null) },
+                        onClick = { menu = false; onExportLinks() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_export_json)) },
+                        leadingIcon = { Icon(Icons.Rounded.Share, null) },
+                        onClick = { menu = false; onExportJson() },
                     )
                 }
             }
@@ -316,8 +374,11 @@ private fun SelectionBar(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onDelete: () -> Unit,
+    onExportLinks: () -> Unit,
+    onExportJson: () -> Unit,
 ) {
     val c = Deeper.colors
+    var exportMenu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -339,6 +400,21 @@ private fun SelectionBar(
         }
         IconButton(onClick = onResume) {
             Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.action_resume), tint = c.textSecondary)
+        }
+        Box {
+            IconButton(onClick = { exportMenu = true }) {
+                Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.menu_export_links), tint = c.textSecondary)
+            }
+            DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_export_links)) },
+                    onClick = { exportMenu = false; onExportLinks() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_export_json)) },
+                    onClick = { exportMenu = false; onExportJson() },
+                )
+            }
         }
         IconButton(onClick = onDelete) {
             Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = c.error)
