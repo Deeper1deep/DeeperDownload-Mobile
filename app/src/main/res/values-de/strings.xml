@@ -62,7 +62,6 @@
     <string name="error_storage">Zu wenig Speicher oder Schreibfehler. Gib Speicher frei und versuche es erneut.</string>
     <string name="error_unknown">Etwas Unerwartetes hat diesen Download gestoppt.</string>
     <string name="action_copy_link">Link kopieren</string>
-    <string name="snack_link_copied">Link kopiert</string>
     <string name="delete_also_file">Datei ebenfalls löschen</string>
     <string name="error_link_expired">Der Link ist abgelaufen — holen Sie einen neuen von der Website</string>
     <string name="error_wifi_only">Durch die Einstellung „Nur WLAN“ blockiert</string>
@@ -283,8 +282,6 @@
     <string name="bookmark_move_to">Verschieben nach…</string>
     <string name="bookmarks_sort">Sortieren</string>
     <string name="sort_manual">Manuell</string>
-    <string name="sort_name">Name</string>
-    <string name="sort_date">Datum</string>
     <string name="bookmarks_import">Importieren</string>
     <string name="bookmarks_export">Exportieren</string>
     <string name="bookmarks_import_result">%1$d importiert, %2$d Duplikate übersprungen</string>
