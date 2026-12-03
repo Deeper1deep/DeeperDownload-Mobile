@@ -127,7 +127,6 @@ import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.ListStatus
 import com.deeper.download.browser.MediaKind
 import com.deeper.download.browser.UrlInput
-import com.deeper.download.deeperApp
 import com.deeper.download.core.FailReason
 import com.deeper.download.core.MediaTab
 import com.deeper.download.core.MediaTabKind
@@ -180,14 +179,11 @@ fun BrowserScreen(
 
     DisposableEffect(activeTabId) {
         controller.setActive(true)
-        // A tab shown for the first time loads what it was restored with, or
-        // the home page (Google) when it has nothing yet.
+        // A tab shown for the first time loads what it was restored with. A
+        // tab with nothing yet stays on the home screen (quick links) until
+        // the user types an address or taps a quick link: nothing auto-loads.
         if (controller.url.isEmpty() && !controller.loading) {
-            val stored = activeTab?.url?.takeIf { it.isNotBlank() }
-            when {
-                stored != null -> controller.load(stored)
-                !context.deeperApp.skipHomePage -> controller.load(UrlInput.HOME_URL)
-            }
+            activeTab?.url?.takeIf { it.isNotBlank() }?.let { controller.load(it) }
         }
         onDispose { controller.setActive(false) }
     }
