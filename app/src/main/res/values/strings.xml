@@ -144,6 +144,14 @@
     <string name="privacy_body">بلا حساب، بلا إعلانات، بلا تتبّع. لا يرسل التطبيق أي بيانات عنك إلى أي جهة.</string>
     <string name="settings_section_about">حول التطبيق</string>
     <string name="settings_version">الإصدار</string>
+    <string name="about_title">حول التطبيق</string>
+    <string name="about_license">برنامج مفتوح المصدر · رخصة GPL-3.0</string>
+    <string name="about_github">عرض على GitHub</string>
+    <string name="about_credits">من تطوير</string>
+    <string name="about_privacy">سياسة الخصوصية</string>
+    <string name="about_notices_title">إشعارات الطرف الثالث</string>
+    <string name="about_notices_summary">يستخدم Deeper Download مكتبات AndroidX وOkHttp وKotlin Coroutines وlibtorrent4j، وخطي Inter وIBM Plex Sans Arabic — وكلها برخص مفتوحة خاصة بها.</string>
+    <string name="about_notices_open">قراءة الإشعارات الكاملة</string>
     <string name="settings_developer">المطوّر</string>
     <string name="settings_fonts">الخطوط: IBM Plex Sans Arabic وInter (رخصة SIL OFL)</string>
     <string name="notif_channel_progress">التنزيلات الجارية</string>
