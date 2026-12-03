@@ -4,6 +4,10 @@ package com.deeper.download.core
  * One selectable accent colour: the primary shade and its container shades for
  * the light and dark themes, as ARGB values. Pure data — the theme turns the
  * chosen preset into Compose colours.
+ *
+ * The secondary and info shades are derived from the primary by default: an
+ * analogous hue (+30 / -30 degrees) at a lightness that stays readable on the
+ * app's surfaces, so every preset gets a matching set without hand-picking.
  */
 data class AccentPreset(
     val id: String,
@@ -13,7 +17,57 @@ data class AccentPreset(
     val containerDark: Long,
     val onContainerLight: Long,
     val onContainerDark: Long,
+    val secondaryLight: Long = deriveTone(primaryLight, 30f, 0.85f, 0.28f),
+    val secondaryDark: Long = deriveTone(primaryDark, 30f, 0.85f, 0.65f),
+    val secondaryContainerLight: Long = deriveTone(primaryLight, 30f, 0.60f, 0.90f, 0.25f, 0.55f),
+    val secondaryContainerDark: Long = deriveTone(primaryDark, 30f, 0.60f, 0.22f, 0.25f, 0.55f),
+    val infoLight: Long = deriveTone(primaryLight, -30f, 0.85f, 0.30f),
+    val infoDark: Long = deriveTone(primaryDark, -30f, 0.85f, 0.68f),
 )
+
+/**
+ * A tone related to [base]: its hue turned by [hueShift] degrees, its
+ * saturation scaled by [satScale] (kept within [minSat]..[maxSat]) and set to
+ * [lightness]. Returns an opaque ARGB value.
+ */
+fun deriveTone(
+    base: Long,
+    hueShift: Float,
+    satScale: Float,
+    lightness: Float,
+    minSat: Float = 0.35f,
+    maxSat: Float = 0.75f,
+): Long {
+    val r = ((base shr 16) and 0xFF) / 255f
+    val g = ((base shr 8) and 0xFF) / 255f
+    val b = (base and 0xFF) / 255f
+    val max = maxOf(r, g, b)
+    val min = minOf(r, g, b)
+    val d = max - min
+    val l = (max + min) / 2f
+    val s = if (d == 0f) 0f else d / (1f - kotlin.math.abs(2f * l - 1f))
+    var h = when {
+        d == 0f -> 0f
+        max == r -> 60f * (((g - b) / d) % 6f)
+        max == g -> 60f * ((b - r) / d + 2f)
+        else -> 60f * ((r - g) / d + 4f)
+    }
+    h = ((h + hueShift) % 360f + 360f) % 360f
+    val sat = (s * satScale).coerceIn(minSat, maxSat)
+    val c = (1f - kotlin.math.abs(2f * lightness - 1f)) * sat
+    val x = c * (1f - kotlin.math.abs((h / 60f) % 2f - 1f))
+    val m = lightness - c / 2f
+    val (r1, g1, b1) = when ((h / 60f).toInt()) {
+        0 -> Triple(c, x, 0f)
+        1 -> Triple(x, c, 0f)
+        2 -> Triple(0f, c, x)
+        3 -> Triple(0f, x, c)
+        4 -> Triple(x, 0f, c)
+        else -> Triple(c, 0f, x)
+    }
+    fun ch(v: Float) = ((v + m) * 255f + 0.5f).toInt().coerceIn(0, 255).toLong()
+    return 0xFF000000L or (ch(r1) shl 16) or (ch(g1) shl 8) or ch(b1)
+}
 
 /** The stored value that means "no accent chosen — use the palette's own primary". */
 const val DEFAULT_ACCENT_ID = "default"
