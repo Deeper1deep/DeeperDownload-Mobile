@@ -339,4 +339,7 @@
     <string name="browser_bookmarks_empty">No bookmarks yet</string>
     <string name="browser_clear_history">Clear history</string>
     <string name="browser_remove_bookmark">Remove bookmark</string>
+    <string name="whats_new_title">What\'s New</string>
+    <string name="whats_new_dismiss">Got it</string>
+    <string name="whats_new_empty">No changelog yet.</string>
 </resources>
