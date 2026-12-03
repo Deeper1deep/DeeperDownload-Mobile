@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="whats_new_title">Что нового</string>
-    <string name="whats_new_dismiss">Понятно</string>
-    <string name="whats_new_empty">Журнал изменений пока пуст.</string>
     <string name="onboarding_skip">Пропустить</string>
     <string name="onboarding_next">Далее</string>
     <string name="onboarding_start">Начать</string>
@@ -294,6 +291,9 @@
     <string name="browser_text_zoom">Масштаб текста</string>
     <string name="browser_link_copied">Ссылка скопирована</string>
     <string name="media_title">Медиа на странице</string>
+    <string name="whats_new_title">Что нового</string>
+    <string name="whats_new_dismiss">Понятно</string>
+    <string name="whats_new_empty">Журнал изменений пока пуст.</string>
     <string name="media_download_button">Скачать найденное</string>
     <string name="media_empty">Пока ничего нет. Запустите видео или прокрутите страницу и проверьте снова.</string>
     <string name="media_kind_video">Видео</string>
