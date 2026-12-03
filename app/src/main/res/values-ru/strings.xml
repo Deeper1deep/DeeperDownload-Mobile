@@ -3,6 +3,28 @@
     <string name="whats_new_title">Что нового</string>
     <string name="whats_new_dismiss">Понятно</string>
     <string name="whats_new_empty">Журнал изменений пока пуст.</string>
+    <string name="onboarding_skip">Пропустить</string>
+    <string name="onboarding_next">Далее</string>
+    <string name="onboarding_start">Начать</string>
+    <string name="onboarding_about_title">Скачивайте что угодно — без лишнего</string>
+    <string name="onboarding_about_body">Deeper Download перехватывает ссылки из браузера и любого приложения, делит большие файлы для ускорения загрузки и продолжает с места остановки — даже после закрытия приложения.</string>
+    <string name="onboarding_permissions_title">Минимум разрешений, каждое — с причиной</string>
+    <string name="onboarding_permissions_body">При первой загрузке мы запросим уведомления, чтобы показывать прогресс и завершение. На старом Android — возможно, доступ к хранилищу, чтобы сохранять файлы в папку загрузок. Больше ничего.</string>
+    <string name="onboarding_privacy_title">Приватность — это обещание, а не настройка</string>
+    <string name="onboarding_privacy_body">Без аккаунтов, рекламы и слежки. Загрузки, история и настройки остаются на телефоне, и нам никогда ничего не отправляется.</string>
+    <string name="notif_explain_title">Уведомления о загрузках?</string>
+    <string name="notif_explain_body">Без них вы не увидите прогресс и не узнаете, когда файл докачался. Других уведомлений мы не присылаем никогда.</string>
+    <string name="notif_allow">Разрешить</string>
+    <string name="notif_not_now">Не сейчас</string>
+    <string name="notif_banner_text">Уведомления отключены, поэтому прогресс загрузок не показывается.</string>
+    <string name="notif_open_settings">Открыть настройки</string>
+    <string name="diagnostics_title">Диагностика</string>
+    <string name="diagnostics_intro">Последние 200 ошибок и событий приложения, хранятся только на этом устройстве. Ничего не отправляется автоматически — копирование и отправка происходят только по вашему выбору.</string>
+    <string name="diagnostics_empty">Записей пока нет.</string>
+    <string name="diagnostics_copy">Копировать</string>
+    <string name="diagnostics_share">Поделиться</string>
+    <string name="diagnostics_clear">Очистить журнал</string>
+    <string name="diagnostics_copied">Скопировано в буфер обмена.</string>
     <string name="nav_downloads">Загрузки</string>
     <string name="nav_browser">Браузер</string>
     <string name="nav_torrent">Торрент</string>
@@ -342,4 +364,7 @@
     <string name="browser_bookmarks_empty">Закладок пока нет</string>
     <string name="browser_clear_history">Очистить историю</string>
     <string name="browser_remove_bookmark">Удалить закладку</string>
+    <string name="media_tab_video">Видео</string>
+    <string name="media_tab_audio">Аудио</string>
+    <string name="media_tab_other">Прочее</string>
 </resources>
