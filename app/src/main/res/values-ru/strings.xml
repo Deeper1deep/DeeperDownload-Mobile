@@ -50,6 +50,7 @@
     <string name="sort_date">По дате</string>
     <string name="sort_name">По имени</string>
     <string name="sort_size">По размеру</string>
+    <string name="view_options_title">Параметры просмотра</string>
     <string name="clipboard_title">Скачать эту ссылку?</string>
     <string name="clipboard_download">Скачать</string>
     <string name="clipboard_dismiss">Отклонить</string>
