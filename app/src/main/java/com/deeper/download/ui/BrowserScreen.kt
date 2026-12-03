@@ -1,5 +1,6 @@
 package com.deeper.download.ui
 
+import android.content.Intent
 import android.text.format.DateUtils
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -30,7 +32,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DesktopWindows
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Tab
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
@@ -42,6 +54,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -57,6 +70,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -66,6 +80,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -93,6 +108,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
+import com.deeper.download.browser.BrowserController
 import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.ListStatus
 import com.deeper.download.browser.MediaKind
@@ -116,7 +132,11 @@ fun BrowserScreen(
     onFullscreen: (Boolean) -> Unit,
 ) {
     val c = Deeper.colors
+    val tabs by vm.tabs.collectAsStateWithLifecycle()
+    val activeTabId by vm.activeTabId.collectAsStateWithLifecycle()
     val controller = vm.controller
+    val activeTab = tabs.firstOrNull { it.id == activeTabId }
+    val incognito = activeTab?.incognito == true
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -126,15 +146,25 @@ fun BrowserScreen(
     var showProtection by rememberSaveable { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showBookmarks by rememberSaveable { mutableStateOf(false) }
+    var showTabs by rememberSaveable { mutableStateOf(false) }
+    var showZoom by remember { mutableStateOf(false) }
+    var findOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val session by vm.protection.session.collectAsStateWithLifecycle()
     val blockedNow = session.ads + session.trackers + session.popups
     val fullscreenView = controller.customView
 
-    DisposableEffect(Unit) {
+    DisposableEffect(activeTabId) {
         controller.setActive(true)
-        // The home page is Google; the start screen is only shown for a moment, or if loading it fails.
-        if (controller.url.isEmpty() && !controller.loading && !context.deeperApp.skipHomePage) controller.load(UrlInput.HOME_URL)
+        // A tab shown for the first time loads what it was restored with, or
+        // the home page (Google) when it has nothing yet.
+        if (controller.url.isEmpty() && !controller.loading) {
+            val stored = activeTab?.url?.takeIf { it.isNotBlank() }
+            when {
+                stored != null -> controller.load(stored)
+                !context.deeperApp.skipHomePage -> controller.load(UrlInput.HOME_URL)
+            }
+        }
         onDispose { controller.setActive(false) }
     }
     LaunchedEffect(Unit) { vm.downloadLinks.collect { onLinkDownload(it) } }
@@ -163,7 +193,35 @@ fun BrowserScreen(
                     },
                     onHistory = { showHistory = true },
                     onBookmarks = { showBookmarks = true },
+                    tabCount = tabs.size,
+                    incognito = incognito,
+                    desktopMode = activeTab?.desktop == true,
+                    onTabs = { showTabs = true },
+                    onNewTab = { vm.newTab() },
+                    onNewIncognito = { vm.newTab(incognito = true) },
+                    onDesktopToggle = { vm.toggleDesktopMode() },
+                    onFind = { findOpen = true },
+                    onZoom = { showZoom = true },
+                    onShare = {
+                        val link = controller.url
+                        if (link.isNotEmpty()) {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, link)
+                            }
+                            context.startActivity(Intent.createChooser(intent, null))
+                        }
+                    },
                 )
+                if (findOpen) {
+                    FindBar(
+                        controller = controller,
+                        onClose = {
+                            findOpen = false
+                            controller.clearFind()
+                        },
+                    )
+                }
                 Box(Modifier.fillMaxWidth().height(2.dp)) {
                     if (controller.loading) {
                         LinearProgressIndicator(
@@ -176,13 +234,17 @@ fun BrowserScreen(
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = {
-                        (controller.webView.parent as? ViewGroup)?.removeView(controller.webView)
-                        controller.webView
-                    },
-                )
+                // One AndroidView per tab: keyed by the tab id, so switching
+                // tabs swaps in that tab's own WebView with its state intact.
+                key(activeTabId) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = {
+                            (controller.webView.parent as? ViewGroup)?.removeView(controller.webView)
+                            controller.webView
+                        },
+                    )
+                }
                 if (controller.url.isEmpty() && !controller.loading) {
                     Box(Modifier.fillMaxSize().background(c.background)) {
                         EmptyState(stringResource(R.string.browser_start_title), stringResource(R.string.browser_start_body))
@@ -251,6 +313,145 @@ fun BrowserScreen(
             onOpen = { url -> showBookmarks = false; vm.openEntry(url) },
         )
     }
+    if (showTabs) {
+        TabsSheet(
+            vm = vm,
+            onDismiss = { showTabs = false },
+            onSwitch = { tabId -> showTabs = false; vm.switchTab(tabId) },
+        )
+    }
+    if (showZoom) {
+        ZoomDialog(
+            zoom = activeTab?.textZoom ?: 100,
+            onZoom = { vm.setTextZoom(it) },
+            onDismiss = { showZoom = false },
+        )
+    }
+}
+
+/** The find-in-page bar: query, match count, previous/next, close. */
+@Composable
+private fun FindBar(controller: BrowserController, onClose: () -> Unit) {
+    val c = Deeper.colors
+    var query by remember { mutableStateOf("") }
+    LaunchedEffect(query) { controller.findAll(query) }
+    Row(
+        Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        BasicTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.textPrimary, textDirection = TextDirection.Ltr),
+            cursorBrush = SolidColor(c.primary),
+            modifier = Modifier.weight(1f).clip(CircleShape).background(c.surfaceVariant).padding(horizontal = 14.dp, vertical = 10.dp),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(stringResource(R.string.browser_find_hint), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, maxLines = 1)
+                    }
+                    inner()
+                }
+            },
+        )
+        if (query.isNotEmpty()) {
+            Text(
+                "${controller.findCurrent}/${controller.findTotal}",
+                style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
+                color = c.textSecondary,
+            )
+        }
+        IconButton(onClick = { controller.findNext(false) }, enabled = controller.findTotal > 0) {
+            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = stringResource(R.string.browser_find_previous))
+        }
+        IconButton(onClick = { controller.findNext(true) }, enabled = controller.findTotal > 0) {
+            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.browser_find_next))
+        }
+        IconButton(onClick = onClose) {
+            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close))
+        }
+    }
+}
+
+/** The tab switcher: every open tab with its title, an incognito marker where needed, and a close button. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TabsSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onSwitch: (String) -> Unit) {
+    val c = Deeper.colors
+    val tabs by vm.tabs.collectAsStateWithLifecycle()
+    val activeTabId by vm.activeTabId.collectAsStateWithLifecycle()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
+            Text(stringResource(R.string.tabs_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+            Spacer(Modifier.height(8.dp))
+            LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(tabs, key = { it.id }) { tab ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(if (tab.id == activeTabId) c.primaryContainer else c.surfaceVariant)
+                            .clickable { onSwitch(tab.id) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (tab.incognito) {
+                            Icon(Icons.Rounded.VisibilityOff, contentDescription = stringResource(R.string.tabs_incognito), tint = c.textSecondary, modifier = Modifier.size(18.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                tab.title.ifBlank { tab.url.ifBlank { stringResource(R.string.tabs_new) } },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = c.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (tab.url.isNotEmpty()) {
+                                Text(tab.url, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        IconButton(onClick = { vm.closeTab(tab.id) }) {
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.tabs_close))
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { vm.newTab() }, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.tabs_new))
+                }
+                OutlinedButton(onClick = { vm.newTab(incognito = true) }, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.tabs_new_incognito))
+                }
+            }
+        }
+    }
+}
+
+/** Text zoom for the active tab, 50% to 200%. */
+@Composable
+private fun ZoomDialog(zoom: Int, onZoom: (Int) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.browser_text_zoom)) },
+        text = {
+            Column {
+                Text("$zoom%", style = MaterialTheme.typography.titleMedium.merge(NumberStyle))
+                Slider(
+                    value = zoom.toFloat(),
+                    onValueChange = { onZoom(it.toInt()) },
+                    valueRange = 50f..200f,
+                    steps = 14,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+        },
+    )
 }
 
 @Composable
@@ -264,6 +465,16 @@ private fun Toolbar(
     onSubmit: () -> Unit,
     onHistory: () -> Unit,
     onBookmarks: () -> Unit,
+    tabCount: Int,
+    incognito: Boolean,
+    desktopMode: Boolean,
+    onTabs: () -> Unit,
+    onNewTab: () -> Unit,
+    onNewIncognito: () -> Unit,
+    onDesktopToggle: () -> Unit,
+    onFind: () -> Unit,
+    onZoom: () -> Unit,
+    onShare: () -> Unit,
 ) {
     val c = Deeper.colors
     val controller = vm.controller
@@ -273,8 +484,10 @@ private fun Toolbar(
     LaunchedEffect(controller.url, focused) {
         if (!focused) field = TextFieldValue(UrlInput.displayHost(controller.url))
     }
+    // Incognito tabs get a dark toolbar, so the mode is visible at a glance.
+    val barBackground = if (incognito) androidx.compose.ui.graphics.Color(0xFF202027) else c.surface
     Row(
-        Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 4.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().background(barBackground).padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = { controller.goBack() }, enabled = controller.canGoBack) {
@@ -289,6 +502,15 @@ private fun Toolbar(
                 .semantics { contentDescription = addressLabel },
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (incognito) {
+                Icon(
+                    Icons.Rounded.VisibilityOff,
+                    contentDescription = stringResource(R.string.tabs_incognito),
+                    tint = c.textSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
             BasicTextField(
                 value = field,
                 onValueChange = { field = it },
@@ -335,11 +557,54 @@ private fun Toolbar(
                 Icon(Icons.Rounded.Shield, contentDescription = stringResource(R.string.protection_title))
             }
         }
+        IconButton(onClick = onTabs) {
+            BadgedBox(badge = { Badge { Text(tabCount.toString()) } }) {
+                Icon(Icons.Rounded.Tab, contentDescription = stringResource(R.string.tabs_title))
+            }
+        }
         Box {
             IconButton(onClick = { onMenu(true) }) {
                 Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.tabs_new)) },
+                    leadingIcon = { Icon(Icons.Rounded.Add, null) },
+                    onClick = { onMenu(false); onNewTab() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.tabs_new_incognito)) },
+                    leadingIcon = { Icon(Icons.Rounded.VisibilityOff, null) },
+                    onClick = { onMenu(false); onNewIncognito() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.tabs_title)) },
+                    leadingIcon = { Icon(Icons.Rounded.Tab, null) },
+                    onClick = { onMenu(false); onTabs() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.browser_desktop_mode)) },
+                    leadingIcon = { Icon(Icons.Rounded.DesktopWindows, null) },
+                    trailingIcon = { if (desktopMode) Icon(Icons.Rounded.Check, null) },
+                    onClick = { onMenu(false); onDesktopToggle() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.browser_find)) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    enabled = controller.url.isNotEmpty(),
+                    onClick = { onMenu(false); onFind() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.browser_text_zoom)) },
+                    leadingIcon = { Icon(Icons.Rounded.TextFields, null) },
+                    onClick = { onMenu(false); onZoom() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_share)) },
+                    leadingIcon = { Icon(Icons.Rounded.Share, null) },
+                    enabled = controller.url.isNotEmpty(),
+                    onClick = { onMenu(false); onShare() },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.browser_copy_link)) },
                     enabled = controller.url.isNotEmpty(),
