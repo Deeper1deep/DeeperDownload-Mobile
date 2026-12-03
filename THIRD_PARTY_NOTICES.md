@@ -17,6 +17,21 @@ licenses, listed below. This list follows the dependencies declared in
 | libtorrent4j (Alden Torres) | Torrent engine bindings (torrent support in development) | MIT License — text in `app/src/main/assets/licenses/libtorrent4j-MIT.txt` |
 | libtorrent (Arvid Norberg) | The native torrent library inside libtorrent4j | BSD 3-Clause License — text in `app/src/main/assets/licenses/libtorrent-BSD-3-Clause.txt` |
 
+## Filter lists (downloaded at runtime)
+
+The ad and tracker blocker downloads these lists from easylist.to; they
+are not bundled in the app. Both are used under the GPL v3-or-later option
+of their dual licence. Full details: [docs/FILTER_LISTS_LICENSES.md](docs/FILTER_LISTS_LICENSES.md).
+
+| List | License |
+| --- | --- |
+| EasyList (The EasyList authors) | Dual: GNU GPL v3 or later, or CC BY-SA 3.0 or later |
+| EasyPrivacy (The EasyList authors) | Dual: GNU GPL v3 or later, or CC BY-SA 3.0 or later |
+
+The two small starter lists bundled in `app/src/main/assets/filters/`
+(seed_ads.txt, seed_trackers.txt) are Deeper Download's own files and are
+covered by the app's GPL-3.0 licence.
+
 ## Fonts bundled in the app
 
 | Font | License |

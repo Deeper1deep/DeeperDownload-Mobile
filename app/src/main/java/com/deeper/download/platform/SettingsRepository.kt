@@ -2,11 +2,16 @@ package com.deeper.download.platform
 
 import android.content.Context
 import com.deeper.download.core.ChunkPlan
+import com.deeper.download.core.DEFAULT_ACCENT_ID
+import com.deeper.download.core.isAccentId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** How web pages are requested by default: the mobile or the desktop version of a site. Stored only for now; the browser reads it in a later change. */
+enum class BrowserMode { MOBILE, DESKTOP }
 
 data class AppSettings(
     val connections: Int = ChunkPlan.DEFAULT_CONNECTIONS,
@@ -16,6 +21,11 @@ data class AppSettings(
     val globalSpeedLimitBps: Long = 0,
     val folderPerType: Boolean = false,
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    /** A preset id from core/AccentColors, or DEFAULT_ACCENT_ID for the palette's own primary. */
+    val accentId: String = DEFAULT_ACCENT_ID,
+    val browserMode: BrowserMode = BrowserMode.MOBILE,
+    /** Stored only for now; the download engine reads it in a later change. */
+    val wifiOnly: Boolean = false,
 )
 
 /** Small key-value store for user choices. Nothing here ever leaves the device. */
@@ -32,6 +42,10 @@ class SettingsRepository(context: Context) {
         folderPerType = prefs.getBoolean(K_FOLDERS, false),
         theme = runCatching { ThemeMode.valueOf(prefs.getString(K_THEME, null) ?: "") }
             .getOrDefault(ThemeMode.SYSTEM),
+        accentId = prefs.getString(K_ACCENT, null)?.takeIf { isAccentId(it) } ?: DEFAULT_ACCENT_ID,
+        browserMode = runCatching { BrowserMode.valueOf(prefs.getString(K_BROWSER_MODE, null) ?: "") }
+            .getOrDefault(BrowserMode.MOBILE),
+        wifiOnly = prefs.getBoolean(K_WIFI_ONLY, false),
     )
 
     fun update(transform: (AppSettings) -> AppSettings) {
@@ -42,6 +56,9 @@ class SettingsRepository(context: Context) {
             .putLong(K_LIMIT, next.globalSpeedLimitBps)
             .putBoolean(K_FOLDERS, next.folderPerType)
             .putString(K_THEME, next.theme.name)
+            .putString(K_ACCENT, next.accentId)
+            .putString(K_BROWSER_MODE, next.browserMode.name)
+            .putBoolean(K_WIFI_ONLY, next.wifiOnly)
             .apply()
         state.value = next
     }
@@ -57,5 +74,8 @@ class SettingsRepository(context: Context) {
         private const val K_LIMIT = "speed_limit"
         private const val K_FOLDERS = "folder_per_type"
         private const val K_THEME = "theme"
+        private const val K_ACCENT = "accent"
+        private const val K_BROWSER_MODE = "browser_mode"
+        private const val K_WIFI_ONLY = "wifi_only"
     }
 }
