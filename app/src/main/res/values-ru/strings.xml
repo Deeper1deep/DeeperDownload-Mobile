@@ -361,4 +361,7 @@
     <string name="browser_bookmarks_empty">Закладок пока нет</string>
     <string name="browser_clear_history">Очистить историю</string>
     <string name="browser_remove_bookmark">Удалить закладку</string>
+    <string name="media_tab_video">Видео</string>
+    <string name="media_tab_audio">Аудио</string>
+    <string name="media_tab_other">Прочее</string>
 </resources>
