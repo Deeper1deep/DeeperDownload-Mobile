@@ -252,6 +252,7 @@
     <string name="settings_wifi_only">Yalnızca Wi-Fi</string>
     <string name="settings_wifi_only_hint">İndirmeler yalnızca Wi-Fi kullanır, mobil veriyi asla kullanmaz.</string>
     <string name="about_title">Hakkında</string>
+    <string name="quick_links_title">Hızlı bağlantılar</string>
     <string name="about_license">Açık kaynak · GPL-3.0</string>
     <string name="about_github">GitHub üzerinde görüntüle</string>
     <string name="about_credits">Geliştiren</string>
@@ -291,7 +292,6 @@
     <string name="browser_text_zoom">Metin yakınlaştırma</string>
     <string name="browser_link_copied">Bağlantı kopyalandı</string>
     <string name="media_title">Bu sayfadaki medya</string>
-    <string name="quick_links_title">Hızlı bağlantılar</string>
     <string name="media_download_button">Algılanan medyayı indir</string>
     <string name="media_empty">Henüz medya bulunamadı. Videoyu oynatın veya sayfayı kaydırıp tekrar bakın.</string>
     <string name="media_kind_video">Video</string>
