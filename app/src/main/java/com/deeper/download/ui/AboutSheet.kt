@@ -45,6 +45,7 @@ fun AboutSheet(onDismiss: () -> Unit) {
     val c = Deeper.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
+    var showDiagnostics by remember { mutableStateOf(false) }
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
@@ -56,7 +57,8 @@ fun AboutSheet(onDismiss: () -> Unit) {
 
     var showWhatsNew by remember { mutableStateOf(false) }
     val changelog = remember { loadChangelog(context) }
-if (showWhatsNew) {
+
+    if (showWhatsNew) {
         WhatsNewHistoryDialog(entries = changelog, onDismiss = { showWhatsNew = false })
     }
 
@@ -87,6 +89,9 @@ if (showWhatsNew) {
             OutlinedButton(onClick = { open(PRIVACY_URL) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.about_privacy))
             }
+            OutlinedButton(onClick = { showDiagnostics = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.diagnostics_title))
+            }
 
             HorizontalDivider(color = c.border)
             Text(stringResource(R.string.about_notices_title), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
@@ -97,5 +102,9 @@ if (showWhatsNew) {
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showDiagnostics) {
+        DiagnosticsSheet(onDismiss = { showDiagnostics = false })
     }
 }
