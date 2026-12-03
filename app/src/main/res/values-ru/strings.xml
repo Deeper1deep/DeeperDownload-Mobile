@@ -361,4 +361,5 @@
     <string name="browser_bookmarks_empty">Закладок пока нет</string>
     <string name="browser_clear_history">Очистить историю</string>
     <string name="browser_remove_bookmark">Удалить закладку</string>
+    <string name="quick_links_title">Быстрые ссылки</string>
 </resources>
