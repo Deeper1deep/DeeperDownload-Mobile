@@ -8,11 +8,15 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.deeper.download.core.FileCategory
+import com.deeper.download.core.SAVE_FOLDER_REASON_FAILED
+import com.deeper.download.core.SaveFolderPlan
+import com.deeper.download.core.saveFolderPlan
 import com.deeper.download.engine.ChannelTarget
 import com.deeper.download.engine.DownloadTarget
 import com.deeper.download.engine.FileTarget
@@ -34,12 +38,41 @@ class FileSaver(private val context: Context) {
     class Target(val ref: String, val displayPath: String)
     class Saved(val uri: String, val displayPath: String)
 
-    fun create(fileName: String, mime: String?, category: FileCategory, perTypeFolder: Boolean): Target {
+    /** Why the most recent [create] fell back to the app folder, or null when it did not. */
+    @Volatile
+    private var fallbackReason: String? = null
+
+    /** Returns the recorded fallback reason of the last [create] and clears it. */
+    fun consumeFallbackReason(): String? {
+        val reason = fallbackReason
+        fallbackReason = null
+        return reason
+    }
+
+    fun create(fileName: String, mime: String?, category: FileCategory, perTypeFolder: Boolean, saveFolderUri: String = ""): Target {
         val sub = if (perTypeFolder) "Deeper/${category.folderName}" else "Deeper"
         val mimeType = mime?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
             ?: guessMime(fileName)
             ?: "application/octet-stream"
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) createScoped(fileName, mimeType, sub) else createLegacy(fileName, sub)
+        val plan = saveFolderPlan(
+            storedUri = saveFolderUri,
+            hasWritePermission = hasWritePermission(saveFolderUri),
+            folderExists = folderExists(saveFolderUri),
+        )
+        return when (plan) {
+            is SaveFolderPlan.ChosenFolder -> try {
+                createInTree(plan.uri, fileName, mimeType, if (perTypeFolder) category.folderName else null)
+            } catch (e: Exception) {
+                fallbackReason = SAVE_FOLDER_REASON_FAILED
+                createInAppFolder(fileName, sub)
+            }
+            is SaveFolderPlan.FallbackToAppFolder -> {
+                fallbackReason = plan.reason
+                createInAppFolder(fileName, sub)
+            }
+            SaveFolderPlan.DefaultFolder ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) createScoped(fileName, mimeType, sub) else createLegacy(fileName, sub)
+        }
     }
 
     /** Opens an existing target without cutting what is already written. */
@@ -73,6 +106,10 @@ class FileSaver(private val context: Context) {
             ?: guessMime(fileName)
             ?: "application/octet-stream"
         if (isContent(ref)) {
+            if (Uri.parse(ref).authority != MEDIA_AUTHORITY) {
+                // A file in a user-chosen folder is visible from the start; nothing to publish.
+                return Saved(ref, docDisplayName(ref) ?: fileName)
+            }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw IOException("Unsupported file reference")
             return finishScoped(ref, fileName)
         }
@@ -84,6 +121,37 @@ class FileSaver(private val context: Context) {
         }
         MediaScannerConnection.scanFile(context, arrayOf(finalFile.path), arrayOf(mimeType), null)
         return Saved(finalFile.absolutePath, shownPath(finalFile))
+    }
+
+    /**
+     * Renames a finished file in place and returns its new reference. Works for
+     * MediaStore entries, documents in a user-chosen folder and plain files.
+     * Throws [IOException] with a plain reason when the file is gone or the
+     * rename is refused.
+     */
+    fun rename(saved: String, newName: String): Saved {
+        if (isContent(saved)) {
+            val uri = Uri.parse(saved)
+            if (!exists(saved)) throw IOException("The file is no longer there")
+            if (uri.authority == MEDIA_AUTHORITY) {
+                val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, newName) }
+                if (context.contentResolver.update(uri, values, null, null) < 1) throw IOException("Cannot rename the file")
+                val folder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    queryRelativePath(uri)?.trimEnd('/') ?: Environment.DIRECTORY_DOWNLOADS
+                } else {
+                    Environment.DIRECTORY_DOWNLOADS
+                }
+                return Saved(saved, "$folder/$newName")
+            }
+            val newUri = DocumentsContract.renameDocument(context.contentResolver, uri, newName)
+                ?: throw IOException("Cannot rename the file")
+            return Saved(newUri.toString(), newName)
+        }
+        val from = File(saved)
+        if (!from.exists()) throw IOException("The file is no longer there")
+        val to = File(from.parentFile, newName)
+        if (to != from && !from.renameTo(to)) throw IOException("Cannot rename the file")
+        return Saved(to.absolutePath, shownPath(to))
     }
 
     fun delete(ref: String): Boolean = try {
@@ -147,6 +215,82 @@ class FileSaver(private val context: Context) {
         }
     }.getOrNull()
 
+    // ---- User-chosen folder (SAF) ----
+
+    /** The stored folder's write permission, still held. Blank choices count as fine. */
+    private fun hasWritePermission(uriString: String): Boolean {
+        if (uriString.isBlank()) return true
+        return try {
+            context.contentResolver.persistedUriPermissions.any { it.uri.toString() == uriString && it.isWritePermission }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Whether the stored folder still exists. Blank choices count as fine. */
+    private fun folderExists(uriString: String): Boolean {
+        if (uriString.isBlank()) return true
+        return try {
+            val treeUri = Uri.parse(uriString)
+            val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
+            context.contentResolver.query(docUri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
+                ?.use { it.count > 0 } ?: false
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun createInTree(treeUriString: String, fileName: String, mime: String, subFolder: String?): Target {
+        val resolver = context.contentResolver
+        val treeUri = Uri.parse(treeUriString)
+        var parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
+        if (subFolder != null) parent = findOrCreateFolder(treeUri, parent, subFolder)
+        val docUri = DocumentsContract.createDocument(resolver, parent, mime, fileName)
+            ?: throw IOException("The chosen folder refused the new file")
+        val name = docDisplayName(docUri.toString()) ?: fileName
+        return Target(docUri.toString(), if (subFolder != null) "$subFolder/$name" else name)
+    }
+
+    private fun findOrCreateFolder(treeUri: Uri, parent: Uri, name: String): Uri {
+        val resolver = context.contentResolver
+        val parentId = DocumentsContract.getDocumentId(parent)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+        )
+        resolver.query(childrenUri, columns, null, null, null)?.use { cursor ->
+            while (cursor.moveToNext()) {
+                if (cursor.getString(1) == name && cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    return DocumentsContract.buildDocumentUriUsingTree(treeUri, cursor.getString(0))
+                }
+            }
+        }
+        return DocumentsContract.createDocument(resolver, parent, DocumentsContract.Document.MIME_TYPE_DIR, name)
+            ?: throw IOException("Cannot create the $name folder")
+    }
+
+    private fun docDisplayName(ref: String): String? = runCatching {
+        context.contentResolver.query(
+            Uri.parse(ref),
+            arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+            null, null, null,
+        )?.use { if (it.moveToFirst()) it.getString(0) else null }
+    }.getOrNull()
+
+    /** The fallback for a broken chosen folder: the app's own downloads folder, plain files. */
+    private fun createInAppFolder(fileName: String, sub: String): Target {
+        val base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+        val dir = File(base, sub)
+        dir.mkdirs()
+        if (!dir.isDirectory) throw IOException("Cannot create ${dir.path}")
+        val finalFile = uniqueFile(dir, fileName)
+        val part = File(dir, finalFile.name + PART_SUFFIX)
+        part.createNewFile()
+        return Target(part.absolutePath, shownPath(finalFile))
+    }
+
     // ---- Android 7-9 ----
 
     private fun createLegacy(fileName: String, sub: String): Target {
@@ -200,6 +344,7 @@ class FileSaver(private val context: Context) {
 
     companion object {
         const val PART_SUFFIX = ".part"
+        private const val MEDIA_AUTHORITY = "media"
         private const val PENDING_KEEP_SECONDS = 365L * 24 * 3600
 
         fun guessMime(fileName: String): String? {
