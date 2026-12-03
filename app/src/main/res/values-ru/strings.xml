@@ -278,8 +278,6 @@
     <string name="bookmark_move_to">Переместить в…</string>
     <string name="bookmarks_sort">Сортировка</string>
     <string name="sort_manual">Вручную</string>
-    <string name="sort_name">По имени</string>
-    <string name="sort_date">По дате</string>
     <string name="bookmarks_import">Импорт</string>
     <string name="bookmarks_export">Экспорт</string>
     <string name="bookmarks_import_result">Импортировано %1$d, пропущено дублей %2$d</string>
