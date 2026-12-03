@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.deeper.download.R
+import com.deeper.download.core.clipboardOfferLink
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: Int, val icon: ImageVector) {
@@ -75,6 +76,23 @@ fun AppRoot(
             tab = Tab.Downloads.ordinal
             detailsId = null
             onIncomingConsumed()
+        }
+    }
+
+    // Clipboard offer: once per app open, if the clipboard holds a link that
+    // was never offered before, offer it once (the offered link is remembered
+    // in a small preferences file, so the same link never gets offered twice).
+    var clipboardOffer by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences("clipboard_offer", android.content.Context.MODE_PRIVATE)
+        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        val text = runCatching {
+            clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+        }.getOrNull()
+        val offer = clipboardOfferLink(text, prefs.getString("last_offered_url", null))
+        if (offer != null) {
+            prefs.edit().putString("last_offered_url", offer).apply()
+            clipboardOffer = offer
         }
     }
 
@@ -147,6 +165,20 @@ fun AppRoot(
                 Tab.Torrent -> ComingSoonScreen(stringResource(R.string.torrent_soon_title), stringResource(R.string.torrent_soon_body))
                 Tab.Settings -> SettingsScreen()
             }
+            if (tab == Tab.Downloads.ordinal) {
+                clipboardOffer?.let { link ->
+                    ClipboardOfferBanner(
+                        link = link,
+                        onDownload = {
+                            clipboardOffer = null
+                            prefill = link
+                            showAdd = true
+                        },
+                        onDismiss = { clipboardOffer = null },
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(12.dp),
+                    )
+                }
+            }
         }
     }
 
@@ -164,5 +196,42 @@ fun AppRoot(
                 }
             },
         )
+    }
+}
+
+/** The small "Download this link?" banner shown once when the clipboard holds a new link. */
+@Composable
+private fun ClipboardOfferBanner(
+    link: String,
+    onDownload: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = Deeper.colors
+    Panel(modifier.fillMaxWidth()) {
+        androidx.compose.foundation.layout.Column(
+            Modifier.padding(14.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        ) {
+            Text(stringResource(R.string.clipboard_title), style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = c.textPrimary)
+            Text(
+                link,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                color = c.textSecondary,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+            ) {
+                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.clipboard_dismiss))
+                }
+                androidx.compose.material3.Button(onClick = onDownload) {
+                    Text(stringResource(R.string.clipboard_download))
+                }
+            }
+        }
     }
 }
