@@ -251,6 +251,12 @@ class BrowserController(
         refreshMedia()
     }
 
+    /** Empties the media list on demand (the media sheet's Clear all). */
+    fun clearMedia() {
+        collector.clear()
+        media = emptyList()
+    }
+
     /** The browser's own User-Agent, sent with requests the app makes for this page's media. */
     val userAgent: String get() = webView.settings.userAgentString ?: Http.USER_AGENT
 

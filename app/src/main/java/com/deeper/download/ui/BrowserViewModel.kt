@@ -444,6 +444,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         else -> FailReason.of(e)
     }
 
+    /** Re-probes every item in [items] (the media sheet's Refresh). */
+    fun refreshInfo(items: List<DetectedMedia>) {
+        items.forEach { started.remove(it.url) }
+        items.forEach { ensureInfo(it) }
+    }
+
     private suspend fun resolveFile(media: DetectedMedia): MediaInfo =
         MediaInfo.File(analyzer.analyze(media.url, headers()).candidates.first())
 

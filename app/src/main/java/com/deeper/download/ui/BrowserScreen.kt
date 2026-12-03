@@ -1,5 +1,18 @@
 package com.deeper.download.ui
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.webkit.CookieManager
+import android.widget.MediaController
+import android.widget.VideoView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import android.content.Intent
 import android.text.format.DateUtils
 import android.view.ViewGroup
@@ -140,6 +153,10 @@ import com.deeper.download.core.QuickLink
 import com.deeper.download.core.QuickLinkBrand
 import com.deeper.download.core.Format
 import kotlinx.coroutines.launch
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -776,21 +793,22 @@ private fun kindLabel(kind: MediaKind): String = stringResource(
     },
 )
 
-private fun MediaKind.toTabKind(): MediaTabKind = when (this) {
-    MediaKind.VIDEO -> MediaTabKind.VIDEO
-    MediaKind.AUDIO -> MediaTabKind.AUDIO
-    MediaKind.IMAGE -> MediaTabKind.IMAGE
-    MediaKind.STREAM -> MediaTabKind.STREAM
-    MediaKind.FILE -> MediaTabKind.FILE
+/** The media sheet's filter chips: every item falls into exactly one. */
+private enum class MediaChip { ALL, VIDEO, AUDIO, IMAGE, OTHER }
+
+private fun DetectedMedia.chipKind(): MediaChip = when (kind) {
+    MediaKind.VIDEO, MediaKind.STREAM -> MediaChip.VIDEO
+    MediaKind.AUDIO -> MediaChip.AUDIO
+    MediaKind.IMAGE -> MediaChip.IMAGE
+    MediaKind.FILE -> MediaChip.OTHER
 }
 
-@Composable
-private fun mediaTabLabel(tab: MediaTab): String = stringResource(
-    when (tab) {
-        MediaTab.VIDEO -> R.string.media_tab_video
-        MediaTab.AUDIO -> R.string.media_tab_audio
-        MediaTab.OTHER -> R.string.media_tab_other
-    },
+private val mediaChipOptions = listOf(
+    MediaChip.ALL to R.string.filter_all,
+    MediaChip.VIDEO to R.string.media_tab_video,
+    MediaChip.AUDIO to R.string.media_tab_audio,
+    MediaChip.IMAGE to R.string.cat_image,
+    MediaChip.OTHER to R.string.media_tab_other,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -800,10 +818,28 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val infos by vm.info.collectAsStateWithLifecycle()
     val items = vm.controller.media
+    var chip by remember { mutableStateOf(MediaChip.ALL) }
+    var preview by remember { mutableStateOf<DetectedMedia?>(null) }
+    // A chip whose items vanished (after a refresh or a clear) falls back to All.
+    val effectiveChip = if (chip != MediaChip.ALL && items.none { it.chipKind() == chip }) MediaChip.ALL else chip
+    val visible = if (effectiveChip == MediaChip.ALL) items else items.filter { it.chipKind() == effectiveChip }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
-            Text(stringResource(R.string.media_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.media_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = c.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { vm.controller.scanNow(); vm.refreshInfo(items) }) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.media_refresh), tint = c.textSecondary)
+                }
+                TextButton(onClick = { vm.controller.clearMedia() }) {
+                    Text(stringResource(R.string.media_clear_all))
+                }
+            }
             Spacer(Modifier.height(8.dp))
             if (items.isEmpty()) {
                 Text(
@@ -813,45 +849,45 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                     modifier = Modifier.padding(vertical = 24.dp),
                 )
             } else {
-                // The detected media split into Video / Audio / Other tabs;
-                // a tab with nothing in it is not shown at all.
-                val groups = remember(items) { groupMediaByTab(items) { it.kind.toTabKind() } }
-                var selectedTab by remember { mutableStateOf<MediaTab?>(null) }
-                val activeGroup = mediaGroupFor(groups, selectedTab)
-                if (groups.size > 1 && activeGroup != null) {
-                    TabRow(
-                        selectedTabIndex = groups.indexOfFirst { it.tab == activeGroup.tab },
-                        containerColor = c.surface,
-                        contentColor = c.primary,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        groups.forEach { group ->
-                            Tab(
-                                selected = group.tab == activeGroup.tab,
-                                onClick = { selectedTab = group.tab },
-                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                            ) {
-                                Text(
-                                    mediaTabLabel(group.tab) + " (" + group.items.size + ")",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.padding(vertical = 12.dp),
-                                )
-                            }
-                        }
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(vertical = 2.dp),
+                ) {
+                    items(mediaChipOptions, key = { it.first.name }) { (chipKind, label) ->
+                        val count = if (chipKind == MediaChip.ALL) items.size else items.count { it.chipKind() == chipKind }
+                        FilterChip(
+                            selected = effectiveChip == chipKind,
+                            onClick = { chip = chipKind },
+                            label = { Text(stringResource(label) + " (" + count + ")") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = c.primaryContainer,
+                                selectedLabelColor = c.onPrimaryContainer,
+                                labelColor = c.textSecondary,
+                            ),
+                        )
                     }
                 }
-                if (activeGroup != null) {
-                    LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        items(activeGroup.items, key = { it.url }) { media ->
-                            LaunchedEffect(media.url) { vm.ensureInfo(media) }
-                            MediaRow(media, infos[media.url], vm, onAdded)
-                            HorizontalDivider(color = c.border)
-                        }
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(visible, key = { it.url }) { media ->
+                        LaunchedEffect(media.url) { vm.ensureInfo(media) }
+                        MediaRow(media, infos[media.url], vm, onAdded, onPreview = { preview = it })
+                        HorizontalDivider(color = c.border)
                     }
                 }
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    preview?.let { media ->
+        MediaPreviewDialog(
+            media = media,
+            info = infos[media.url],
+            vm = vm,
+            onDismiss = { preview = null },
+            onAdded = { preview = null; onAdded() },
+        )
     }
 }
 
@@ -868,14 +904,15 @@ private fun withReason(message: String, reason: FailReason?): String {
 }
 
 @Composable
-private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewModel, onAdded: () -> Unit) {
+private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewModel, onAdded: () -> Unit, onPreview: (DetectedMedia) -> Unit) {
     val c = Deeper.colors
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                Modifier.size(44.dp).clip(MaterialTheme.shapes.medium).background(c.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) { Icon(kindIcon(media.kind), contentDescription = null, tint = c.primary) }
+        Row(
+            Modifier.fillMaxWidth().clickable(enabled = media.kind != MediaKind.FILE) { onPreview(media) },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            MediaThumbnail(media, vm)
             Column(Modifier.weight(1f)) {
                 val name = (info as? MediaInfo.File)?.candidate?.fileName ?: media.label
                 Text(name, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -932,6 +969,163 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
             else -> Unit
         }
     }
+}
+
+/** The row's picture: a real thumbnail when one can be loaded, the kind icon otherwise. */
+@Composable
+private fun MediaThumbnail(media: DetectedMedia, vm: BrowserViewModel) {
+    val c = Deeper.colors
+    var bitmap by remember(media.url) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(media.url) {
+        bitmap = withContext(Dispatchers.IO) {
+            loadMediaBitmap(media.url, media.kind, vm.controller.userAgent, vm.controller.url.takeIf { it.startsWith("http") }, 240)
+        }
+    }
+    Box(
+        Modifier.size(width = 56.dp, height = 44.dp).clip(MaterialTheme.shapes.medium).background(c.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        val bmp = bitmap
+        if (bmp != null) {
+            Image(bmp.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            Icon(kindIcon(media.kind), contentDescription = null, tint = c.primary)
+        }
+    }
+}
+
+/**
+ * A bitmap for a media item: the image itself for pictures, a frame grabbed
+ * at one second for videos and streams. Null when none can be made (audio,
+ * plain files, unreachable hosts, streams the retriever cannot read), so
+ * callers fall back to the kind icon.
+ */
+private fun loadMediaBitmap(url: String, kind: MediaKind, userAgent: String, referer: String?, maxDim: Int): Bitmap? {
+    return try {
+        when (kind) {
+            MediaKind.IMAGE -> {
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", userAgent)
+                    if (!referer.isNullOrBlank()) setRequestProperty("Referer", referer)
+                    CookieManager.getInstance().getCookie(url)?.let { setRequestProperty("Cookie", it) }
+                }
+                val bytes = conn.inputStream.use { it.readBytes() }
+                if (bytes.isEmpty() || bytes.size > 8_000_000) {
+                    null
+                } else {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, maxDim) }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                }
+            }
+            MediaKind.VIDEO, MediaKind.STREAM -> {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    val headers = HashMap<String, String>()
+                    headers["User-Agent"] = userAgent
+                    if (!referer.isNullOrBlank()) headers["Referer"] = referer
+                    retriever.setDataSource(url, headers)
+                    retriever.getFrameAtTime(1_000_000, MediaMetadataRetriever.OPTION_CLOSEST)?.let { scaleDown(it, maxDim) }
+                } finally {
+                    retriever.release()
+                }
+            }
+            MediaKind.AUDIO, MediaKind.FILE -> null
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+private fun sampleSizeFor(width: Int, height: Int, maxDim: Int): Int {
+    var size = 1
+    var w = width
+    var h = height
+    while (w > maxDim * 2 && h > maxDim * 2) {
+        w /= 2
+        h /= 2
+        size *= 2
+    }
+    return size
+}
+
+private fun scaleDown(bitmap: Bitmap, maxDim: Int): Bitmap {
+    val largest = maxOf(bitmap.width, bitmap.height)
+    if (largest <= maxDim) return bitmap
+    val scale = maxDim.toFloat() / largest
+    return Bitmap.createScaledBitmap(
+        bitmap,
+        (bitmap.width * scale).toInt().coerceAtLeast(1),
+        (bitmap.height * scale).toInt().coerceAtLeast(1),
+        true,
+    )
+}
+
+/** A tap-to-preview overlay for one media item: the picture itself, or a simple player. */
+@Composable
+private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () -> Unit) {
+    val c = Deeper.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(media.label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        text = {
+            when (media.kind) {
+                MediaKind.IMAGE -> {
+                    var bitmap by remember(media.url) { mutableStateOf<Bitmap?>(null) }
+                    LaunchedEffect(media.url) {
+                        bitmap = withContext(Dispatchers.IO) {
+                            loadMediaBitmap(media.url, media.kind, vm.controller.userAgent, vm.controller.url.takeIf { it.startsWith("http") }, 1200)
+                        }
+                    }
+                    val bmp = bitmap
+                    if (bmp != null) {
+                        Image(bmp.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+                    } else {
+                        Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                            Icon(kindIcon(media.kind), contentDescription = null, tint = c.primary, modifier = Modifier.size(48.dp))
+                        }
+                    }
+                }
+                MediaKind.VIDEO, MediaKind.STREAM, MediaKind.AUDIO -> {
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().height(240.dp).background(androidx.compose.ui.graphics.Color.Black),
+                        factory = { ctx ->
+                            VideoView(ctx).apply {
+                                val bar = MediaController(ctx)
+                                bar.setAnchorView(this)
+                                setMediaController(bar)
+                                setVideoURI(Uri.parse(media.url))
+                                setOnPreparedListener { it.start() }
+                            }
+                        },
+                        onRelease = { it.stopPlayback() },
+                    )
+                }
+                MediaKind.FILE -> {
+                    Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                        Icon(kindIcon(media.kind), contentDescription = null, tint = c.primary, modifier = Modifier.size(48.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            when (info) {
+                is MediaInfo.File -> Button(onClick = { if (vm.download(media)) onAdded() }) { Text(stringResource(R.string.media_download)) }
+                is MediaInfo.Stream -> {
+                    val best = info.variants.firstOrNull()
+                    if (best != null) {
+                        Button(onClick = { if (vm.download(media, best)) onAdded() }) { Text(stringResource(R.string.media_download)) }
+                    }
+                }
+                else -> Unit
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
+    )
 }
 
 @Composable

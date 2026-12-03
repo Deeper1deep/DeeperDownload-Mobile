@@ -375,4 +375,6 @@
     <string name="media_tab_video">الفيديو</string>
     <string name="media_tab_audio">الصوت</string>
     <string name="media_tab_other">أخرى</string>
+    <string name="media_refresh">تحديث</string>
+    <string name="media_clear_all">مسح الكل</string>
 </resources>
