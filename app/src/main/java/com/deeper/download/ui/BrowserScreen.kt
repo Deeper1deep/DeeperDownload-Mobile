@@ -140,7 +140,6 @@ import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.ListStatus
 import com.deeper.download.browser.MediaKind
 import com.deeper.download.browser.UrlInput
-import com.deeper.download.deeperApp
 import com.deeper.download.core.FailReason
 import com.deeper.download.core.MediaTab
 import com.deeper.download.core.MediaTabKind
@@ -197,14 +196,11 @@ fun BrowserScreen(
 
     DisposableEffect(activeTabId) {
         controller.setActive(true)
-        // A tab shown for the first time loads what it was restored with, or
-        // the home page (Google) when it has nothing yet.
+        // A tab shown for the first time loads what it was restored with. A
+        // tab with nothing yet stays on the home screen (quick links) until
+        // the user types an address or taps a quick link: nothing auto-loads.
         if (controller.url.isEmpty() && !controller.loading) {
-            val stored = activeTab?.url?.takeIf { it.isNotBlank() }
-            when {
-                stored != null -> controller.load(stored)
-                !context.deeperApp.skipHomePage -> controller.load(UrlInput.HOME_URL)
-            }
+            activeTab?.url?.takeIf { it.isNotBlank() }?.let { controller.load(it) }
         }
         onDispose { controller.setActive(false) }
     }
@@ -217,63 +213,6 @@ fun BrowserScreen(
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize()) {
-            if (fullscreenView == null) {
-                Toolbar(
-                    vm = vm,
-                    blockedNow = blockedNow,
-                    menuOpen = menuOpen,
-                    onMenu = { menuOpen = it },
-                    onShield = { showProtection = true },
-                    onCopy = {
-                        clipboard.setText(AnnotatedString(controller.url))
-                        scope.launch { snackbar.showSnackbar(context.getString(R.string.browser_link_copied)) }
-                    },
-                    onSubmit = {
-                        focusManager.clearFocus()
-                        keyboard?.hide()
-                    },
-                    onHistory = { showHistory = true },
-                    onBookmarks = { showBookmarks = true },
-                    tabCount = tabs.size,
-                    incognito = incognito,
-                    desktopMode = activeTab?.desktop == true,
-                    onTabs = { showTabs = true },
-                    onNewTab = { vm.newTab() },
-                    onNewIncognito = { vm.newTab(incognito = true) },
-                    onDesktopToggle = { vm.toggleDesktopMode() },
-                    onFind = { findOpen = true },
-                    onZoom = { showZoom = true },
-                    onShare = {
-                        val link = controller.url
-                        if (link.isNotEmpty()) {
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, link)
-                            }
-                            context.startActivity(Intent.createChooser(intent, null))
-                        }
-                    },
-                )
-                if (findOpen) {
-                    FindBar(
-                        controller = controller,
-                        onClose = {
-                            findOpen = false
-                            controller.clearFind()
-                        },
-                    )
-                }
-                Box(Modifier.fillMaxWidth().height(2.dp)) {
-                    if (controller.loading) {
-                        LinearProgressIndicator(
-                            progress = { controller.progress },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = c.primary,
-                            trackColor = c.surfaceVariant,
-                        )
-                    }
-                }
-            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 // One AndroidView per tab: keyed by the tab id, so switching
                 // tabs swaps in that tab's own WebView with its state intact.
@@ -327,6 +266,63 @@ fun BrowserScreen(
                         }
                     }
                 }
+            }
+            if (fullscreenView == null) {
+                Box(Modifier.fillMaxWidth().height(2.dp)) {
+                    if (controller.loading) {
+                        LinearProgressIndicator(
+                            progress = { controller.progress },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = c.primary,
+                            trackColor = c.surfaceVariant,
+                        )
+                    }
+                }
+                if (findOpen) {
+                    FindBar(
+                        controller = controller,
+                        onClose = {
+                            findOpen = false
+                            controller.clearFind()
+                        },
+                    )
+                }
+                Toolbar(
+                    vm = vm,
+                    blockedNow = blockedNow,
+                    menuOpen = menuOpen,
+                    onMenu = { menuOpen = it },
+                    onShield = { showProtection = true },
+                    onCopy = {
+                        clipboard.setText(AnnotatedString(controller.url))
+                        scope.launch { snackbar.showSnackbar(context.getString(R.string.browser_link_copied)) }
+                    },
+                    onSubmit = {
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                    },
+                    onHistory = { showHistory = true },
+                    onBookmarks = { showBookmarks = true },
+                    tabCount = tabs.size,
+                    incognito = incognito,
+                    desktopMode = activeTab?.desktop == true,
+                    onTabs = { showTabs = true },
+                    onNewTab = { vm.newTab() },
+                    onNewIncognito = { vm.newTab(incognito = true) },
+                    onDesktopToggle = { vm.toggleDesktopMode() },
+                    onFind = { findOpen = true },
+                    onZoom = { showZoom = true },
+                    onShare = {
+                        val link = controller.url
+                        if (link.isNotEmpty()) {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, link)
+                            }
+                            context.startActivity(Intent.createChooser(intent, null))
+                        }
+                    },
+                )
             }
         }
     }

@@ -50,6 +50,7 @@
     <string name="sort_date">Datum</string>
     <string name="sort_name">Name</string>
     <string name="sort_size">Größe</string>
+    <string name="view_options_title">Ansichtsoptionen</string>
     <string name="clipboard_title">Diesen Link herunterladen?</string>
     <string name="clipboard_download">Herunterladen</string>
     <string name="clipboard_dismiss">Verwerfen</string>

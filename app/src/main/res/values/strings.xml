@@ -51,6 +51,7 @@
     <string name="sort_date">التاريخ</string>
     <string name="sort_name">الاسم</string>
     <string name="sort_size">الحجم</string>
+    <string name="view_options_title">خيارات العرض</string>
     <string name="clipboard_title">تنزيل هذا الرابط؟</string>
     <string name="clipboard_download">تنزيل</string>
     <string name="clipboard_dismiss">تجاهل</string>
