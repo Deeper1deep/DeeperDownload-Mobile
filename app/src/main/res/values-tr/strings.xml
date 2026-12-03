@@ -278,8 +278,6 @@
     <string name="bookmark_move_to">Taşı…</string>
     <string name="bookmarks_sort">Sırala</string>
     <string name="sort_manual">Manuel</string>
-    <string name="sort_name">Ad</string>
-    <string name="sort_date">Tarih</string>
     <string name="bookmarks_import">İçe aktar</string>
     <string name="bookmarks_export">Dışa aktar</string>
     <string name="bookmarks_import_result">%1$d içe aktarıldı, %2$d yinelenen atlandı</string>
