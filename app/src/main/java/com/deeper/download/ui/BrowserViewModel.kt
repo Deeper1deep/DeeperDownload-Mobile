@@ -23,9 +23,16 @@ import com.deeper.download.core.snapshotsOf
 import com.deeper.download.core.titleFileName
 import com.deeper.download.core.HistoryEntry
 import com.deeper.download.core.addVisit
-import com.deeper.download.core.removeBookmark
-import com.deeper.download.core.isBookmarked as isBookmarkedInList
-import com.deeper.download.core.toggleBookmark as toggleBookmarkInList
+import com.deeper.download.core.BookmarkLibrary
+import com.deeper.download.core.BookmarkMergeStats
+import com.deeper.download.core.ClearRange
+import com.deeper.download.core.FolderBookmark
+import com.deeper.download.core.clearRangeCutoff
+import com.deeper.download.core.keepEntriesBefore
+import com.deeper.download.core.mergeNetscapeImport
+import com.deeper.download.core.parseNetscapeBookmarks
+import com.deeper.download.core.toFlatBookmarks
+import com.deeper.download.core.writeNetscapeBookmarks
 import com.deeper.download.deeperApp
 import com.deeper.download.engine.AnalysisException
 import com.deeper.download.engine.Candidate
@@ -106,6 +113,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private fun createController(tabId: String): BrowserController {
         val tab = _tabs.value.firstOrNull { it.id == tabId }
         val created = BrowserController(getApplication(), protection) { _downloadLinks.tryEmit(it) }
+        val privacy = deeper.settings.settings.value
+        created.applyPrivacySettings(privacy.blockThirdPartyCookies, privacy.doNotTrack)
         if (tab?.incognito == true) created.applyIncognitoSettings()
         if (tab != null) {
             created.applyDesktopMode(tab.desktop)
@@ -202,13 +211,18 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val _bookmarks = MutableStateFlow<List<Bookmark>>(emptyList())
     val bookmarks: StateFlow<List<Bookmark>> = _bookmarks.asStateFlow()
 
+    /** The foldered bookmark library; [_bookmarks] is its flat view for the quick sheet and the star. */
+    private val _bookmarkLibrary = MutableStateFlow(BookmarkLibrary())
+    val bookmarkLibrary: StateFlow<BookmarkLibrary> = _bookmarkLibrary.asStateFlow()
+
     /** Save requests for the store; conflated, so a burst of changes becomes one save of the newest state. */
     private val browserSaveSignal = Channel<Unit>(Channel.CONFLATED)
 
     init {
-        val (storedHistory, storedBookmarks) = browserStore.load()
+        val (storedHistory, _) = browserStore.load()
         _history.value = storedHistory
-        _bookmarks.value = storedBookmarks
+        _bookmarkLibrary.value = browserStore.loadLibrary()
+        _bookmarks.value = _bookmarkLibrary.value.toFlatBookmarks()
         // Restore the saved session: normal tabs only (incognito tabs are
         // never saved), in their saved order, with the saved active tab.
         val (snapshots, savedActive) = browserStore.loadTabs()
@@ -216,6 +230,13 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         _tabs.value = restored.ifEmpty { listOf(BrowserTabState(id = newTabId(), desktop = defaultDesktop())) }
         _activeTabId.value = _tabs.value[savedActive.coerceIn(0, _tabs.value.lastIndex)].id
         deeper.webUserAgent = controller.userAgent
+        // Privacy settings reach every open tab's WebView as they change
+        // (new tabs get them in createController).
+        viewModelScope.launch {
+            deeper.settings.settings.collect { s ->
+                controllers.values.forEach { it.applyPrivacySettings(s.blockThirdPartyCookies, s.doNotTrack) }
+            }
+        }
         // The one writer for the browser store: saves run one at a time, in
         // order, and always write the latest state (the same pattern the
         // download engine uses for its own store).
@@ -227,6 +248,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                         _bookmarks.value,
                         snapshotsOf(_tabs.value),
                         activeTabIndex(_tabs.value, _activeTabId.value),
+                        library = _bookmarkLibrary.value,
                     )
                 }
             }
@@ -261,20 +283,94 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         persistBrowserData()
     }
 
-    fun isBookmarked(url: String): Boolean = isBookmarkedInList(_bookmarks.value, url)
-
-    /** The star button: bookmarks the current page, or removes its bookmark. */
-    fun toggleBookmark() {
-        val url = controller.url
-        if (!url.startsWith("http")) return
-        val bookmark = Bookmark(url, controller.title.ifBlank { url }, System.currentTimeMillis())
-        _bookmarks.value = toggleBookmarkInList(_bookmarks.value, bookmark)
+    /** Clears history entries in [range] (the manager's range dialog); older entries are kept. */
+    fun clearHistoryRange(range: ClearRange) {
+        val now = System.currentTimeMillis()
+        val offsetMinutes = java.util.TimeZone.getDefault().getOffset(now) / 60_000
+        _history.value = keepEntriesBefore(_history.value, clearRangeCutoff(range, now, offsetMinutes))
         persistBrowserData()
     }
 
-    fun removeBookmark(url: String) {
-        _bookmarks.value = removeBookmark(_bookmarks.value, url)
+    /** Deletes the given history entries (the manager's multi-select). */
+    fun deleteHistoryEntries(urls: Set<String>) {
+        _history.value = _history.value.filterNot { it.url in urls }
         persistBrowserData()
+    }
+
+    /** Keeps the flat bookmark view and the store in step with the library. */
+    private fun updateLibrary(next: BookmarkLibrary) {
+        _bookmarkLibrary.value = next
+        _bookmarks.value = next.toFlatBookmarks()
+        persistBrowserData()
+    }
+
+    fun isBookmarked(url: String): Boolean = _bookmarkLibrary.value.containsUrl(url)
+
+    /** The star button: bookmarks the current page at the root, or removes its bookmark from wherever it is. */
+    fun toggleBookmark() {
+        val url = controller.url
+        if (!url.startsWith("http")) return
+        val library = _bookmarkLibrary.value
+        if (library.containsUrl(url)) {
+            updateLibrary(library.removeBookmarkEverywhere(url))
+        } else {
+            val bookmark = FolderBookmark(url, controller.title.ifBlank { url }, System.currentTimeMillis())
+            library.addBookmark(bookmark)?.let { updateLibrary(it) }
+        }
+    }
+
+    fun removeBookmark(url: String) {
+        updateLibrary(_bookmarkLibrary.value.removeBookmarkEverywhere(url))
+    }
+
+    // ---- Bookmark folders (the manager) ----
+
+    /** Creates a folder and returns its id, or null when the pure rules refuse it. */
+    fun createBookmarkFolder(name: String, parentId: String?): String? {
+        val id = java.util.UUID.randomUUID().toString()
+        val next = _bookmarkLibrary.value.createFolder(id, name, parentId) ?: return null
+        updateLibrary(next)
+        return id
+    }
+
+    fun renameBookmarkFolder(id: String, name: String) {
+        updateLibrary(_bookmarkLibrary.value.renameFolder(id, name))
+    }
+
+    fun deleteBookmarkFolder(id: String, moveContentsToRoot: Boolean) {
+        updateLibrary(_bookmarkLibrary.value.deleteFolder(id, moveContentsToRoot))
+    }
+
+    fun moveBookmarkFolder(id: String, newParentId: String?) {
+        _bookmarkLibrary.value.moveFolder(id, newParentId)?.let { updateLibrary(it) }
+    }
+
+    fun addBookmarkTo(url: String, title: String, folderId: String?) {
+        val bookmark = FolderBookmark(url, title.ifBlank { url }, System.currentTimeMillis(), folderId)
+        _bookmarkLibrary.value.addBookmark(bookmark)?.let { updateLibrary(it) }
+    }
+
+    fun editBookmark(folderId: String?, url: String, newTitle: String, newUrl: String) {
+        _bookmarkLibrary.value.editBookmark(folderId, url, newTitle, newUrl)?.let { updateLibrary(it) }
+    }
+
+    fun moveBookmarkTo(url: String, fromFolderId: String?, toFolderId: String?) {
+        _bookmarkLibrary.value.moveBookmark(url, fromFolderId, toFolderId)?.let { updateLibrary(it) }
+    }
+
+    fun removeFolderBookmark(url: String, folderId: String?) {
+        updateLibrary(_bookmarkLibrary.value.removeBookmark(url, folderId))
+    }
+
+    /** The whole library as a Netscape bookmark file (the export picker's content). */
+    fun exportBookmarksText(): String = writeNetscapeBookmarks(_bookmarkLibrary.value)
+
+    /** Imports a Netscape bookmark file's text, merging without duplicates; returns what happened. */
+    fun importBookmarksText(text: String): BookmarkMergeStats {
+        val parsed = parseNetscapeBookmarks(text)
+        val (next, stats) = mergeNetscapeImport(_bookmarkLibrary.value, parsed) { java.util.UUID.randomUUID().toString() }
+        updateLibrary(next)
+        return stats
     }
 
     /** Opens a history or bookmark entry in the browser. */
