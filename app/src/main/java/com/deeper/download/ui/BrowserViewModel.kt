@@ -14,6 +14,7 @@ import com.deeper.download.core.FailReason
 import com.deeper.download.core.HttpFailure
 import com.deeper.download.core.RequestHeaders
 import com.deeper.download.core.activeTabIndex
+import com.deeper.download.core.findFresherUrl
 import com.deeper.download.core.clampTextZoom
 import com.deeper.download.core.closeBrowserTab
 import com.deeper.download.core.openBrowserTab
@@ -59,6 +60,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -394,23 +396,25 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Referer, Origin and the WebView's User-Agent for requests about this page's media. Cookies are added per address by the HTTP client. */
     private fun headers(): Map<String, String> =
-        RequestHeaders.build(controller.url.takeIf { it.startsWith("http") }, controller.userAgent)
+        RequestHeaders.build(controller.url.takeIf { it.startsWith("http") }, deeper.webUserAgent ?: controller.userAgent)
 
     /** Starts looking at an item (size, name, qualities) once. */
     fun ensureInfo(media: DetectedMedia) {
         if (!started.add(media.url)) return
         _info.update { it + (media.url to MediaInfo.Loading) }
         viewModelScope.launch {
-            val result = try {
-                if (media.kind == MediaKind.STREAM) resolveStream(media) else resolveFile(media)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val reason = reasonOf(e)
-                if (media.kind == MediaKind.STREAM) MediaInfo.StreamFailed(reason) else MediaInfo.Failed(reason)
-            }
+            val result = resolveSafely(media)
             _info.update { it + (media.url to result) }
         }
+    }
+
+    private suspend fun resolveSafely(media: DetectedMedia): MediaInfo = try {
+        if (media.kind == MediaKind.STREAM) resolveStream(media) else resolveFile(media)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val reason = reasonOf(e)
+        if (media.kind == MediaKind.STREAM) MediaInfo.StreamFailed(reason) else MediaInfo.Failed(reason)
     }
 
     /** Re-probes every item in [items] (the media sheet's Refresh). */
@@ -419,10 +423,22 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         items.forEach { ensureInfo(it) }
     }
 
-    /** Lets the user try again after a failure. */
+    /**
+     * Lets the user try again after a failure. Captured addresses can carry short-lived signed tokens, so the
+     * page is scanned again first; if it now offers a newly signed address for the same media, that one is
+     * looked at instead of the stale one. The answer is kept under the row's own address, so the row updates
+     * (and downloads from it use the fresh addresses).
+     */
     fun retry(media: DetectedMedia) {
-        started.remove(media.url)
-        ensureInfo(media)
+        started.add(media.url)
+        _info.update { it + (media.url to MediaInfo.Loading) }
+        viewModelScope.launch {
+            controller.scanNow()
+            delay(RESCAN_WAIT_MS)
+            val fresher = findFresherUrl(media.url, controller.media.filter { it.kind == media.kind }.map { it.url })
+            val result = resolveSafely(if (fresher != null) media.copy(url = fresher) else media)
+            _info.update { it + (media.url to result) }
+        }
     }
 
     private fun reasonOf(e: Exception): FailReason = when (e) {
@@ -535,5 +551,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         /** The history cap from the browser spec in docs/SPEC_browser_tabs_history.md. */
         const val MAX_HISTORY = 2000
+
+        /** Time given to the page scan (it answers asynchronously) before a retry looks for a fresher address. */
+        const val RESCAN_WAIT_MS = 1200L
     }
 }
