@@ -116,4 +116,26 @@ class LinksTest {
             extractAllUrls(text),
         )
     }
+
+    @Test
+    fun sharedLinkFindsMagnetLinks() {
+        val magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=ubuntu"
+        assertEquals(magnet, extractSharedLink("take this: $magnet please"))
+    }
+
+    @Test
+    fun sharedLinkPicksWhicheverComesFirst() {
+        val magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+        assertEquals(magnet, extractSharedLink("$magnet or https://example.com/file.zip"))
+        assertEquals(
+            "https://example.com/file.zip",
+            extractSharedLink("https://example.com/file.zip or $magnet"),
+        )
+    }
+
+    @Test
+    fun sharedLinkBehavesLikeFirstUrlForPlainLinks() {
+        assertEquals("https://example.com/a.mp4", extractSharedLink("watch https://example.com/a.mp4."))
+        assertNull(extractSharedLink("no links here"))
+    }
 }
