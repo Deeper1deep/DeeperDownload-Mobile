@@ -16,6 +16,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -81,6 +82,7 @@ fun SettingsScreen() {
     val settings by repo.settings.collectAsStateWithLifecycle()
     val c = Deeper.colors
     var languageDialog by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
@@ -179,10 +181,17 @@ fun SettingsScreen() {
                     }
                     LabeledValue(stringResource(R.string.settings_developer), "Deepe", numeric = false)
                     Text(stringResource(R.string.settings_fonts), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+                    OutlinedButton(onClick = { showAbout = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.about_title))
+                    }
                 }
             }
             androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
         }
+    }
+
+    if (showAbout) {
+        AboutSheet(onDismiss = { showAbout = false })
     }
 
     if (languageDialog) {
