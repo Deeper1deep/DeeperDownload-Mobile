@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.deeper.download.R
 import com.deeper.download.core.FileCategory
+import com.deeper.download.core.HOLD_REASON_WIFI_ONLY
 import com.deeper.download.engine.DownloadStatus
 
 @Composable
@@ -112,6 +113,12 @@ fun statusLabel(status: DownloadStatus): Int = when (status) {
     DownloadStatus.FAILED -> R.string.status_failed
     DownloadStatus.WAITING_NETWORK -> R.string.status_waiting_network
     DownloadStatus.SAVING -> R.string.status_saving
+}
+
+/** Label explaining why a setting holds a download back, or null when it is not held. */
+fun holdReasonLabel(holdReason: String?): Int? = when (holdReason) {
+    HOLD_REASON_WIFI_ONLY -> R.string.hold_wifi_only
+    else -> null
 }
 
 /** Draws recent speed as a soft line with a faint fill. A flat baseline when nothing is moving. */

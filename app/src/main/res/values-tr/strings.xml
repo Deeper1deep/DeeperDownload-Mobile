@@ -252,6 +252,9 @@
     <string name="settings_wifi_only">Yalnızca Wi-Fi</string>
     <string name="settings_wifi_only_hint">İndirmeler yalnızca Wi-Fi kullanır, mobil veriyi asla kullanmaz.</string>
     <string name="about_title">Hakkında</string>
+    <string name="hold_wifi_only">Wi-Fi bekleniyor (yalnızca Wi-Fi açık)</string>
+    <string name="event_wifi_hold">Bekletildi: Wi-Fi bekleniyor</string>
+    <string name="event_save_folder_fallback">Seçilen klasör kullanılamıyor — uygulama klasörüne kaydedildi</string>
     <string name="quick_links_title">Hızlı bağlantılar</string>
     <string name="about_license">Açık kaynak · GPL-3.0</string>
     <string name="about_github">GitHub üzerinde görüntüle</string>

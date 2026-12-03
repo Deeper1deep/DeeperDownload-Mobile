@@ -252,6 +252,9 @@
     <string name="settings_wifi_only">Wi-Fi only</string>
     <string name="settings_wifi_only_hint">Downloads only run on Wi-Fi, never on mobile data.</string>
     <string name="about_title">About</string>
+    <string name="hold_wifi_only">Waiting for Wi-Fi (Wi-Fi only is on)</string>
+    <string name="event_wifi_hold">Held: waiting for Wi-Fi</string>
+    <string name="event_save_folder_fallback">Chosen folder unavailable — saved to the app folder</string>
     <string name="quick_links_title">Quick links</string>
     <string name="about_license">Open source · GPL-3.0</string>
     <string name="about_github">View on GitHub</string>

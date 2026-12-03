@@ -71,6 +71,8 @@ private fun eventText(e: DownloadEvent): String = when (e.code) {
     DownloadEvent.RESUMED -> stringResource(R.string.event_resumed)
     DownloadEvent.RETRY -> stringResource(R.string.event_retry) + (e.arg?.let { " ($it)" } ?: "")
     DownloadEvent.NETWORK_LOST -> stringResource(R.string.event_network_lost)
+    DownloadEvent.WIFI_HOLD -> stringResource(R.string.event_wifi_hold)
+    DownloadEvent.SAVE_FOLDER_FALLBACK -> stringResource(R.string.event_save_folder_fallback)
     DownloadEvent.FAILED -> stringResource(R.string.event_failed)
     DownloadEvent.COMPLETED -> stringResource(R.string.event_completed)
     else -> e.code
@@ -135,6 +137,9 @@ fun DetailsScreen(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(item.fileName, style = MaterialTheme.typography.titleLarge, color = c.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text(stringResource(statusLabel(item.status)), style = MaterialTheme.typography.labelLarge, color = statusColor(item.status))
+                    holdReasonLabel(item.holdReason)?.let { res ->
+                        Text(stringResource(res), style = MaterialTheme.typography.bodySmall, color = c.warning)
+                    }
                 }
             }
             if (item.status == DownloadStatus.FAILED) {

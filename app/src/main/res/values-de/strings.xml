@@ -252,6 +252,9 @@
     <string name="settings_wifi_only">Nur WLAN</string>
     <string name="settings_wifi_only_hint">Downloads laufen nur über WLAN, nie über mobile Daten.</string>
     <string name="about_title">Über die App</string>
+    <string name="hold_wifi_only">Warten auf WLAN (Nur WLAN ist aktiviert)</string>
+    <string name="event_wifi_hold">Angehalten: Warten auf WLAN</string>
+    <string name="event_save_folder_fallback">Gewählter Ordner nicht verfügbar — im App-Ordner gespeichert</string>
     <string name="quick_links_title">Schnellzugriff</string>
     <string name="about_license">Open Source · GPL-3.0</string>
     <string name="about_github">Auf GitHub ansehen</string>

@@ -1,8 +1,11 @@
 package com.deeper.download.platform
 
 import android.os.SystemClock
+import com.deeper.download.core.HOLD_REASON_WIFI_ONLY
 import com.deeper.download.core.RateLimiter
 import com.deeper.download.core.SpeedMeter
+import com.deeper.download.core.renamedFileName
+import com.deeper.download.core.wifiHoldApplies
 import com.deeper.download.engine.Candidate
 import com.deeper.download.engine.DownloadEvent
 import com.deeper.download.engine.DownloadItem
@@ -89,9 +92,11 @@ class DownloadEngine(
             settings.settings.collect { s ->
                 globalLimiter.bytesPerSecond = s.globalSpeedLimitBps
                 pump()
+                applyWifiHold()
             }
         }
         scope.launch { network.online.collect { onNetwork(it) } }
+        scope.launch { network.linkState.collect { applyWifiHold() } }
         scope.launch {
             _items.map { list -> list.any { it.status == DownloadStatus.DOWNLOADING } }
                 .distinctUntilChanged()
@@ -137,7 +142,7 @@ class DownloadEngine(
         ids.forEach { id ->
             update(id) {
                 if (it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.WAITING_NETWORK) {
-                    it.copy(status = DownloadStatus.PAUSED, speedBps = 0, activeConnections = 0).withEvent(DownloadEvent.PAUSED)
+                    it.copy(status = DownloadStatus.PAUSED, speedBps = 0, activeConnections = 0, holdReason = null).withEvent(DownloadEvent.PAUSED)
                 } else {
                     it
                 }
@@ -151,7 +156,7 @@ class DownloadEngine(
         ids.forEach { id ->
             update(id) {
                 if (it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.FAILED) {
-                    it.copy(status = DownloadStatus.QUEUED, errorCode = null)
+                    it.copy(status = DownloadStatus.QUEUED, errorCode = null, holdReason = null)
                 } else {
                     it
                 }
@@ -196,6 +201,28 @@ class DownloadEngine(
 
     fun get(id: Long): DownloadItem? = _items.value.firstOrNull { it.id == id }
 
+    /**
+     * Renames a finished download: the stored file gets the new name and the
+     * record follows. The name is sanitized and made collision-free by
+     * [renamedFileName] against the other downloads' names. Returns null on
+     * success, or a reason code: `not_finished`, `no_change`, `missing`
+     * (the file is gone) or `storage` (the rename itself failed).
+     */
+    suspend fun rename(id: Long, newName: String): String? {
+        val item = get(id) ?: return "missing"
+        if (item.status != DownloadStatus.COMPLETED) return "not_finished"
+        val saved = item.savedUri ?: return "missing"
+        val others = _items.value.filter { it.id != id }.map { it.fileName }.toSet()
+        val target = renamedFileName(item.fileName, newName, others) ?: return "no_change"
+        val renamed = try {
+            withContext(Io.dispatcher) { saver.rename(saved, target) }
+        } catch (e: IOException) {
+            return if (withContext(Io.dispatcher) { saver.exists(saved) }) "storage" else "missing"
+        }
+        update(id) { it.copy(fileName = target, savedUri = renamed.uri, savedPath = renamed.displayPath) }
+        return null
+    }
+
     /** True when the saved file of a finished download is still on the device. */
     suspend fun fileStillExists(item: DownloadItem): Boolean {
         val saved = item.savedUri ?: return false
@@ -210,6 +237,18 @@ class DownloadEngine(
             _items.update { list -> list.map { if (it.status == DownloadStatus.QUEUED) it.copy(status = DownloadStatus.WAITING_NETWORK) else it } }
             return
         }
+        if (wifiHoldActive()) {
+            _items.update { list ->
+                list.map {
+                    if (it.status == DownloadStatus.QUEUED) {
+                        it.copy(status = DownloadStatus.WAITING_NETWORK, holdReason = HOLD_REASON_WIFI_ONLY)
+                    } else {
+                        it
+                    }
+                }
+            }
+            return
+        }
         val max = settings.settings.value.maxConcurrent
         val queued = _items.value.filter { it.status == DownloadStatus.QUEUED }.sortedBy { it.createdAt }
         for (item in queued) {
@@ -221,7 +260,7 @@ class DownloadEngine(
 
     private fun launchJob(item: DownloadItem) {
         val event = if (item.downloadedBytes > 0) DownloadEvent.RESUMED else DownloadEvent.STARTED
-        update(item.id) { it.copy(status = DownloadStatus.DOWNLOADING, errorCode = null).withEvent(event) }
+        update(item.id) { it.copy(status = DownloadStatus.DOWNLOADING, errorCode = null, holdReason = null).withEvent(event) }
         startService()
         jobs[item.id] = scope.launch {
             try {
@@ -235,6 +274,51 @@ class DownloadEngine(
 
     private fun cancelJob(id: Long) {
         synchronized(this) { jobs[id] }?.cancel()
+    }
+
+    /** True while the Wi-Fi-only setting holds downloads on the current network. */
+    private fun wifiHoldActive(): Boolean {
+        val link = network.linkState.value
+        return wifiHoldApplies(settings.settings.value.wifiOnly, link.onWifi, link.metered)
+    }
+
+    /**
+     * Applies the Wi-Fi-only rule: while it holds, running downloads are
+     * parked in WAITING_NETWORK with the reason kept on the item; when it
+     * lifts, held downloads go back to the queue on their own.
+     */
+    private fun applyWifiHold() {
+        if (wifiHoldActive()) {
+            val running = _items.value.filter { it.status == DownloadStatus.DOWNLOADING }.map { it.id }
+            running.forEach { id ->
+                update(id) {
+                    it.copy(
+                        status = DownloadStatus.WAITING_NETWORK,
+                        holdReason = HOLD_REASON_WIFI_ONLY,
+                        speedBps = 0,
+                        activeConnections = 0,
+                    ).withEvent(DownloadEvent.WIFI_HOLD)
+                }
+                cancelJob(id)
+            }
+            pump()
+        } else {
+            var released = false
+            _items.update { list ->
+                list.map {
+                    if (it.status == DownloadStatus.WAITING_NETWORK && it.holdReason != null) {
+                        released = true
+                        it.copy(status = DownloadStatus.QUEUED, holdReason = null)
+                    } else {
+                        it
+                    }
+                }
+            }
+            if (released) {
+                markDirty()
+                pump()
+            }
+        }
     }
 
     private fun onNetwork(online: Boolean) {
@@ -311,8 +395,13 @@ class DownloadEngine(
                     update(id) { it.copy(targetRef = null, downloadedBytes = 0) }
                 }
             }
-            val created = saver.create(item.fileName, item.mimeType, item.category, settings.settings.value.folderPerType)
-            update(id) { it.copy(targetRef = created.ref, savedPath = created.displayPath) }
+            val s = settings.settings.value
+            val created = saver.create(item.fileName, item.mimeType, item.category, s.folderPerType, s.saveFolderUri)
+            val fallbackReason = saver.consumeFallbackReason()
+            update(id) {
+                val base = it.copy(targetRef = created.ref, savedPath = created.displayPath)
+                if (fallbackReason != null) base.withEvent(DownloadEvent.SAVE_FOLDER_FALLBACK, fallbackReason) else base
+            }
             return saver.open(created.ref)
         } catch (e: IOException) {
             throw StorageException(e)
