@@ -252,6 +252,12 @@
     <string name="settings_wifi_only">Nur WLAN</string>
     <string name="settings_wifi_only_hint">Downloads laufen nur über WLAN, nie über mobile Daten.</string>
     <string name="about_title">Über die App</string>
+    <string name="rename_action">Umbenennen</string>
+    <string name="rename_title">Datei umbenennen</string>
+    <string name="rename_error_not_finished">Nur ein fertiger Download kann umbenannt werden</string>
+    <string name="rename_error_no_change">Der Name ist unverändert</string>
+    <string name="rename_error_missing">Die Datei ist nicht mehr auf dem Gerät</string>
+    <string name="rename_error_storage">Umbenennen fehlgeschlagen — bitte erneut versuchen</string>
     <string name="hold_wifi_only">Warten auf WLAN (Nur WLAN ist aktiviert)</string>
     <string name="event_wifi_hold">Angehalten: Warten auf WLAN</string>
     <string name="event_save_folder_fallback">Gewählter Ordner nicht verfügbar — im App-Ordner gespeichert</string>

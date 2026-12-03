@@ -252,6 +252,12 @@
     <string name="settings_wifi_only">Somente Wi-Fi</string>
     <string name="settings_wifi_only_hint">Os downloads só usam Wi-Fi, nunca dados móveis.</string>
     <string name="about_title">Sobre</string>
+    <string name="rename_action">Renomear</string>
+    <string name="rename_title">Renomear arquivo</string>
+    <string name="rename_error_not_finished">Somente um download concluído pode ser renomeado</string>
+    <string name="rename_error_no_change">O nome não mudou</string>
+    <string name="rename_error_missing">O arquivo não está mais no dispositivo</string>
+    <string name="rename_error_storage">A renomeação falhou — tente novamente</string>
     <string name="hold_wifi_only">Aguardando Wi-Fi (somente Wi-Fi ativado)</string>
     <string name="event_wifi_hold">Pausado: aguardando Wi-Fi</string>
     <string name="event_save_folder_fallback">Pasta escolhida indisponível — salvo na pasta do app</string>

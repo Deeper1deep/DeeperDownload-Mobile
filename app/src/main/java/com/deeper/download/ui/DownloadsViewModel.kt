@@ -142,6 +142,11 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
         _selection.value = _selection.value - ids
     }
 
+    /** Renames a finished download; [onResult] gets null on success or the engine's reason code. */
+    fun rename(id: Long, newName: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch { onResult(engine.rename(id, newName)) }
+    }
+
     fun item(id: Long): DownloadItem? = items.value.firstOrNull { it.id == id }
 
     suspend fun fileStillExists(item: DownloadItem): Boolean = engine.fileStillExists(item)

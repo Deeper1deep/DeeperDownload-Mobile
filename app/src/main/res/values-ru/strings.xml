@@ -252,6 +252,12 @@
     <string name="settings_wifi_only">Только Wi-Fi</string>
     <string name="settings_wifi_only_hint">Загрузки идут только через Wi-Fi, никогда через мобильные данные.</string>
     <string name="about_title">О приложении</string>
+    <string name="rename_action">Переименовать</string>
+    <string name="rename_title">Переименовать файл</string>
+    <string name="rename_error_not_finished">Переименовать можно только завершённую загрузку</string>
+    <string name="rename_error_no_change">Имя не изменилось</string>
+    <string name="rename_error_missing">Файла больше нет на устройстве</string>
+    <string name="rename_error_storage">Не удалось переименовать — попробуйте ещё раз</string>
     <string name="hold_wifi_only">Ожидание Wi-Fi (включён режим «только Wi-Fi»)</string>
     <string name="event_wifi_hold">Пауза: ожидание Wi-Fi</string>
     <string name="event_save_folder_fallback">Выбранная папка недоступна — сохранено в папку приложения</string>

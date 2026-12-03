@@ -253,6 +253,12 @@
     <string name="settings_wifi_only">Wi-Fi فقط</string>
     <string name="settings_wifi_only_hint">تعمل التنزيلات على Wi-Fi فقط، ولا تستخدم بيانات الجوال أبدًا.</string>
     <string name="about_title">حول التطبيق</string>
+    <string name="rename_action">إعادة التسمية</string>
+    <string name="rename_title">إعادة تسمية الملف</string>
+    <string name="rename_error_not_finished">يمكن إعادة التسمية بعد اكتمال التنزيل فقط</string>
+    <string name="rename_error_no_change">الاسم لم يتغير</string>
+    <string name="rename_error_missing">الملف لم يعد موجودًا على الجهاز</string>
+    <string name="rename_error_storage">تعذّرت إعادة التسمية — حاول مرة أخرى</string>
     <string name="hold_wifi_only">بانتظار Wi-Fi (وضع Wi-Fi فقط مفعّل)</string>
     <string name="event_wifi_hold">إيقاف مؤقت: بانتظار Wi-Fi</string>
     <string name="event_save_folder_fallback">المجلد المختار غير متاح — تم الحفظ في مجلد التطبيق</string>

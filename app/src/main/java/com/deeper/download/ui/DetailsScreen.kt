@@ -96,6 +96,7 @@ fun DetailsScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var confirmDelete by remember { mutableStateOf(false) }
+    var showRename by remember { mutableStateOf(false) }
 
     // Speed samples collected while this page is open.
     val samples = remember { mutableStateListOf<Long>() }
@@ -242,7 +243,7 @@ fun DetailsScreen(
                 }
             }
 
-            ActionRow(vm, item, snackbar) { confirmDelete = true }
+            ActionRow(vm, item, snackbar, onDelete = { confirmDelete = true }, onRename = { showRename = true })
 
             Panel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -258,6 +259,14 @@ fun DetailsScreen(
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (showRename) {
+        RenameDialog(
+            item = item,
+            onDismiss = { showRename = false },
+            onRename = vm::rename,
+        )
     }
 
     if (confirmDelete) {
@@ -289,7 +298,7 @@ fun DetailsScreen(
 
 /** Only the actions that make sense for the current state are shown. */
 @Composable
-private fun ActionRow(vm: DownloadsViewModel, item: DownloadItem, snackbar: SnackbarHostState, onDelete: () -> Unit) {
+private fun ActionRow(vm: DownloadsViewModel, item: DownloadItem, snackbar: SnackbarHostState, onDelete: () -> Unit, onRename: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -330,6 +339,9 @@ private fun ActionRow(vm: DownloadsViewModel, item: DownloadItem, snackbar: Snac
                     },
                     Modifier.weight(1f).height(48.dp),
                 ) { Text(stringResource(R.string.action_share)) }
+                OutlinedButton(onClick = onRename, Modifier.weight(1f).height(48.dp)) {
+                    Text(stringResource(R.string.rename_action))
+                }
             }
             DownloadStatus.SAVING -> Unit
         }
