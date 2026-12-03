@@ -12,6 +12,8 @@ import com.deeper.download.core.FailReason
 import com.deeper.download.core.FileNames
 import com.deeper.download.core.HttpFailure
 import com.deeper.download.core.RequestHeaders
+import com.deeper.download.core.qualityLabel
+import com.deeper.download.core.titleFileName
 import com.deeper.download.core.HistoryEntry
 import com.deeper.download.core.addVisit
 import com.deeper.download.core.removeBookmark
@@ -38,7 +40,15 @@ import okhttp3.Request
 import java.io.File
 
 /** One quality level of a stream, ready to show. [estimatedBytes] is -1 when unknown. */
-data class StreamVariant(val url: String, val label: String, val estimatedBytes: Long, val separateAudio: Boolean)
+data class StreamVariant(
+    val url: String,
+    val label: String,
+    val estimatedBytes: Long,
+    val separateAudio: Boolean,
+    /** Picture height and announced bitrate, kept so the sheet can label the quality with the shared rules in core. */
+    val height: Int = 0,
+    val bandwidth: Long = 0,
+)
 
 /** What the app has learned about one detected item. */
 sealed interface MediaInfo {
@@ -214,7 +224,9 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 if (inner != null && !inner.supported) return MediaInfo.StreamUnsupported
                 val duration = inner?.durationSeconds ?: 0.0
                 MediaInfo.Stream(
-                    parsed.variants.map { StreamVariant(it.url, it.label, it.estimatedBytes(duration), it.separateAudio) },
+                    parsed.variants.map {
+                        StreamVariant(it.url, qualityLabel(it.height, it.bandwidth), it.estimatedBytes(duration), it.separateAudio, it.height, it.bandwidth)
+                    },
                     duration,
                     inner?.initSegmentUrl != null,
                 )
@@ -225,21 +237,39 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     /** Adds a detected file, or one quality of a stream, to the downloads. Returns true when it was added. */
     fun download(media: DetectedMedia, variant: StreamVariant? = null): Boolean {
         val page = controller.url.takeIf { it.startsWith("http") }
+        val takenNames = deeper.engine.items.value.map { it.fileName }.toSet()
         return when (val info = _info.value[media.url]) {
             is MediaInfo.File -> {
-                deeper.engine.add(listOf(info.candidate.copy(referer = page)))
+                // The page's video is saved under the page title, cleaned — not
+                // whatever name the CDN gave the file. Other files keep the
+                // name the analyzer resolved for them.
+                val candidate = if (media.kind == MediaKind.VIDEO) {
+                    val ext = info.candidate.fileName.substringAfterLast('.', "")
+                    info.candidate.copy(
+                        fileName = titleFileName(controller.title, media.label, ext, existingNames = takenNames),
+                        referer = page,
+                    )
+                } else {
+                    info.candidate.copy(referer = page)
+                }
+                deeper.engine.add(listOf(candidate))
                 true
             }
             is MediaInfo.Stream -> {
                 val chosen = variant ?: info.variants.firstOrNull() ?: return false
-                val base = FileNames.sanitize(controller.title.ifBlank { media.label }.ifBlank { "video" }).substringBeforeLast('.')
-                val quality = chosen.label.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""
+                val quality = chosen.label.ifBlank { qualityLabel(chosen.height, chosen.bandwidth) }
                 val ext = if (info.fragmented) "mp4" else "ts"
                 deeper.engine.add(
                     listOf(
                         Candidate(
                             url = chosen.url,
-                            fileName = "$base$quality.$ext",
+                            fileName = titleFileName(
+                                controller.title,
+                                media.label,
+                                ext,
+                                qualifier = quality.ifBlank { null },
+                                existingNames = takenNames,
+                            ),
                             mimeType = if (info.fragmented) "video/mp4" else "video/mp2t",
                             sizeBytes = chosen.estimatedBytes,
                             announcesRanges = false,
