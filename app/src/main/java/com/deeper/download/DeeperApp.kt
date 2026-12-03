@@ -37,6 +37,8 @@ class DeeperApp : Application() {
         private set
     lateinit var diagnostics: com.deeper.download.platform.Diagnostics
         private set
+    lateinit var torrentEngine: com.deeper.download.torrent.TorrentEngine
+        private set
     lateinit var httpClient: OkHttpClient
         private set
     lateinit var protection: ProtectionManager
@@ -77,6 +79,16 @@ class DeeperApp : Application() {
             headersFor = { item: DownloadItem -> RequestHeaders.build(item.referer, webUserAgent) },
             client = httpClient,
         )
+        // Torrents: the engine is cheap to build (the native library loads
+        // only inside start(), on its own thread, and a failure lands in
+        // its startError flow instead of crashing the app).
+        torrentEngine = com.deeper.download.torrent.TorrentEngine(
+            workRoot = File(getExternalFilesDir(null) ?: filesDir, "torrent-work"),
+            store = com.deeper.download.torrent.TorrentStore(File(filesDir, "torrent-data")),
+            exporter = com.deeper.download.torrent.TorrentExporter(this),
+            scope = appScope,
+        )
+        torrentEngine.start()
     }
 
     companion object {
