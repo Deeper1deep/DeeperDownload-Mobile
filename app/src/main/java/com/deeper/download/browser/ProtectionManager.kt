@@ -24,6 +24,12 @@ data class ListStatus(
     val updatedAt: Long,
     val updating: Boolean = false,
     val failed: Boolean = false,
+    /** Whether the engine currently uses this list. */
+    val enabled: Boolean = true,
+    /** True for lists the user added; only those can be removed. */
+    val custom: Boolean = false,
+    /** True for the two lists bundled in the app; they are never downloaded or removed. */
+    val seed: Boolean = false,
 )
 
 data class BlockCounts(val ads: Int = 0, val trackers: Int = 0, val popups: Int = 0)
@@ -56,10 +62,99 @@ class ProtectionManager(
     private val _totals = MutableStateFlow(BlockCounts(prefs.getInt(K_ADS, 0), prefs.getInt(K_TRACKERS, 0), prefs.getInt(K_POPUPS, 0)))
     val totals: StateFlow<BlockCounts> = _totals.asStateFlow()
 
-    private val _lists = MutableStateFlow(LISTS.map { ListStatus(it, 0, prefs.getLong(K_UPDATED + it.id, 0)) })
+    private val _lists = MutableStateFlow(
+        (LISTS + loadCustomLists()).map {
+            ListStatus(
+                it,
+                0,
+                prefs.getLong(K_UPDATED + it.id, 0),
+                enabled = prefs.getBoolean(K_LIST_ENABLED + it.id, true),
+                custom = it.id.startsWith(CUSTOM_PREFIX),
+            )
+        },
+    )
     val lists: StateFlow<List<ListStatus>> = _lists.asStateFlow()
 
+    /** The bundled seed lists and their rule counts; they have no downloads and no switches. */
+    private val _seedLists = MutableStateFlow(
+        listOf(
+            ListStatus(FilterList("seed_ads", "Built-in ad rules", "", BlockKind.AD), 0, 0, seed = true),
+            ListStatus(FilterList("seed_trackers", "Built-in tracker rules", "", BlockKind.TRACKER), 0, 0, seed = true),
+        ),
+    )
+    val seedLists: StateFlow<List<ListStatus>> = _seedLists.asStateFlow()
+
+    private val _today = MutableStateFlow(loadTodayCounts())
+    val today: StateFlow<BlockCounts> = _today.asStateFlow()
+
     private var updateJob: Job? = null
+
+    private fun loadCustomLists(): List<FilterList> {
+        val raw = prefs.getString(K_CUSTOM_LISTS, null) ?: return emptyList()
+        return runCatching {
+            val array = org.json.JSONArray(raw)
+            (0 until array.length()).mapNotNull { i ->
+                runCatching {
+                    val o = array.getJSONObject(i)
+                    FilterList(o.getString("id"), o.getString("name"), o.getString("url"), BlockKind.AD)
+                }.getOrNull()
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun saveCustomLists() {
+        val array = org.json.JSONArray()
+        _lists.value.filter { it.custom }.forEach {
+            array.put(org.json.JSONObject().put("id", it.list.id).put("name", it.list.name).put("url", it.list.url))
+        }
+        prefs.edit().putString(K_CUSTOM_LISTS, array.toString()).apply()
+    }
+
+    /** Switches one downloadable list on or off; the engine is rebuilt without it (or with it again). */
+    fun setListEnabled(id: String, enabled: Boolean) {
+        prefs.edit().putBoolean(K_LIST_ENABLED + id, enabled).apply()
+        _lists.update { all -> all.map { if (it.list.id == id) it.copy(enabled = enabled) else it } }
+        scope.launch { rebuild() }
+    }
+
+    /**
+     * Adds a user filter list. Returns the created list, or null when the
+     * address is not a valid https address (see the core validator) or a
+     * list with the same address is already there. The new list is
+     * downloaded in the background right away.
+     */
+    fun addCustomList(name: String, url: String): FilterList? {
+        val valid = com.deeper.download.core.validateFilterListUrl(url) ?: return null
+        if (_lists.value.any { it.list.url.equals(valid, ignoreCase = true) }) return null
+        val seq = prefs.getInt(K_CUSTOM_SEQ, 0) + 1
+        prefs.edit().putInt(K_CUSTOM_SEQ, seq).apply()
+        val list = FilterList(CUSTOM_PREFIX + seq, name.trim().ifBlank { valid }, valid, BlockKind.AD)
+        _lists.update { it + ListStatus(list, 0, 0, custom = true) }
+        saveCustomLists()
+        scope.launch {
+            val ok = withContext(Io.dispatcher) { download(list) }
+            _lists.update { all ->
+                all.map {
+                    if (it.list.id != list.id) it
+                    else it.copy(failed = !ok, updatedAt = prefs.getLong(K_UPDATED + list.id, 0))
+                }
+            }
+            rebuild()
+        }
+        return list
+    }
+
+    /** Removes a user-added list and its downloaded file. Built-in lists cannot be removed. */
+    fun removeCustomList(id: String) {
+        if (_lists.value.none { it.list.id == id && it.custom }) return
+        _lists.update { all -> all.filterNot { it.list.id == id } }
+        saveCustomLists()
+        prefs.edit().remove(K_UPDATED + id).remove(K_LIST_ENABLED + id).apply()
+        scope.launch {
+            withContext(Io.dispatcher) { runCatching { File(dir, "$id.txt").delete() } }
+            rebuild()
+        }
+    }
 
     /** Loads what is on disk, then refreshes the lists in the background when they are older than a day. */
     fun start() {
@@ -92,13 +187,48 @@ class ProtectionManager(
     fun record(kind: BlockKind) {
         _session.update { if (kind == BlockKind.AD) it.copy(ads = it.ads + 1) else it.copy(trackers = it.trackers + 1) }
         _totals.update { if (kind == BlockKind.AD) it.copy(ads = it.ads + 1) else it.copy(trackers = it.trackers + 1) }
+        bumpToday(kind, popup = false)
         saveTotalsSometimes()
     }
 
     fun recordPopup() {
         _session.update { it.copy(popups = it.popups + 1) }
         _totals.update { it.copy(popups = it.popups + 1) }
+        bumpToday(null, popup = true)
         saveTotalsSometimes()
+    }
+
+    /** The current UTC day number; the "today" counters belong to one of these. */
+    private fun todayKey(): Long = System.currentTimeMillis() / DAY_MS
+
+    private fun loadTodayCounts(): BlockCounts =
+        if (prefs.getLong(K_TODAY_DAY, -1L) == todayKey()) {
+            BlockCounts(prefs.getInt(K_TODAY_ADS, 0), prefs.getInt(K_TODAY_TRACKERS, 0), prefs.getInt(K_TODAY_POPUPS, 0))
+        } else {
+            BlockCounts()
+        }
+
+    private fun bumpToday(kind: BlockKind?, popup: Boolean) {
+        if (prefs.getLong(K_TODAY_DAY, -1L) != todayKey()) _today.value = BlockCounts()
+        _today.update {
+            when {
+                popup -> it.copy(popups = it.popups + 1)
+                kind == BlockKind.AD -> it.copy(ads = it.ads + 1)
+                else -> it.copy(trackers = it.trackers + 1)
+            }
+        }
+    }
+
+    /** Clears the session, today and lifetime counters. */
+    fun resetCounters() {
+        _session.value = BlockCounts()
+        _totals.value = BlockCounts()
+        _today.value = BlockCounts()
+        prefs.edit()
+            .putInt(K_ADS, 0).putInt(K_TRACKERS, 0).putInt(K_POPUPS, 0)
+            .putLong(K_TODAY_DAY, todayKey())
+            .putInt(K_TODAY_ADS, 0).putInt(K_TODAY_TRACKERS, 0).putInt(K_TODAY_POPUPS, 0)
+            .apply()
     }
 
     private fun saveTotalsSometimes() {
@@ -106,17 +236,25 @@ class ProtectionManager(
         if ((t.ads + t.trackers + t.popups) % 25 == 0) flush()
     }
 
-    /** Writes the lifetime counters; called every so often and when the app goes to the background. */
+    /** Writes the lifetime and today counters; called every so often and when the app goes to the background. */
     fun flush() {
         val t = _totals.value
-        prefs.edit().putInt(K_ADS, t.ads).putInt(K_TRACKERS, t.trackers).putInt(K_POPUPS, t.popups).apply()
+        val d = _today.value
+        prefs.edit()
+            .putInt(K_ADS, t.ads).putInt(K_TRACKERS, t.trackers).putInt(K_POPUPS, t.popups)
+            .putLong(K_TODAY_DAY, todayKey())
+            .putInt(K_TODAY_ADS, d.ads).putInt(K_TODAY_TRACKERS, d.trackers).putInt(K_TODAY_POPUPS, d.popups)
+            .apply()
     }
+
+    /** The lists that can be downloaded: the built-in ones plus the user's own. */
+    private fun downloadableLists(): List<FilterList> = _lists.value.map { it.list }
 
     fun updateNow(): Job {
         updateJob?.takeIf { it.isActive }?.let { return it }
         val job = scope.launch {
             _lists.update { list -> list.map { it.copy(updating = true, failed = false) } }
-            for (list in LISTS) {
+            for (list in downloadableLists()) {
                 val ok = withContext(Io.dispatcher) { download(list) }
                 _lists.update { all ->
                     all.map {
@@ -174,27 +312,57 @@ class ProtectionManager(
         false
     }
 
+    private val userRulesFile get() = File(dir, "user_rules.txt")
+
+    /** The user's own blocking rules, exactly as stored (empty when there are none). */
+    fun userRulesText(): String = runCatching {
+        if (userRulesFile.exists()) userRulesFile.readText() else ""
+    }.getOrDefault("")
+
+    /** Saves the user's own rules and rebuilds the engine with them. Lines the engine cannot parse are ignored by it. */
+    fun setUserRules(text: String) {
+        scope.launch {
+            withContext(Io.dispatcher) { runCatching { userRulesFile.writeText(text) } }
+            rebuild()
+        }
+    }
+
     private suspend fun rebuild() = withContext(Io.dispatcher) {
         val builder = FilterEngine.Builder()
         val counts = HashMap<String, Int>()
-        listOf("seed_ads.txt" to BlockKind.AD, "seed_trackers.txt" to BlockKind.TRACKER).forEach { (asset, kind) ->
+        val seedCounts = HashMap<String, Int>()
+        listOf("seed_ads" to "seed_ads.txt", "seed_trackers" to "seed_trackers.txt").forEach { (id, asset) ->
+            val kind = if (id == "seed_ads") BlockKind.AD else BlockKind.TRACKER
             runCatching {
-                context.assets.open("filters/$asset").bufferedReader().useLines { builder.addLines(it, kind) }
+                var lines = 0
+                context.assets.open("filters/$asset").bufferedReader().useLines { seq ->
+                    builder.addLines(seq.onEach { if (it.isNotEmpty() && it[0] != '!' && it[0] != '[') lines++ }, kind)
+                }
+                seedCounts[id] = lines
             }
         }
-        for (list in LISTS) {
+        for (status in _lists.value) {
+            val list = status.list
             val file = File(dir, "${list.id}.txt")
             if (!file.exists()) continue
             runCatching {
                 var lines = 0
                 file.bufferedReader().useLines { seq ->
-                    builder.addLines(seq.onEach { if (it.isNotEmpty() && it[0] != '!' && it[0] != '[') lines++ }, list.kind)
+                    val counted = seq.onEach { if (it.isNotEmpty() && it[0] != '!' && it[0] != '[') lines++ }
+                    // A switched-off list is counted for display but kept out of the engine.
+                    if (status.enabled) builder.addLines(counted, list.kind) else counted.forEach { }
                 }
                 counts[list.id] = lines
             }
         }
+        if (userRulesFile.exists()) {
+            runCatching {
+                userRulesFile.bufferedReader().useLines { builder.addLines(it, BlockKind.AD) }
+            }
+        }
         engine = builder.build()
         _lists.update { all -> all.map { it.copy(ruleLines = counts[it.list.id] ?: 0) } }
+        _seedLists.update { all -> all.map { it.copy(ruleLines = seedCounts[it.list.id] ?: 0) } }
     }
 
     companion object {
@@ -210,5 +378,13 @@ class ProtectionManager(
         private const val K_TRACKERS = "total_trackers"
         private const val K_POPUPS = "total_popups"
         private const val K_UPDATED = "updated_"
+        private const val K_LIST_ENABLED = "list_enabled_"
+        private const val K_CUSTOM_LISTS = "custom_lists"
+        private const val K_CUSTOM_SEQ = "custom_seq"
+        private const val CUSTOM_PREFIX = "custom"
+        private const val K_TODAY_DAY = "today_day"
+        private const val K_TODAY_ADS = "today_ads"
+        private const val K_TODAY_TRACKERS = "today_trackers"
+        private const val K_TODAY_POPUPS = "today_popups"
     }
 }
