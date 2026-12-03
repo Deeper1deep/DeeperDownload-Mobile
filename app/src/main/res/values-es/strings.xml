@@ -62,7 +62,6 @@
     <string name="error_storage">No hay espacio suficiente o no se pudo escribir. Libera espacio y reintenta.</string>
     <string name="error_unknown">Algo inesperado detuvo esta descarga.</string>
     <string name="action_copy_link">Copiar enlace</string>
-    <string name="snack_link_copied">Enlace copiado</string>
     <string name="delete_also_file">Eliminar también el archivo</string>
     <string name="error_link_expired">El enlace ha caducado: obtén uno nuevo desde el sitio</string>
     <string name="error_wifi_only">Bloqueado por el ajuste de solo Wi-Fi</string>
@@ -283,8 +282,6 @@
     <string name="bookmark_move_to">Mover a…</string>
     <string name="bookmarks_sort">Ordenar</string>
     <string name="sort_manual">Manual</string>
-    <string name="sort_name">Nombre</string>
-    <string name="sort_date">Fecha</string>
     <string name="bookmarks_import">Importar</string>
     <string name="bookmarks_export">Exportar</string>
     <string name="bookmarks_import_result">Importados %1$d, omitidos %2$d duplicados</string>
