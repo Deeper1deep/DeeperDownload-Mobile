@@ -15,6 +15,8 @@ data class DownloadEvent(val time: Long, val code: String, val arg: String? = nu
         const val NETWORK_LOST = "network_lost"
         const val FAILED = "failed"
         const val COMPLETED = "completed"
+        const val WIFI_HOLD = "wifi_hold"
+        const val SAVE_FOLDER_FALLBACK = "save_folder_fallback"
     }
 }
 
@@ -51,6 +53,8 @@ data class DownloadItem(
     // Live values, never saved.
     val speedBps: Long = 0,
     val activeConnections: Int = 0,
+    /** Why a setting holds this download back (e.g. `wifi_only` while waiting for Wi-Fi), or null. */
+    val holdReason: String? = null,
 ) {
     val progress: Float
         get() = if (totalBytes > 0) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
