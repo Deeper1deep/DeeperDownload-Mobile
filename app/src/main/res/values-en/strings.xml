@@ -278,8 +278,6 @@
     <string name="bookmark_move_to">Move to…</string>
     <string name="bookmarks_sort">Sort</string>
     <string name="sort_manual">Manual</string>
-    <string name="sort_name">Name</string>
-    <string name="sort_date">Date</string>
     <string name="bookmarks_import">Import</string>
     <string name="bookmarks_export">Export</string>
     <string name="bookmarks_import_result">Imported %1$d, skipped %2$d duplicates</string>
