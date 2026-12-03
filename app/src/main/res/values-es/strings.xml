@@ -59,6 +59,15 @@
     <string name="add_destination">Se guarda en</string>
     <string name="add_start">Iniciar descarga</string>
     <string name="add_start_n" formatted="true">Descargar %1$d archivos</string>
+    <string name="add_import_many">Importar muchos enlaces</string>
+    <string name="add_duplicate_warning">Este enlace ya está en tus descargas</string>
+    <string name="batch_title">Importar enlaces</string>
+    <string name="batch_hint">Pega un enlace por línea, o cualquier texto que contenga enlaces.</string>
+    <string name="batch_paste">Pegar desde el portapapeles</string>
+    <string name="batch_found" formatted="true">Se encontraron %1$d enlaces</string>
+    <string name="batch_duplicates" formatted="true">%1$d de ellos ya están en tus descargas y se omitirán</string>
+    <string name="batch_empty">No hay enlaces válidos en este texto.</string>
+    <string name="batch_add_all">Añadir todos los enlaces</string>
     <string name="analysis_invalid">Ese enlace no es válido. Debe empezar por http o https.</string>
     <string name="analysis_network">No se pudo acceder al enlace. Revisa tu conexión.</string>
     <string name="analysis_http" formatted="true">El servidor respondió con un error (código %1$d).</string>

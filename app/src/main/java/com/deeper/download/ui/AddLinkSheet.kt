@@ -66,7 +66,10 @@ fun AddLinkSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var url by rememberSaveable { mutableStateOf(initialUrl) }
     var clipboardEmpty by remember { mutableStateOf(false) }
+    var showBatch by rememberSaveable { mutableStateOf(false) }
     val state by vm.addState.collectAsStateWithLifecycle()
+    val items by vm.items.collectAsStateWithLifecycle()
+    val duplicate = remember(url, items) { vm.isDuplicate(url) }
     val settings by vm.settings.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
 
@@ -77,6 +80,15 @@ fun AddLinkSheet(
             delay(500)
             vm.analyze(url)
         }
+    }
+
+    if (showBatch) {
+        BatchImportSheet(
+            vm = vm,
+            onDismiss = { showBatch = false },
+            onStarted = { showBatch = false; onStarted() },
+        )
+        return
     }
 
     ModalBottomSheet(
@@ -94,6 +106,10 @@ fun AddLinkSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(stringResource(R.string.add_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+
+            TextButton(onClick = { showBatch = true }) {
+                Text(stringResource(R.string.add_import_many))
+            }
 
             OutlinedTextField(
                 value = url,
@@ -116,6 +132,9 @@ fun AddLinkSheet(
             )
             if (clipboardEmpty) {
                 Text(stringResource(R.string.add_clipboard_empty), style = MaterialTheme.typography.bodySmall, color = c.warning)
+            }
+            if (duplicate) {
+                Text(stringResource(R.string.add_duplicate_warning), style = MaterialTheme.typography.bodySmall, color = c.warning)
             }
 
             when (val s = state) {

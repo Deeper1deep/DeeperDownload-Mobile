@@ -59,6 +59,15 @@
     <string name="add_destination">Kaydedileceği yer</string>
     <string name="add_start">İndirmeyi başlat</string>
     <string name="add_start_n" formatted="true">%1$d dosyayı indir</string>
+    <string name="add_import_many">Birden çok bağlantı aktar</string>
+    <string name="add_duplicate_warning">Bu bağlantı zaten indirmelerinizde</string>
+    <string name="batch_title">Bağlantıları aktar</string>
+    <string name="batch_hint">Satır başına bir bağlantı yapıştırın veya bağlantı içeren herhangi bir metni yapıştırın.</string>
+    <string name="batch_paste">Panodan yapıştır</string>
+    <string name="batch_found" formatted="true">%1$d bağlantı bulundu</string>
+    <string name="batch_duplicates" formatted="true">%1$d tanesi zaten indirmelerinizde ve atlanacak</string>
+    <string name="batch_empty">Bu metinde geçerli bağlantı yok.</string>
+    <string name="batch_add_all">Tüm bağlantıları ekle</string>
     <string name="analysis_invalid">Bu geçerli bir bağlantı değil. http veya https ile başlamalı.</string>
     <string name="analysis_network">Bağlantıya ulaşılamadı. Bağlantınızı kontrol edin.</string>
     <string name="analysis_http" formatted="true">Sunucu hata döndürdü (kod %1$d).</string>

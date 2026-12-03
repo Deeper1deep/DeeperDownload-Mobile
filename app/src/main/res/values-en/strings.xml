@@ -59,6 +59,15 @@
     <string name="add_destination">Saved to</string>
     <string name="add_start">Start download</string>
     <string name="add_start_n" formatted="true">Download %1$d files</string>
+    <string name="add_import_many">Import many links</string>
+    <string name="add_duplicate_warning">This link is already in your downloads</string>
+    <string name="batch_title">Import links</string>
+    <string name="batch_hint">Paste one link per line, or any text that contains links.</string>
+    <string name="batch_paste">Paste from clipboard</string>
+    <string name="batch_found" formatted="true">Found %1$d links</string>
+    <string name="batch_duplicates" formatted="true">%1$d of them are already in your downloads and will be skipped</string>
+    <string name="batch_empty">No valid links in this text.</string>
+    <string name="batch_add_all">Add all links</string>
     <string name="analysis_invalid">That doesn’t look like a link. It should start with http or https.</string>
     <string name="analysis_network">Couldn’t reach this link. Check your connection.</string>
     <string name="analysis_http" formatted="true">The server answered with an error (code %1$d).</string>
