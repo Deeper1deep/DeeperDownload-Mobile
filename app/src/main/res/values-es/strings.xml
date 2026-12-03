@@ -373,4 +373,6 @@
     <string name="media_tab_video">Video</string>
     <string name="media_tab_audio">Audio</string>
     <string name="media_tab_other">Otros</string>
+    <string name="media_refresh">Actualizar</string>
+    <string name="media_clear_all">Borrar todo</string>
 </resources>
