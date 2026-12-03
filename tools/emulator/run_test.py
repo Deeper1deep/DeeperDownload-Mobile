@@ -2,7 +2,7 @@
 """Drives the installed app on an emulator with adb + uiautomator and checks the browser flow.
 Usage: run_test.py <out_dir> <media_dir> [apk]
 Writes screenshots, ui dumps and report.md into <out_dir>. Exits 1 if any step failed."""
-import re, subprocess, sys, time, os, traceback
+import re, subprocess, sys, time, os, traceback, shlex
 import xml.etree.ElementTree as ET
 
 OUT, MEDIA = sys.argv[1], sys.argv[2]
@@ -120,8 +120,13 @@ def step(name, fn):
 def device_files():
     out = shell("find /sdcard/Download/Deeper -type f 2>/dev/null; true", check=False)
     files = {}
-    for path in out.split():
-        size = shell(f"stat -c %s '{path}'", check=False).strip()
+    # One path per line: file names contain spaces (for example "Deeper test page 480p.ts"),
+    # so splitting on whitespace would cut them into pieces and silently lose the file.
+    for path in out.splitlines():
+        path = path.strip()
+        if not path:
+            continue
+        size = shell("stat -c %s " + shlex.quote(path), check=False).strip()
         if size.isdigit():
             files[path] = int(size)
     return files
