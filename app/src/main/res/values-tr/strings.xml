@@ -252,6 +252,12 @@
     <string name="settings_wifi_only">Yalnızca Wi-Fi</string>
     <string name="settings_wifi_only_hint">İndirmeler yalnızca Wi-Fi kullanır, mobil veriyi asla kullanmaz.</string>
     <string name="about_title">Hakkında</string>
+    <string name="rename_action">Yeniden adlandır</string>
+    <string name="rename_title">Dosyayı yeniden adlandır</string>
+    <string name="rename_error_not_finished">Yalnızca bitmiş bir indirme yeniden adlandırılabilir</string>
+    <string name="rename_error_no_change">Ad değişmedi</string>
+    <string name="rename_error_missing">Dosya artık cihazda yok</string>
+    <string name="rename_error_storage">Yeniden adlandırma başarısız — tekrar deneyin</string>
     <string name="hold_wifi_only">Wi-Fi bekleniyor (yalnızca Wi-Fi açık)</string>
     <string name="event_wifi_hold">Bekletildi: Wi-Fi bekleniyor</string>
     <string name="event_save_folder_fallback">Seçilen klasör kullanılamıyor — uygulama klasörüne kaydedildi</string>
