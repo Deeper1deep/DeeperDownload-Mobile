@@ -212,13 +212,6 @@ def open_sheet():
     last = None
     for attempt in range(1, 4):
         fab = wait_for("Download detected media", 20)[0]
-        ime = shell("dumpsys input_method | grep -E 'mInputShown|isInputViewShown' | head -3", check=False).strip()
-        print("keyboard state:", ime.replace("\n", " | "))
-        if "mInputShown=true" in ime or "isInputViewShown=true" in ime:
-            print("keyboard is open and would cover the button; closing it with Back")
-            shell("input keyevent 4")
-            time.sleep(1.5)
-            fab = wait_for("Download detected media", 20)[0]
         print(f"tap attempt {attempt} on the floating button at ({fab['cx']},{fab['cy']})")
         tap(fab)
         try:
@@ -232,7 +225,14 @@ def open_sheet():
             for l in app_log_now():
                 print("   ", l)
             print("screen after tap:", sorted({n["text"] or n["desc"] for n in nodes(root) if n["text"] or n["desc"]}))
-            time.sleep(1)
+            ime = shell("dumpsys input_method | grep -E 'mInputShown|isInputViewShown' | head -3", check=False).strip()
+            focus = shell("dumpsys window | grep mCurrentFocus", check=False)
+            print("keyboard state:", ime.replace("\n", " | "), "| focus:", focus.strip()[:120])
+            # Back closes the keyboard, but only press it while the app really has focus: Back on the app itself leaves it.
+            if PKG in focus and ("mInputShown=true" in ime or "isInputViewShown=true" in ime):
+                print("keyboard may cover the button; closing it with Back")
+                shell("input keyevent 4")
+            time.sleep(1.5)
     raise last
 
 def media_sheet():
