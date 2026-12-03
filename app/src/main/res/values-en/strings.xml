@@ -252,6 +252,7 @@
     <string name="settings_wifi_only">Wi-Fi only</string>
     <string name="settings_wifi_only_hint">Downloads only run on Wi-Fi, never on mobile data.</string>
     <string name="about_title">About</string>
+    <string name="quick_links_title">Quick links</string>
     <string name="about_license">Open source · GPL-3.0</string>
     <string name="about_github">View on GitHub</string>
     <string name="about_credits">Created by</string>

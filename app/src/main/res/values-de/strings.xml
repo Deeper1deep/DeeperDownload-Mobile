@@ -252,6 +252,7 @@
     <string name="settings_wifi_only">Nur WLAN</string>
     <string name="settings_wifi_only_hint">Downloads laufen nur über WLAN, nie über mobile Daten.</string>
     <string name="about_title">Über die App</string>
+    <string name="quick_links_title">Schnellzugriff</string>
     <string name="about_license">Open Source · GPL-3.0</string>
     <string name="about_github">Auf GitHub ansehen</string>
     <string name="about_credits">Erstellt von</string>

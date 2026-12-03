@@ -5,6 +5,7 @@ import android.text.format.DateUtils
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.border
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -95,11 +98,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -125,6 +136,9 @@ import com.deeper.download.core.groupMediaByTab
 import com.deeper.download.core.mediaGroupFor
 import com.deeper.download.core.qualityLabel
 import com.deeper.download.core.qualitySizeText
+import com.deeper.download.core.QUICK_LINKS
+import com.deeper.download.core.QuickLink
+import com.deeper.download.core.QuickLinkBrand
 import com.deeper.download.core.Format
 import kotlinx.coroutines.launch
 
@@ -257,7 +271,11 @@ fun BrowserScreen(
                 }
                 if (controller.url.isEmpty() && !controller.loading) {
                     Box(Modifier.fillMaxSize().background(c.background)) {
-                        EmptyState(stringResource(R.string.browser_start_title), stringResource(R.string.browser_start_body))
+                        EmptyState(
+                            title = stringResource(R.string.browser_start_title),
+                            body = stringResource(R.string.browser_start_body),
+                            action = { QuickLinksSection(onOpen = { url -> controller.load(url) }) },
+                        )
                     }
                 } else if (controller.failed) {
                     Box(Modifier.fillMaxSize().background(c.background)) {
@@ -650,6 +668,96 @@ private fun Toolbar(
                 )
             }
         }
+    }
+}
+
+/**
+ * The start page's quick links: one rounded tile per site in
+ * [QUICK_LINKS]. Glyphs are drawn from Material icons and text — no
+ * image files, nothing downloaded. Tiles are 64dp with the brand
+ * name as their content description, and the row follows the layout
+ * direction (RTL-safe).
+ */
+@Composable
+private fun QuickLinksSection(onOpen: (String) -> Unit) {
+    val c = Deeper.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.quick_links_title), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            QUICK_LINKS.forEach { link ->
+                QuickLinkTile(link, onClick = { onOpen(link.url) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickLinkTile(link: QuickLink, onClick: () -> Unit) {
+    val c = Deeper.colors
+    val tileShape = RoundedCornerShape(16.dp)
+    val instagramBrush = Brush.linearGradient(
+        listOf(Color(0xFFFEDA75), Color(0xFFFA7E1E), Color(0xFFD62976), Color(0xFF962FBF), Color(0xFF4F5BD5)),
+    )
+    val solid = when (link.brand) {
+        QuickLinkBrand.YOUTUBE -> Color(0xFFFF0000)
+        QuickLinkBrand.TIKTOK -> Color(0xFF000000)
+        QuickLinkBrand.INSTAGRAM -> Color(0xFFD62976)
+        QuickLinkBrand.FACEBOOK -> Color(0xFF1877F2)
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(64.dp).clip(tileShape)
+                .then(if (link.brand == QuickLinkBrand.INSTAGRAM) Modifier.background(instagramBrush) else Modifier.background(solid))
+                .border(1.dp, c.border, tileShape)
+                .clickable(onClick = onClick)
+                .semantics { contentDescription = link.name },
+            contentAlignment = Alignment.Center,
+        ) {
+            when (link.brand) {
+                QuickLinkBrand.YOUTUBE -> Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+                QuickLinkBrand.TIKTOK -> Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+                QuickLinkBrand.INSTAGRAM -> CameraGlyph()
+                QuickLinkBrand.FACEBOOK -> Text("f", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(link.name, style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
+    }
+}
+
+/**
+ * A camera glyph drawn in Compose — body, viewfinder bump and lens —
+ * because PhotoCamera lives in material-icons-extended, which is not
+ * a dependency of this app.
+ */
+@Composable
+private fun CameraGlyph() {
+    Canvas(Modifier.size(32.dp)) {
+        val stroke = Stroke(width = 2.2.dp.toPx())
+        val bodyW = size.width * 0.92f
+        val bodyH = size.height * 0.66f
+        val bodyTop = size.height * 0.30f
+        drawRoundRect(
+            color = Color.White,
+            style = stroke,
+            topLeft = Offset(size.width * 0.36f, size.height * 0.14f),
+            size = Size(size.width * 0.28f, size.height * 0.18f),
+            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+        )
+        drawRoundRect(
+            color = Color.White,
+            style = stroke,
+            topLeft = Offset((size.width - bodyW) / 2, bodyTop),
+            size = Size(bodyW, bodyH),
+            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
+        )
+        drawCircle(
+            color = Color.White,
+            style = stroke,
+            radius = size.height * 0.17f,
+            center = Offset(size.width / 2, bodyTop + bodyH / 2),
+        )
     }
 }
 

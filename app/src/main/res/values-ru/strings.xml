@@ -252,6 +252,7 @@
     <string name="settings_wifi_only">Только Wi-Fi</string>
     <string name="settings_wifi_only_hint">Загрузки идут только через Wi-Fi, никогда через мобильные данные.</string>
     <string name="about_title">О приложении</string>
+    <string name="quick_links_title">Быстрые ссылки</string>
     <string name="about_license">Открытый исходный код · GPL-3.0</string>
     <string name="about_github">Смотреть на GitHub</string>
     <string name="about_credits">Автор</string>

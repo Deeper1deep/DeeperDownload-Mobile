@@ -252,6 +252,7 @@
     <string name="settings_wifi_only">Solo Wi-Fi</string>
     <string name="settings_wifi_only_hint">Las descargas solo usan Wi-Fi, nunca datos móviles.</string>
     <string name="about_title">Acerca de</string>
+    <string name="quick_links_title">Enlaces rápidos</string>
     <string name="about_license">Código abierto · GPL-3.0</string>
     <string name="about_github">Ver en GitHub</string>
     <string name="about_credits">Creado por</string>
