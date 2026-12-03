@@ -3,6 +3,28 @@
     <string name="whats_new_title">Novedades</string>
     <string name="whats_new_dismiss">Entendido</string>
     <string name="whats_new_empty">Aún no hay registro de cambios.</string>
+    <string name="onboarding_skip">Omitir</string>
+    <string name="onboarding_next">Siguiente</string>
+    <string name="onboarding_start">Empezar</string>
+    <string name="onboarding_about_title">Descarga lo que sea, sin desorden</string>
+    <string name="onboarding_about_body">Deeper Download captura enlaces de tu navegador o de cualquier app, divide los archivos grandes para bajarlos más rápido y continúa donde se detuvo, incluso tras cerrar la app.</string>
+    <string name="onboarding_permissions_title">Pocos permisos, cada uno con motivo</string>
+    <string name="onboarding_permissions_body">En tu primera descarga pedimos notificaciones para mostrar el progreso y la finalización. En Android antiguo, quizá almacenamiento para guardar en tu carpeta de Descargas. Nada más.</string>
+    <string name="onboarding_privacy_title">Tu privacidad es una promesa, no un ajuste</string>
+    <string name="onboarding_privacy_body">Sin cuentas, sin anuncios, sin rastreo. Tus descargas, historial y ajustes se quedan en tu teléfono y nunca se nos envía nada.</string>
+    <string name="notif_explain_title">¿Notificaciones de descarga?</string>
+    <string name="notif_explain_body">Sin ellas no verás el progreso ni sabrás cuándo termina un archivo. Nunca enviamos otras notificaciones.</string>
+    <string name="notif_allow">Permitir</string>
+    <string name="notif_not_now">Ahora no</string>
+    <string name="notif_banner_text">Las notificaciones están desactivadas; no se muestra el progreso de descarga.</string>
+    <string name="notif_open_settings">Abrir ajustes</string>
+    <string name="diagnostics_title">Diagnósticos</string>
+    <string name="diagnostics_intro">Los últimos 200 errores y eventos de la app, guardados solo en este dispositivo. Nunca se envía nada automáticamente: copiar y compartir solo ocurren si tú lo eliges.</string>
+    <string name="diagnostics_empty">Aún no hay registros.</string>
+    <string name="diagnostics_copy">Copiar</string>
+    <string name="diagnostics_share">Compartir</string>
+    <string name="diagnostics_clear">Borrar registro</string>
+    <string name="diagnostics_copied">Copiado al portapapeles.</string>
     <string name="nav_downloads">Descargas</string>
     <string name="nav_browser">Navegador</string>
     <string name="nav_torrent">Torrent</string>
@@ -342,4 +364,7 @@
     <string name="browser_bookmarks_empty">Aún no hay marcadores</string>
     <string name="browser_clear_history">Borrar historial</string>
     <string name="browser_remove_bookmark">Quitar marcador</string>
+    <string name="media_tab_video">Video</string>
+    <string name="media_tab_audio">Audio</string>
+    <string name="media_tab_other">Otros</string>
 </resources>
