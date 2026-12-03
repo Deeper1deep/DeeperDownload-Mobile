@@ -145,6 +145,12 @@
     <string name="settings_folder_per_type">مجلد لكل نوع</string>
     <string name="settings_folder_per_type_hint">فيديو وصوت ومستندات وغيرها داخل Download/Deeper.</string>
     <string name="settings_save_location">مكان الحفظ</string>
+    <string name="batch_import_file">استيراد من ملف .txt</string>
+    <string name="menu_export_links">تصدير الروابط (.txt)</string>
+    <string name="menu_export_json">تصدير البيانات (.json)</string>
+    <string name="export_failed">فشل التصدير</string>
+    <string name="settings_choose_folder">اختيار مجلد</string>
+    <string name="settings_reset_folder">إعادة تعيين إلى الافتراضي</string>
     <string name="settings_section_appearance">المظهر واللغة</string>
     <string name="settings_theme">السمة</string>
     <string name="theme_system">النظام</string>
