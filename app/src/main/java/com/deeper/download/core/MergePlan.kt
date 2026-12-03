@@ -29,8 +29,6 @@ data class MergePlan(
     val durationMismatchMs: Long,
 )
 
-private fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowercase()
-
 private fun baseName(name: String): String = name.substringBeforeLast('.', name)
 
 private fun videoCodecOf(track: TrackFile): String? {
