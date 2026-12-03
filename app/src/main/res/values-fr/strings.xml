@@ -62,7 +62,6 @@
     <string name="error_storage">Espace insuffisant ou écriture impossible. Libérez de l’espace et réessayez.</string>
     <string name="error_unknown">Un problème inattendu a interrompu ce téléchargement.</string>
     <string name="action_copy_link">Copier le lien</string>
-    <string name="snack_link_copied">Lien copié</string>
     <string name="delete_also_file">Supprimer aussi le fichier</string>
     <string name="error_link_expired">Le lien a expiré — récupérez-en un nouveau sur le site</string>
     <string name="error_wifi_only">Bloqué par le réglage Wi-Fi uniquement</string>
@@ -283,8 +282,6 @@
     <string name="bookmark_move_to">Déplacer vers…</string>
     <string name="bookmarks_sort">Trier</string>
     <string name="sort_manual">Manuel</string>
-    <string name="sort_name">Nom</string>
-    <string name="sort_date">Date</string>
     <string name="bookmarks_import">Importer</string>
     <string name="bookmarks_export">Exporter</string>
     <string name="bookmarks_import_result">%1$d importés, %2$d doublons ignorés</string>
