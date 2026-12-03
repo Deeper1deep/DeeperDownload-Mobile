@@ -8,9 +8,12 @@ says exactly how to connect each one when the engine work is scheduled.
 Entry points:
 
 - `parseDashManifest(xml: String, manifestUrl: String): DashManifest?` —
-  null on malformed XML or a non-MPD root. XML parsing is
-  `javax.xml.parsers` (present on Android and the JVM) with XXE features
-  switched off; no new dependency.
+  null on malformed XML or a non-MPD root. XML parsing is a small built-in
+  parser inside the same file: the platform parsers (javax.xml) are
+  stubbed in JVM unit tests — the same reason this project feeds tests a
+  real org.json — so the built-in one is what behaves identically in
+  tests, in CI and on the device. It has no DTD support at all, hence no
+  XXE surface; no new dependency.
 - `pickBestVideoAndAudio(manifest, maxHeight, preferredAudioLanguage?)` —
   the representations to download.
 - `expandDashTemplate(template, representationId, number, time, bandwidth)` —
