@@ -291,6 +291,9 @@
     <string name="browser_text_zoom">Textzoom</string>
     <string name="browser_link_copied">Link kopiert</string>
     <string name="media_title">Medien auf dieser Seite</string>
+    <string name="whats_new_title">Neuigkeiten</string>
+    <string name="whats_new_dismiss">Verstanden</string>
+    <string name="whats_new_empty">Noch kein Änderungsprotokoll.</string>
     <string name="media_download_button">Erkannte Medien herunterladen</string>
     <string name="media_empty">Noch nichts gefunden. Spiele das Video ab oder scrolle die Seite und prüfe erneut.</string>
     <string name="media_kind_video">Video</string>

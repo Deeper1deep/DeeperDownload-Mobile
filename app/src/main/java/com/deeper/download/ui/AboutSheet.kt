@@ -55,6 +55,13 @@ fun AboutSheet(onDismiss: () -> Unit) {
         }
     }
 
+    var showWhatsNew by remember { mutableStateOf(false) }
+    val changelog = remember { loadChangelog(context) }
+
+    if (showWhatsNew) {
+        WhatsNewHistoryDialog(entries = changelog, onDismiss = { showWhatsNew = false })
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -90,6 +97,9 @@ fun AboutSheet(onDismiss: () -> Unit) {
             Text(stringResource(R.string.about_notices_title), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
             Text(stringResource(R.string.about_notices_summary), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
             TextButton(onClick = { open(NOTICES_URL) }) { Text(stringResource(R.string.about_notices_open)) }
+            OutlinedButton(onClick = { showWhatsNew = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.whats_new_title))
+            }
             Spacer(Modifier.height(16.dp))
         }
     }

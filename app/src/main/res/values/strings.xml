@@ -292,6 +292,9 @@
     <string name="browser_text_zoom">تكبير النص</string>
     <string name="browser_link_copied">تم نسخ الرابط</string>
     <string name="media_title">وسائط هذه الصفحة</string>
+    <string name="whats_new_title">ما الجديد</string>
+    <string name="whats_new_dismiss">فهمت</string>
+    <string name="whats_new_empty">لا يوجد سجل تغييرات بعد.</string>
     <string name="media_download_button">تنزيل الوسائط المكتشفة</string>
     <string name="media_empty">لم نجد وسائط بعد. شغّل الفيديو أو مرّر الصفحة ثم جرّب مجددًا.</string>
     <string name="media_kind_video">فيديو</string>
