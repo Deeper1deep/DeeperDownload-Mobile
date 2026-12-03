@@ -252,6 +252,7 @@
     <string name="settings_wifi_only">Solo Wi-Fi</string>
     <string name="settings_wifi_only_hint">Las descargas solo usan Wi-Fi, nunca datos móviles.</string>
     <string name="about_title">Acerca de</string>
+    <string name="quick_links_title">Enlaces rápidos</string>
     <string name="about_license">Código abierto · GPL-3.0</string>
     <string name="about_github">Ver en GitHub</string>
     <string name="about_credits">Creado por</string>
@@ -291,7 +292,6 @@
     <string name="browser_text_zoom">Zoom del texto</string>
     <string name="browser_link_copied">Enlace copiado</string>
     <string name="media_title">Medios de esta página</string>
-    <string name="quick_links_title">Enlaces rápidos</string>
     <string name="media_download_button">Descargar medios detectados</string>
     <string name="media_empty">Aún no hay medios. Reproduce el vídeo o desplaza la página y vuelve a mirar.</string>
     <string name="media_kind_video">Vídeo</string>
