@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,6 +75,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -115,6 +118,11 @@ import com.deeper.download.browser.MediaKind
 import com.deeper.download.browser.UrlInput
 import com.deeper.download.deeperApp
 import com.deeper.download.core.FailReason
+import com.deeper.download.core.MediaTab
+import com.deeper.download.core.MediaTabKind
+import com.deeper.download.core.extensionOf
+import com.deeper.download.core.groupMediaByTab
+import com.deeper.download.core.mediaGroupFor
 import com.deeper.download.core.qualityLabel
 import com.deeper.download.core.qualitySizeText
 import com.deeper.download.core.Format
@@ -664,6 +672,23 @@ private fun kindLabel(kind: MediaKind): String = stringResource(
     },
 )
 
+private fun MediaKind.toTabKind(): MediaTabKind = when (this) {
+    MediaKind.VIDEO -> MediaTabKind.VIDEO
+    MediaKind.AUDIO -> MediaTabKind.AUDIO
+    MediaKind.IMAGE -> MediaTabKind.IMAGE
+    MediaKind.STREAM -> MediaTabKind.STREAM
+    MediaKind.FILE -> MediaTabKind.FILE
+}
+
+@Composable
+private fun mediaTabLabel(tab: MediaTab): String = stringResource(
+    when (tab) {
+        MediaTab.VIDEO -> R.string.media_tab_video
+        MediaTab.AUDIO -> R.string.media_tab_audio
+        MediaTab.OTHER -> R.string.media_tab_other
+    },
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () -> Unit) {
@@ -684,11 +709,40 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                     modifier = Modifier.padding(vertical = 24.dp),
                 )
             } else {
-                LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(items, key = { it.url }) { media ->
-                        LaunchedEffect(media.url) { vm.ensureInfo(media) }
-                        MediaRow(media, infos[media.url], vm, onAdded)
-                        HorizontalDivider(color = c.border)
+                // The detected media split into Video / Audio / Other tabs;
+                // a tab with nothing in it is not shown at all.
+                val groups = remember(items) { groupMediaByTab(items) { it.kind.toTabKind() } }
+                var selectedTab by remember { mutableStateOf<MediaTab?>(null) }
+                val activeGroup = mediaGroupFor(groups, selectedTab)
+                if (groups.size > 1 && activeGroup != null) {
+                    TabRow(
+                        selectedTabIndex = groups.indexOfFirst { it.tab == activeGroup.tab },
+                        containerColor = c.surface,
+                        contentColor = c.primary,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        groups.forEach { group ->
+                            Tab(
+                                selected = group.tab == activeGroup.tab,
+                                onClick = { selectedTab = group.tab },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            ) {
+                                Text(
+                                    mediaTabLabel(group.tab) + " (" + group.items.size + ")",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(vertical = 12.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                if (activeGroup != null) {
+                    LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(activeGroup.items, key = { it.url }) { media ->
+                            LaunchedEffect(media.url) { vm.ensureInfo(media) }
+                            MediaRow(media, infos[media.url], vm, onAdded)
+                            HorizontalDivider(color = c.border)
+                        }
                     }
                 }
             }
@@ -723,6 +777,8 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
                 Text(name, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val parts = ArrayList<String>()
                 parts += kindLabel(media.kind)
+                val container = extensionOf(media.url)
+                if (container.isNotEmpty()) parts += container.uppercase()
                 if (media.height > 0) parts += "${media.height}p"
                 if (info is MediaInfo.File && info.candidate.sizeBytes > 0) parts += Format.bytes(info.candidate.sizeBytes)
                 if (info is MediaInfo.Stream && info.durationSeconds > 0) parts += Format.eta(info.durationSeconds.toLong())
