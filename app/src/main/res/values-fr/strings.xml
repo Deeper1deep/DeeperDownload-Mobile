@@ -59,6 +59,15 @@
     <string name="add_destination">Enregistré dans</string>
     <string name="add_start">Lancer le téléchargement</string>
     <string name="add_start_n" formatted="true">Télécharger %1$d fichiers</string>
+    <string name="add_import_many">Importer plusieurs liens</string>
+    <string name="add_duplicate_warning">Ce lien est déjà dans vos téléchargements</string>
+    <string name="batch_title">Importer des liens</string>
+    <string name="batch_hint">Collez un lien par ligne, ou tout texte contenant des liens.</string>
+    <string name="batch_paste">Coller depuis le presse-papiers</string>
+    <string name="batch_found" formatted="true">%1$d liens trouvés</string>
+    <string name="batch_duplicates" formatted="true">%1$d d’entre eux sont déjà dans vos téléchargements et seront ignorés</string>
+    <string name="batch_empty">Aucun lien valide dans ce texte.</string>
+    <string name="batch_add_all">Ajouter tous les liens</string>
     <string name="analysis_invalid">Ce lien n’est pas valide. Il doit commencer par http ou https.</string>
     <string name="analysis_network">Impossible d’atteindre ce lien. Vérifiez votre connexion.</string>
     <string name="analysis_http" formatted="true">Le serveur a répondu par une erreur (code %1$d).</string>
@@ -191,4 +200,11 @@
     <string name="protection_allowed_none">Aucun site exclu.</string>
     <string name="protection_remove">Retirer</string>
     <string name="protection_cosmetic_note">Le blocage couvre les requêtes, les pop-ups et les éléments publicitaires courants des pages.</string>
+    <string name="browser_history">Historique</string>
+    <string name="browser_bookmarks">Favoris</string>
+    <string name="browser_bookmark">Favori</string>
+    <string name="browser_history_empty">Aucun historique de navigation pour le moment</string>
+    <string name="browser_bookmarks_empty">Aucun favori pour le moment</string>
+    <string name="browser_clear_history">Effacer l’historique</string>
+    <string name="browser_remove_bookmark">Retirer le favori</string>
 </resources>

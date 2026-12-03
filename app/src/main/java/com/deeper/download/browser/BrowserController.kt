@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.deeper.download.core.resolveAddressInput
 import com.deeper.download.engine.Http
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -66,6 +67,12 @@ class BrowserController(
     private val main = Handler(Looper.getMainLooper())
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
+    /** Called for every entry added to the WebView's own history; the owner decides what to record. */
+    var onVisit: ((url: String, isReload: Boolean) -> Unit)? = null
+
+    /** Called when the current page's title arrives or changes. */
+    var onTitleChanged: (() -> Unit)? = null
+
     val webView: WebView = WebView(context).apply {
         settings.apply {
             javaScriptEnabled = true
@@ -91,9 +98,11 @@ class BrowserController(
     // ---- Commands ----
 
     fun load(input: String) {
-        val target = UrlInput.resolve(input) ?: return
+        // The address bar rules live in the tested core function: a link loads
+        // as-is, a bare domain gets https, everything else becomes a Google search.
+        if (input.isBlank()) return
         failed = false
-        webView.loadUrl(target)
+        webView.loadUrl(resolveAddressInput(input))
     }
 
     fun reloadOrStop() {
@@ -248,6 +257,7 @@ class BrowserController(
         override fun doUpdateVisitedHistory(view: WebView, link: String, isReload: Boolean) {
             url = link
             syncState(view)
+            onVisit?.invoke(link, isReload)
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -262,6 +272,7 @@ class BrowserController(
 
         override fun onReceivedTitle(view: WebView, received: String?) {
             title = received.orEmpty()
+            onTitleChanged?.invoke()
         }
 
         override fun onShowCustomView(view: View, callback: CustomViewCallback) {

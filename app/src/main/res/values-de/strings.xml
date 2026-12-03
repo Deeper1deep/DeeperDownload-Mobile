@@ -59,6 +59,15 @@
     <string name="add_destination">Speicherort</string>
     <string name="add_start">Download starten</string>
     <string name="add_start_n" formatted="true">%1$d Dateien herunterladen</string>
+    <string name="add_import_many">Viele Links importieren</string>
+    <string name="add_duplicate_warning">Dieser Link ist bereits in deinen Downloads</string>
+    <string name="batch_title">Links importieren</string>
+    <string name="batch_hint">Einen Link pro Zeile einfügen oder einen beliebigen Text mit Links.</string>
+    <string name="batch_paste">Aus Zwischenablage einfügen</string>
+    <string name="batch_found" formatted="true">%1$d Links gefunden</string>
+    <string name="batch_duplicates" formatted="true">%1$d davon sind bereits in deinen Downloads und werden übersprungen</string>
+    <string name="batch_empty">Keine gültigen Links in diesem Text.</string>
+    <string name="batch_add_all">Alle Links hinzufügen</string>
     <string name="analysis_invalid">Das ist kein gültiger Link. Er muss mit http oder https beginnen.</string>
     <string name="analysis_network">Der Link ist nicht erreichbar. Prüfe deine Verbindung.</string>
     <string name="analysis_http" formatted="true">Der Server antwortete mit einem Fehler (Code %1$d).</string>
@@ -191,4 +200,11 @@
     <string name="protection_allowed_none">Keine Seiten ausgenommen.</string>
     <string name="protection_remove">Entfernen</string>
     <string name="protection_cosmetic_note">Blockiert werden Anfragen, Pop-ups und gängige Werbeelemente auf Seiten.</string>
+    <string name="browser_history">Verlauf</string>
+    <string name="browser_bookmarks">Lesezeichen</string>
+    <string name="browser_bookmark">Lesezeichen</string>
+    <string name="browser_history_empty">Noch kein Verlauf</string>
+    <string name="browser_bookmarks_empty">Noch keine Lesezeichen</string>
+    <string name="browser_clear_history">Verlauf löschen</string>
+    <string name="browser_remove_bookmark">Lesezeichen entfernen</string>
 </resources>

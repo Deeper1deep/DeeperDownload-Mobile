@@ -59,6 +59,15 @@
     <string name="add_destination">Guardado em</string>
     <string name="add_start">Iniciar download</string>
     <string name="add_start_n" formatted="true">Transferir %1$d ficheiros</string>
+    <string name="add_import_many">Importar vários links</string>
+    <string name="add_duplicate_warning">Este link já está nos seus downloads</string>
+    <string name="batch_title">Importar links</string>
+    <string name="batch_hint">Cole um link por linha, ou qualquer texto que contenha links.</string>
+    <string name="batch_paste">Colar da área de transferência</string>
+    <string name="batch_found" formatted="true">%1$d links encontrados</string>
+    <string name="batch_duplicates" formatted="true">%1$d deles já estão nos seus downloads e serão ignorados</string>
+    <string name="batch_empty">Nenhum link válido neste texto.</string>
+    <string name="batch_add_all">Adicionar todos os links</string>
     <string name="analysis_invalid">Esse link não é válido. Deve começar por http ou https.</string>
     <string name="analysis_network">Não foi possível aceder ao link. Verifique a ligação.</string>
     <string name="analysis_http" formatted="true">O servidor respondeu com um erro (código %1$d).</string>
@@ -191,4 +200,11 @@
     <string name="protection_allowed_none">Nenhum site excluído.</string>
     <string name="protection_remove">Remover</string>
     <string name="protection_cosmetic_note">O bloqueio cobre pedidos, pop-ups e elementos de anúncios comuns nas páginas.</string>
+    <string name="browser_history">Histórico</string>
+    <string name="browser_bookmarks">Favoritos</string>
+    <string name="browser_bookmark">Favorito</string>
+    <string name="browser_history_empty">Ainda não há histórico de navegação</string>
+    <string name="browser_bookmarks_empty">Ainda não há favoritos</string>
+    <string name="browser_clear_history">Limpar histórico</string>
+    <string name="browser_remove_bookmark">Remover favorito</string>
 </resources>
