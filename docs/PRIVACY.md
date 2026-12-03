@@ -23,7 +23,10 @@ All of it stays in the app's private storage on your phone:
   names, sizes, progress, the referring page for browser-started downloads,
   and a short event log per download (added, paused, resumed, failed).
 - **Browser history and bookmarks** (`browser_data.json`): the pages you
-  visited in the built-in browser and the pages you starred.
+  visited in the built-in browser and the pages you starred, including
+  any bookmark folders you organise them into. The file carries a format
+  version; files written by older versions of the app still load (their
+  bookmarks simply sit at the top level until the file is next saved).
 - **Settings** (Android shared preferences): your choices — connections,
   speed limits, theme, language, folders.
 - **Ad-blocking data**: the filter lists the app downloads (see below),
