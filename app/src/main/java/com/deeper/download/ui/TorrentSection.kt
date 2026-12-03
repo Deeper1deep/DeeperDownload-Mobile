@@ -1,5 +1,6 @@
 package com.deeper.download.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
@@ -29,6 +31,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -51,11 +54,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.deeper.download.R
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.Format
@@ -360,6 +366,8 @@ fun TorrentListScreen(torrentVm: TorrentViewModel) {
     val snackbar = remember { SnackbarHostState() }
     val items by torrentVm.items.collectAsStateWithLifecycle()
     var detailsHash by remember { mutableStateOf<String?>(null) }
+    var showAdd by remember { mutableStateOf(false) }
+    val downloadsVm: DownloadsViewModel = viewModel()
 
     fun say(res: Int) {
         scope.launch { snackbar.showSnackbar(context.getString(res)) }
@@ -374,19 +382,52 @@ fun TorrentListScreen(torrentVm: TorrentViewModel) {
             item(key = "banners") { TorrentBanners(torrentVm) }
             if (items.isEmpty()) {
                 item(key = "empty") {
-                    Text(
-                        stringResource(R.string.torrent_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = c.textSecondary,
-                        modifier = Modifier.padding(vertical = 24.dp),
-                    )
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(
+                            painterResource(R.drawable.ic_logo_mark),
+                            contentDescription = null,
+                            modifier = Modifier.size(96.dp),
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            stringResource(R.string.torrent_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = c.textSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
             items(items, key = { it.record.infoHash }) { item ->
                 TorrentCard(item, torrentVm, onShowDetails = { detailsHash = it }, onMessage = ::say)
             }
         }
+        FloatingActionButton(
+            onClick = { showAdd = true },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp),
+            containerColor = c.primary,
+            contentColor = c.onPrimary,
+        ) {
+            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.torrent_add))
+        }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+
+    if (showAdd) {
+        AddLinkSheet(
+            vm = downloadsVm,
+            initialUrl = "",
+            onDismiss = { showAdd = false },
+            onStarted = { showAdd = false },
+            torrentVm = torrentVm,
+        )
     }
 
     detailsHash?.let { hash ->
