@@ -36,6 +36,8 @@ All of it stays in the app's private storage on your phone:
 - **The downloaded files themselves**, in `Download/Deeper` on your
   storage (or the app's own folder on older Android versions without the
   storage permission).
+- **The diagnostics log** (`diagnostics.log`): the last 200 app errors
+  and notable events — see the Diagnostics section below.
 
 The app also uses Android's built-in WebView for browsing; the cookies and
 site storage the WebView keeps are managed by Android itself, in the app's
@@ -89,6 +91,33 @@ there is no update mechanism in the app's code.
   load. (Cosmetic filtering itself is part of the blocker and already
   runs whenever protection is on.)
 
+## Diagnostics (Settings → About → Diagnostics)
+
+The app keeps a small, private log of its own failures so problems can
+be understood: download failures, engine start errors and crash stack
+traces. It holds at most the **last 200 entries**. Before anything is
+written, the log redacts it: URL query strings are dropped, and values
+that look like tokens, passwords or keys are replaced.
+
+- The log lives only in the app's private storage on your phone.
+- **Nothing is ever sent automatically** — there is no crash reporting
+  and no upload of any kind.
+- You can read it, copy it, or share it from the Diagnostics screen;
+  sharing happens only when you tap Share and pick a destination
+  yourself.
+- You can clear it there at any time, and "Clear data" (below) erases
+  it with everything else.
+
+## Permissions
+
+- **Notifications** (Android 13 and later): asked for at your first
+  download — never at first launch — with a short explanation first.
+  It is used only to show download progress and completion. If you
+  decline, the app keeps working; a banner in Downloads explains what
+  is off and how to change it.
+- **Storage** (older Android versions): asked for only when a download
+  needs it, so finished files can be placed in `Download/Deeper`.
+
 ## How to clear your data
 
 - **History:** open the browser's History sheet and tap "Clear history".
@@ -97,9 +126,10 @@ there is no update mechanism in the app's code.
 - **Downloads:** remove items from the downloads list; removing asks
   whether to delete the finished file too. Partial files of removed
   downloads are deleted automatically.
+- **Diagnostics log:** Settings → About → Diagnostics → Clear.
 - **Everything at once:** Android Settings → Apps → Deeper Download →
-  Storage → **Clear data** erases the downloads list, history, bookmarks
-  and settings. Note: this does **not** delete files already downloaded
+  Storage → **Clear data** erases the downloads list, history, bookmarks,
+  settings and the diagnostics log. Note: this does **not** delete files already downloaded
   into `Download/Deeper` — delete those with your file manager, like any
   other files.
 - **Cookies and site data:** the app currently has no button to clear the
