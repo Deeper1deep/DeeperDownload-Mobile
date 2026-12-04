@@ -29,7 +29,7 @@ class QualityOptionsTest {
         assertEquals("720p", streamQualityLabel(720, 0, 2_500_000, "video/mp4", "mp4", isAudioOnly = false))
         assertEquals("160 kbps · M4A", streamQualityLabel(0, 0, 160_000, "audio/mp4", "m4a", isAudioOnly = true))
         assertEquals("OPUS", streamQualityLabel(0, 0, 0, "audio/opus", "opus", isAudioOnly = true))
-        assertEquals("", streamQualityLabel(0, 0, 400, "audio/mp4", "m4a", isAudioOnly = true))
+        assertEquals("M4A", streamQualityLabel(0, 0, 400, "audio/mp4", "m4a", isAudioOnly = true))
         assertEquals("", streamQualityLabel(0, 0, 0, null, null, isAudioOnly = false))
     }
 
