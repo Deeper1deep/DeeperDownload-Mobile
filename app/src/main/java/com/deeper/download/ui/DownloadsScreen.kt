@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
@@ -124,6 +125,7 @@ fun DownloadsScreen(
     snackbar: SnackbarHostState,
     onAddLink: () -> Unit,
     onOpenDetails: (Long) -> Unit,
+    onOpenFiles: () -> Unit = {},
     torrentVm: TorrentViewModel = viewModel(),
 ) {
     val all by vm.items.collectAsStateWithLifecycle()
@@ -230,6 +232,7 @@ fun DownloadsScreen(
                 onResumeAll = vm::resumeAll,
                 onExportLinks = { export(all, json = false) },
                 onExportJson = { export(all, json = true) },
+                onOpenFiles = onOpenFiles,
             )
         }
 
@@ -379,6 +382,7 @@ private fun TopHeader(
     onResumeAll: () -> Unit,
     onExportLinks: () -> Unit,
     onExportJson: () -> Unit,
+    onOpenFiles: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val c = Deeper.colors
@@ -415,6 +419,11 @@ private fun TopHeader(
                         text = { Text(stringResource(R.string.menu_export_json)) },
                         leadingIcon = { Icon(Icons.Rounded.Share, null) },
                         onClick = { menu = false; onExportJson() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_file_manager)) },
+                        leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
+                        onClick = { menu = false; onOpenFiles() },
                     )
                 }
             }
