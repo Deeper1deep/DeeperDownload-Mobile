@@ -49,7 +49,7 @@ class SheetRoutingTest {
     fun dashManifestRoutesToTheStreamPath() {
         // D11: an .mpd routes to the stream path; the view model then reports it distinctly
         // (DashUnsupported) instead of downloading DASH.
-        assertEquals(SheetRoute.STREAM, SheetRouting.route("https://example.com/watch", "https://cdn.example.com/v/manifest.mpd", false))
+        assertEquals(SheetRoute.STREAM, SheetRouting.route("https://example.com/watch", "https://cdn.example.com/v/manifest.mpd", true))
     }
 
     @Test
