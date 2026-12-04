@@ -226,12 +226,38 @@ fun BrowserScreen(
                     )
                 }
                 if (controller.url.isEmpty() && !controller.loading) {
-                    Box(Modifier.fillMaxSize().background(c.background)) {
-                        EmptyState(
-                            title = stringResource(R.string.browser_start_title),
-                            body = stringResource(R.string.browser_start_body),
-                            action = { QuickLinksSection(onOpen = { url -> controller.load(url) }) },
-                        )
+                    val homeEnabled by vm.protection.enabled.collectAsStateWithLifecycle()
+                    val homeTotals by vm.protection.totals.collectAsStateWithLifecycle()
+                    Column(Modifier.fillMaxSize().background(c.background)) {
+                        AppHeader(title = stringResource(R.string.nav_browser))
+                        Panel(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable { showProtection = true }) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Shield, null, tint = if (homeEnabled) c.secondary else c.textMuted, modifier = Modifier.size(28.dp))
+                                    Spacer(Modifier.size(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.protection_title), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+                                        Text(
+                                            stringResource(if (homeEnabled) R.string.protection_on else R.string.protection_off),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (homeEnabled) c.secondary else c.textSecondary,
+                                        )
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Counter(R.string.protection_ads, homeTotals.ads)
+                                    Counter(R.string.protection_trackers, homeTotals.trackers)
+                                    Counter(R.string.protection_popups, homeTotals.popups)
+                                }
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            EmptyState(
+                                title = stringResource(R.string.browser_start_title),
+                                body = stringResource(R.string.browser_start_body),
+                                action = { QuickLinksSection(onOpen = { url -> controller.load(url) }) },
+                            )
+                        }
                     }
                 } else if (controller.failed) {
                     Box(Modifier.fillMaxSize().background(c.background)) {
