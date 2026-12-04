@@ -271,31 +271,20 @@ private fun torrentMetaLine(item: TorrentItem, peersText: String?): String {
 @Composable
 fun TorrentRemoveDialog(item: TorrentItem, onDismiss: () -> Unit, onConfirm: (Boolean) -> Unit) {
     val completed = item.record.phase == TorrentPhase.COMPLETED
-    var deleteExported by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.torrent_remove_title)) },
-        text = {
-            Column {
-                Text(stringResource(if (completed) R.string.torrent_remove_body_done else R.string.torrent_remove_body_active))
-                if (completed) {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { deleteExported = !deleteExported }.padding(top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = deleteExported, onCheckedChange = { deleteExported = it })
-                        Text(stringResource(R.string.torrent_delete_exported), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        },
+        text = { Text(stringResource(if (completed) R.string.torrent_remove_body_done else R.string.torrent_remove_body_active)) },
         confirmButton = {
-            TextButton(onClick = { onConfirm(deleteExported && completed) }) {
-                Text(stringResource(R.string.action_delete), color = Deeper.colors.error)
+            Column(horizontalAlignment = Alignment.End) {
+                if (completed) {
+                    TextButton(onClick = { onConfirm(false) }) { Text(stringResource(R.string.torrent_remove_task_only)) }
+                }
+                TextButton(onClick = { onConfirm(completed) }) {
+                    Text(stringResource(R.string.torrent_remove_with_files), color = Deeper.colors.error)
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.delete_keep)) }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }
