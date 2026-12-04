@@ -99,6 +99,9 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Compatibility APIs for the device's WebView (profiles, renderer monitoring, navigation).
+    // This is a client library: it does NOT contain or update the Chromium engine, which the device provides.
+    implementation("androidx.webkit:webkit:1.18.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // YouTube extraction: NewPipe Extractor v0.27.1 (GPL-3.0, same licence as
     // this app — see THIRD_PARTY_NOTICES.md). Via JitPack; see settings.gradle.kts.
