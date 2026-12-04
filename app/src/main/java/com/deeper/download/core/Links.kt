@@ -86,7 +86,15 @@ fun extractAllSharedLinks(text: String): List<String> {
 }
 
 /** Turns a link found inside a document (possibly relative) into a full web address. */
-fun resolveUrl(base: String, ref: String, inheritQuery: Boolean = false): String? = try {
+fun resolveUrl(base: String, ref: String, inheritQuery: Boolean = false): String? {
+    return try {
+        resolveUrlUnsafe(base, ref, inheritQuery)
+    } catch (e: Exception) {
+        null
+    }
+}
+
+private fun resolveUrlUnsafe(base: String, ref: String, inheritQuery: Boolean): String? {
     val baseUri = java.net.URI(base)
     val resolved = baseUri.resolve(ref.trim())
     val result = resolved.toString().takeIf { it.startsWith("http") } ?: return null
@@ -104,9 +112,7 @@ fun resolveUrl(base: String, ref: String, inheritQuery: Boolean = false): String
     if (trimmed.startsWith("//")) return result
     if (SCHEME_REGEX.containsMatchIn(trimmed)) return result
     val hash = result.indexOf('#')
-    if (hash >= 0) result.substring(0, hash) + "?$baseQuery" + result.substring(hash) else "$result?$baseQuery"
-} catch (e: Exception) {
-    null
+    return if (hash >= 0) result.substring(0, hash) + "?$baseQuery" + result.substring(hash) else "$result?$baseQuery"
 }
 
 private val SCHEME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:")
