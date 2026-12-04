@@ -56,18 +56,21 @@ class DeeperApp : Application() {
         diagnostics = com.deeper.download.platform.Diagnostics(this)
         diagnostics.installCrashHandler()
         notifier = Notifier(this)
+        // The real mobile User-Agent of the installed WebView provider; downloads and the browser share it.
+        runCatching { android.webkit.WebSettings.getDefaultUserAgent(this) }
+            .getOrNull()?.takeIf { it.isNotBlank() }?.let { Http.userAgent = it }
+        webUserAgent = Http.userAgent
         // Sends the browser's cookies for each address the app requests, redirects included, and only to that address.
-        httpClient = Http.newClient().newBuilder().addNetworkInterceptor { chain ->
-            val request = chain.request()
-            val cookie = if (request.header("Cookie") == null) {
-                runCatching { CookieManager.getInstance().getCookie(request.url.toString()) }.getOrNull()
-            } else {
-                null
-            }
-            chain.proceed(if (cookie.isNullOrEmpty()) request else request.newBuilder().header("Cookie", cookie).build())
-        }.build()
+        httpClient = Http.newClient().newBuilder()
+            .addNetworkInterceptor(com.deeper.download.engine.cookieInterceptor { CookieManager.getInstance().getCookie(it) })
+            .build()
         protection = ProtectionManager(this, httpClient, appScope)
+        // Remote WebView debugging only in debuggable builds.
+        android.webkit.WebView.setWebContentsDebuggingEnabled(
+            applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0,
+        )
         protection.start()
+        com.deeper.download.browser.PrivateSession.sweepLeftovers()
         val partDir = File(getExternalFilesDir(null) ?: filesDir, "progress")
         engine = DownloadEngine(
             settings = settings,
@@ -77,7 +80,10 @@ class DeeperApp : Application() {
             store = DownloadStore(File(filesDir, "downloads.json")),
             metaDir = partDir,
             startService = { DownloadService.start(this) },
-            headersFor = { item: DownloadItem -> RequestHeaders.build(item.referer, webUserAgent) },
+            headersFor = { item: DownloadItem ->
+                RequestHeaders.build(item.referer, webUserAgent) +
+                    if (item.isPrivate) mapOf(Http.NO_COOKIES_HEADER to "1") else emptyMap()
+            },
             wake = ScheduleAlarm(this)::arm,
             client = httpClient,
         )
