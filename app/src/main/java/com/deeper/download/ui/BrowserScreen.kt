@@ -153,6 +153,7 @@ import com.deeper.download.core.groupMediaByTab
 import com.deeper.download.core.mediaGroupFor
 import com.deeper.download.core.qualityLabel
 import com.deeper.download.core.qualitySizeText
+import com.deeper.download.core.streamQualityLabel
 import com.deeper.download.core.QUICK_LINKS
 import com.deeper.download.core.QuickLink
 import com.deeper.download.core.QuickLinkBrand
@@ -863,11 +864,16 @@ private fun kindLabel(kind: MediaKind): String = stringResource(
 /** The media sheet's filter chips: every item falls into exactly one. */
 private enum class MediaChip { ALL, VIDEO, AUDIO, IMAGE, OTHER }
 
-private fun DetectedMedia.chipKind(): MediaChip = when (kind) {
-    MediaKind.VIDEO, MediaKind.STREAM -> MediaChip.VIDEO
-    MediaKind.AUDIO -> MediaChip.AUDIO
-    MediaKind.IMAGE -> MediaChip.IMAGE
-    MediaKind.FILE -> MediaChip.OTHER
+private fun DetectedMedia.chipKind(info: MediaInfo? = null): MediaChip = when {
+    // A resolved stream whose every variant is sound-only is Audio,
+    // even when the entry arrived as VIDEO (a YouTube page entry).
+    info is MediaInfo.Stream && info.audioOnly -> MediaChip.AUDIO
+    else -> when (kind) {
+        MediaKind.VIDEO, MediaKind.STREAM -> MediaChip.VIDEO
+        MediaKind.AUDIO -> MediaChip.AUDIO
+        MediaKind.IMAGE -> MediaChip.IMAGE
+        MediaKind.FILE -> MediaChip.OTHER
+    }
 }
 
 private val mediaChipOptions = listOf(
@@ -891,8 +897,8 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
     var chip by remember { mutableStateOf(MediaChip.ALL) }
     var preview by remember { mutableStateOf<DetectedMedia?>(null) }
     // A chip whose items vanished (after a refresh or a clear) falls back to All.
-    val effectiveChip = if (chip != MediaChip.ALL && items.none { it.chipKind() == chip }) MediaChip.ALL else chip
-    val visible = if (effectiveChip == MediaChip.ALL) items else items.filter { it.chipKind() == effectiveChip }
+    val effectiveChip = if (chip != MediaChip.ALL && items.none { it.chipKind(infos[it.url]) == chip }) MediaChip.ALL else chip
+    val visible = if (effectiveChip == MediaChip.ALL) items else items.filter { it.chipKind(infos[it.url]) == effectiveChip }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
@@ -928,7 +934,7 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                     modifier = Modifier.padding(vertical = 2.dp),
                 ) {
                     items(mediaChipOptions, key = { it.first.name }) { (chipKind, label) ->
-                        val count = if (chipKind == MediaChip.ALL) items.size else items.count { it.chipKind() == chipKind }
+                        val count = if (chipKind == MediaChip.ALL) items.size else items.count { it.chipKind(infos[it.url]) == chipKind }
                         FilterChip(
                             selected = effectiveChip == chipKind,
                             onClick = { chip = chipKind },
@@ -990,10 +996,24 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
         ) {
             MediaThumbnail(media, vm)
             Column(Modifier.weight(1f)) {
-                val name = (info as? MediaInfo.File)?.candidate?.fileName ?: media.label
+                // The row name is the filename the download would get,
+                // from the one shared function (defaultFileName): the
+                // extractor title for a YouTube video, never the host
+                // or a thumbnail filename. While unresolved, the
+                // collector label is shown instead.
+                val name = when (info) {
+                    is MediaInfo.Stream, is MediaInfo.File -> vm.defaultFileName(media)
+                        ?: (info as? MediaInfo.File)?.candidate?.fileName
+                        ?: media.label
+                    else -> media.label
+                }
                 Text(name, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val parts = ArrayList<String>()
-                parts += kindLabel(media.kind)
+                // A stream whose every variant is sound-only is an
+                // Audio entry, not a Video one — even when the page
+                // entry arrived as VIDEO.
+                val displayKind = if (info is MediaInfo.Stream && info.audioOnly) MediaKind.AUDIO else media.kind
+                parts += kindLabel(displayKind)
                 val container = extensionOf(media.url)
                 if (container.isNotEmpty()) parts += container.uppercase()
                 if (media.height > 0) parts += "${media.height}p"
@@ -1058,8 +1078,23 @@ private fun VariantRow(media: DetectedMedia, variant: StreamVariant, vm: Browser
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
+                // Honest quality labels: genuine resolution + frame rate
+                // for video, genuine bitrate + format for audio. A
+                // sound-only variant is marked Audio, never shown as a
+                // video quality. Unreliable bitrates/sizes are omitted
+                // by the shared label/size rules, never fabricated.
+                val qualityText = streamQualityLabel(
+                    variant.height, variant.fps, variant.bandwidth,
+                    variant.mimeType, variant.extension, variant.isAudioOnly,
+                ).ifBlank { variant.label }
+                val titleText = when {
+                    variant.isAudioOnly && qualityText.isNotBlank() -> "${kindLabel(MediaKind.AUDIO)} · $qualityText"
+                    variant.isAudioOnly -> kindLabel(MediaKind.AUDIO)
+                    qualityText.isNotBlank() -> qualityText
+                    else -> kindLabel(media.kind)
+                }
                 Text(
-                    qualityLabel(variant.height, variant.bandwidth).ifBlank { variant.label }.ifBlank { kindLabel(media.kind) },
+                    titleText,
                     style = MaterialTheme.typography.titleMedium.merge(NumberStyle),
                     color = c.textPrimary,
                 )
@@ -1120,9 +1155,19 @@ private fun FilenameEditor(
             modifier = Modifier.fillMaxWidth(),
         )
         val corrected = if (text.isNotBlank()) vm.correctedNameFor(media, variant, text) else null
-        if (corrected != null && corrected != text.trim()) {
+        // The name the file would actually be saved as, including the
+        // destination folder's duplicate numbering when it applies, so
+        // a `(1)` is shown before the download starts — computed with
+        // the same saver rule the download path uses.
+        var savedPreview by remember(media.url, variant?.url) { mutableStateOf<String?>(null) }
+        LaunchedEffect(media.url, variant?.url, text) {
+            savedPreview = vm.previewSavedName(media, variant, text.takeIf { it.isNotBlank() })
+        }
+        val shownName = savedPreview?.takeIf { it != text.trim() }
+            ?: corrected?.takeIf { it != text.trim() }
+        if (shownName != null) {
             Text(
-                stringResource(R.string.filename_corrected, corrected),
+                stringResource(R.string.filename_corrected, shownName),
                 style = MaterialTheme.typography.bodySmall,
                 color = c.textSecondary,
             )
@@ -1276,7 +1321,7 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
     val c = Deeper.colors
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(media.label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        title = { Text(((if (info is MediaInfo.Stream || info is MediaInfo.File) vm.defaultFileName(media) else null) ?: media.label), maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (media.kind) {
@@ -1313,7 +1358,8 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
                     // or show the unavailable note when there is no resolved variant.
                     val route = SheetRouting.route(pageUrl, media.url, media.kind == MediaKind.STREAM)
                     val previewUrl = if (route == SheetRoute.YOUTUBE_PAGE) {
-                        (info as? MediaInfo.Stream)?.variants?.firstOrNull { !it.separateAudio }?.url
+                        val downloadable = (info as? MediaInfo.Stream)?.variants?.filterNot { it.separateAudio }.orEmpty()
+                        (downloadable.firstOrNull { !it.isAudioOnly } ?: downloadable.firstOrNull())?.url
                     } else {
                         media.url
                     }
@@ -1357,7 +1403,12 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
             }
                 // P3: the confirm path edits the filename too, with the same
                 // draft the sheet rows use; the confirm button passes it in.
-                val dialogVariant = (info as? MediaInfo.Stream)?.variants?.firstOrNull()?.takeIf { !it.separateAudio }
+                // The dialog's variant is the default video variant (first
+                // combined), falling back to the first downloadable
+                // variant for a sound-only entry — never an audio-only
+                // stream as the default of a video download.
+                val dialogVariants = (info as? MediaInfo.Stream)?.variants?.filterNot { it.separateAudio }.orEmpty()
+                val dialogVariant = dialogVariants.firstOrNull { !it.isAudioOnly } ?: dialogVariants.firstOrNull()
                 if (info is MediaInfo.File || dialogVariant != null) {
                     FilenameEditor(media, dialogVariant, vm, onAdded, showDownloadButton = false)
                 }
@@ -1367,7 +1418,8 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
             when (info) {
                 is MediaInfo.File -> Button(onClick = { if (vm.download(media, nameOverride = vm.nameDraft(fileNameDraftKey(media.url, null)))) onAdded() }) { Text(stringResource(R.string.media_download)) }
                 is MediaInfo.Stream -> {
-                    val best = info.variants.firstOrNull()
+                    val downloadable = info.variants.filterNot { it.separateAudio }
+                    val best = downloadable.firstOrNull { !it.isAudioOnly } ?: downloadable.firstOrNull()
                     if (best != null) {
                         Button(onClick = { if (vm.download(media, best, vm.nameDraft(fileNameDraftKey(media.url, best.url)))) onAdded() }) { Text(stringResource(R.string.media_download)) }
                     }
