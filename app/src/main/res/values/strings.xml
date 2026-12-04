@@ -91,6 +91,11 @@
     <string name="delete_also_file">حذف الملف أيضًا</string>
     <string name="error_link_expired">انتهت صلاحية الرابط — احصل على رابط جديد من الموقع</string>
     <string name="error_wifi_only">محظور بسبب إعداد الواي فاي فقط</string>
+    <string name="error_sign_in_required">هذا الملف يحتاج تسجيل دخول — سجّل الدخول في المتصفح ثم أعد المحاولة</string>
+    <string name="error_http_refused" formatted="true">رفض الخادم الطلب (الرمز %1$d) — قد يحتاج الرابط إلى تحديث من صفحة المتصفح أو إلى تسجيل دخول</string>
+    <string name="error_tls">تعذّر الاتصال الآمن بالخادم. تحقّق من التاريخ والوقت والشبكة ثم أعد المحاولة.</string>
+    <string name="error_dns">تعذّر الوصول إلى عنوان الخادم. تحقّق من الاتصال ثم أعد المحاولة.</string>
+    <string name="error_timeout">انتهت مهلة الاتصال بالخادم. أعد المحاولة.</string>
     <string name="add_title">إضافة تنزيل</string>
     <string name="add_url_label">رابط الملف أو الصفحة</string>
     <string name="add_paste">لصق</string>

@@ -86,8 +86,27 @@ fun extractAllSharedLinks(text: String): List<String> {
 }
 
 /** Turns a link found inside a document (possibly relative) into a full web address. */
-fun resolveUrl(base: String, ref: String): String? = try {
-    java.net.URI(base).resolve(ref.trim()).toString().takeIf { it.startsWith("http") }
+fun resolveUrl(base: String, ref: String, inheritQuery: Boolean = false): String? = try {
+    val baseUri = java.net.URI(base)
+    val resolved = baseUri.resolve(ref.trim())
+    val result = resolved.toString().takeIf { it.startsWith("http") } ?: return null
+    if (!inheritQuery) return result
+    // Playlist-scoped query inheritance (D01): a relative reference with
+    // no query of its own inherits the parent playlist URL's query, so a
+    // signed master URL keeps authorising its relative variants, segments
+    // and keys. The child's own query always wins, params are never merged
+    // or rebuilt, and nothing crosses hosts: absolute references (a scheme,
+    // or a scheme-relative `//host` reference) never inherit.
+    if (resolved.query != null) return result
+    val baseQuery = baseUri.query ?: return result
+    if (resolved.host != baseUri.host) return result
+    val trimmed = ref.trim()
+    if (trimmed.startsWith("//")) return result
+    if (SCHEME_REGEX.containsMatchIn(trimmed)) return result
+    val hash = result.indexOf('#')
+    if (hash >= 0) result.substring(0, hash) + "?$baseQuery" + result.substring(hash) else "$result?$baseQuery"
 } catch (e: Exception) {
     null
 }
+
+private val SCHEME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:")

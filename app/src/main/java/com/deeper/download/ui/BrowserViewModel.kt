@@ -57,6 +57,7 @@ import com.deeper.download.engine.Io
 import com.deeper.download.engine.LinkAnalyzer
 import com.deeper.download.engine.NewPipeYouTubeSource
 import com.deeper.download.engine.YouTubeUnavailableException
+import com.deeper.download.engine.fetchBounded
 import com.deeper.download.platform.BrowserMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -521,8 +522,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun resolveFile(media: DetectedMedia): MediaInfo {
         val snapshot = context()
-        val headers = snapshot.toHeaders()
-        return MediaInfo.File(analyzer.analyze(media.url, headers).candidates.first())
+        return MediaInfo.File(analyzer.analyze(media.url, snapshot).candidates.first())
     }
 
     /**
@@ -541,7 +541,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         // whatever form the entry arrived in (a WebView URL carrying
         // playlist/index parameters, an embed, a Shorts address).
         val canonicalUrl = YoutubeUrls.videoId(media.url)?.let { YoutubeUrls.canonicalWatchUrl(it) } ?: media.url
-        val video = withContext(Io.dispatcher) { youTube.fetch(canonicalUrl) }
+        val video = youTube.fetchBounded(canonicalUrl)
         if (video.isLive) return MediaInfo.StreamUnsupported
         val options = YouTubeFormats.options(video)
         val variants = options.map { option ->

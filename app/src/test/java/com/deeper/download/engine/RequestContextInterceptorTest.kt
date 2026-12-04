@@ -170,6 +170,73 @@ class RequestContextInterceptorTest {
         assertEquals("https://page.example.com", result.header("Referer"))
     }
 
+    @Test
+    fun scopedDownloadCookiesMergeWithWebViewCookiesOnHttpsOnly() {
+        val store = com.deeper.download.core.ScopedCookieStore()
+        store.storeFrom(
+            "https://cdn.example.com/master.m3u8",
+            listOf("sess=captured; Path=/; Secure", "shared=scoped; Path=/"),
+        )
+        val context = RequestContext(
+            "https://page.example.com/watch",
+            "Tag-UA",
+            scopedCookies = store,
+        )
+        val https = RequestContextInterceptor.applyContext(
+            tagged("https://cdn.example.com/seg0.ts", context),
+            snapshot = null,
+            cookieSource = CookieSource { "web=1; shared=web" },
+        )
+        // Both sources reach the hop; the download's own capture wins a name collision.
+        assertEquals("web=1; shared=scoped; sess=captured", https.header("Cookie"))
+        val http = RequestContextInterceptor.applyContext(
+            Request.Builder().url("http://cdn.example.com/seg0.ts")
+                .tag(RequestContext::class.java, context).build(),
+            snapshot = null,
+            cookieSource = CookieSource { "web=1" },
+        )
+        assertNull("scoped cookies never travel over cleartext", http.header("Cookie"))
+    }
+
+    @Test
+    fun scopedCookiesOfOneDownloadNeverReachAnotherDownloadsHop() {
+        val storeA = com.deeper.download.core.ScopedCookieStore()
+        storeA.storeFrom("https://cdn.example.com/master.m3u8", listOf("a=1; Path=/"))
+        val storeB = com.deeper.download.core.ScopedCookieStore()
+        val contextB = RequestContext("https://page.example.com/watch", "Tag-UA", scopedCookies = storeB)
+        val result = RequestContextInterceptor.applyContext(
+            tagged("https://cdn.example.com/seg0.ts", contextB),
+            snapshot = null,
+            cookieSource = CookieSource { null },
+        )
+        assertNull(result.header("Cookie"))
+    }
+
+    @Test
+    fun mergeCookieHeadersLetsTheSecondWinNameCollisions() {
+        assertEquals("a=1; b=2", RequestContextInterceptor.mergeCookieHeaders("a=1", "b=2"))
+        assertEquals("a=scoped", RequestContextInterceptor.mergeCookieHeaders("a=web", "a=scoped"))
+        assertEquals("a=1", RequestContextInterceptor.mergeCookieHeaders("a=1", null))
+        assertEquals("a=1", RequestContextInterceptor.mergeCookieHeaders(null, "a=1"))
+        assertNull(RequestContextInterceptor.mergeCookieHeaders(null, null))
+    }
+
+    @Test
+    fun preserveCallerRefererKeepsTheExtractorRefererVerbatim() {
+        val context = RequestContext(
+            pageUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            userAgent = "Context-UA",
+            sendOrigin = false,
+            preserveCallerReferer = true,
+        )
+        val request = tagged("https://www.youtube.com/youtubei/v1/player", context)
+            .newBuilder().header("Referer", "https://extractor.example/referer").build()
+        val result = RequestContextInterceptor.applyContext(request, snapshot = null, cookieSource = null)
+        assertEquals("https://extractor.example/referer", result.header("Referer"))
+        assertNull(result.header("Origin"))
+        assertEquals("Context-UA", result.header("User-Agent"))
+    }
+
     // ---- The network interceptor really runs per redirect hop ----
 
     private lateinit var first: MockWebServer

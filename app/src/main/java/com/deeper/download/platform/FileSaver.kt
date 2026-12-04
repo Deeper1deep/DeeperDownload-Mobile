@@ -100,6 +100,19 @@ class FileSaver(private val context: Context) {
         -1
     }
 
+    /**
+     * Usable bytes on the volume downloads are written to, or -1 when it
+     * cannot be known (D26 preflight). Best-effort only: MediaStore and
+     * user-chosen-folder volumes may sit on a different volume than the
+     * app's external files directory, so callers must skip the check on
+     * -1 rather than block the download. P3 finalises the per-backend
+     * query; this is the engine call site's minimal API.
+     */
+    fun freeSpaceBytes(): Long = runCatching {
+        val dir = context.getExternalFilesDir(null) ?: context.filesDir
+        dir.usableSpace
+    }.getOrDefault(-1)
+
     /** Makes a finished download visible to the user and to other apps. */
     fun finish(ref: String, fileName: String, mime: String?): Saved {
         val mimeType = mime?.takeIf { it.isNotBlank() && it != "application/octet-stream" }

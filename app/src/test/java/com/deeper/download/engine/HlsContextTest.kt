@@ -40,6 +40,7 @@ class HlsContextTest {
 
     @Volatile private var encrypted = false
     @Volatile private var masterStatus = 200
+    @Volatile private var masterFailuresLeft = 0
 
     private lateinit var web: MockWebServer
 
@@ -55,7 +56,10 @@ class HlsContextTest {
                     val path = request.path.orEmpty()
                     return when {
                         path == "/master.m3u8" -> {
-                            if (masterStatus != 200) MockResponse().setResponseCode(masterStatus)
+                            if (masterFailuresLeft > 0) {
+                                masterFailuresLeft--
+                                MockResponse().setResponseCode(503)
+                            } else if (masterStatus != 200) MockResponse().setResponseCode(masterStatus)
                             else MockResponse().setBody(
                                 "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=640x360\nlow.m3u8\n" +
                                     "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720\nhigh.m3u8\n",
@@ -156,5 +160,70 @@ class HlsContextTest {
         assertTrue("got $error", error is SegmentedDownloader.HttpStatusException)
         assertEquals(403, (error as SegmentedDownloader.HttpStatusException).code)
         assertEquals("a 403 must not be retried", 1, seen.count { it.path == "/master.m3u8" })
+    }
+
+    @Test
+    fun master503IsRetriedWithBackoffUntilItSucceeds() = runBlocking {
+        masterFailuresLeft = 2
+        downloader().download(params()) { _, _, _ -> }
+        assertArrayEquals(pieces[0] + pieces[1], part.readBytes())
+        assertEquals("two 503s then one success", 3, seen.count { it.path == "/master.m3u8" })
+    }
+
+    @Test
+    fun redirectMasterResolvesRelativesAgainstTheEffectiveUrl() = runBlocking {
+        val secondSeen = CopyOnWriteArrayList<RecordedRequest>()
+        val second = MockWebServer().apply {
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    secondSeen += request
+                    return when (request.path) {
+                        "/cdn/master.m3u8" -> MockResponse().setBody(
+                            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=640x360\nv.m3u8\n",
+                        )
+                        "/cdn/v.m3u8" -> MockResponse().setBody(
+                            "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\ns0.ts\n#EXT-X-ENDLIST\n",
+                        )
+                        "/cdn/s0.ts" -> MockResponse().setBody(Buffer().write(pieces[0]))
+                        else -> MockResponse().setResponseCode(404)
+                    }
+                }
+            }
+            start()
+        }
+        try {
+            val redirecting = MockWebServer().apply {
+                dispatcher = object : Dispatcher() {
+                    override fun dispatch(request: RecordedRequest): MockResponse {
+                        seen += request
+                        return MockResponse().setResponseCode(302)
+                            .addHeader("Location", second.url("/cdn/master.m3u8").toString())
+                    }
+                }
+                start()
+            }
+            try {
+                val redirectParams = HlsDownloader.Params(
+                    playlistUrl = redirecting.url("/master.m3u8").toString(),
+                    target = { FileTarget.open(part) },
+                    meta = metaFile,
+                    connections = 2,
+                    context = RequestContext(pageUrl = web.url("/watch").toString(), userAgent = "Tag-UA"),
+                )
+                downloader().download(redirectParams) { _, _, _ -> }
+                assertArrayEquals(pieces[0], part.readBytes())
+                // The variant and segment were resolved against the
+                // redirect target, never against the original URL.
+                assertTrue("variant fetched from the redirect target", secondSeen.any { it.path == "/cdn/v.m3u8" })
+                assertTrue("segment fetched from the redirect target", secondSeen.any { it.path == "/cdn/s0.ts" })
+                assertTrue("no variant request hit the redirecting server", seen.none { it.path == "/v.m3u8" })
+                val variantRequest = secondSeen.first { it.path == "/cdn/v.m3u8" }
+                assertEquals(second.url("/cdn/master.m3u8").toString(), variantRequest.getHeader("Referer"))
+            } finally {
+                redirecting.shutdown()
+            }
+        } finally {
+            second.shutdown()
+        }
     }
 }

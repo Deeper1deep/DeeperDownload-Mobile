@@ -107,6 +107,32 @@ class NewPipeDownloaderTest {
     }
 
     @Test
+    fun extractorSetRefererIsPreservedButScopedUaAppliesWhenExtractorSetNone() {
+        val scoped = RequestContext(
+            pageUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            userAgent = "Context-UA",
+            sendOrigin = false,
+        )
+        val headers = mapOf("Referer" to listOf("https://extractor.example/referer"))
+        ExtractorContext.runWith(scoped) {
+            downloader.execute(extractorRequest(youtubeUrl("/youtubei/v1/player"), headers))
+        }
+        val recorded = seen.single()
+        assertEquals("https://extractor.example/referer", recorded.getHeader("Referer"))
+        assertEquals("Context-UA", recorded.getHeader("User-Agent"))
+        assertNull(recorded.getHeader("Origin"))
+    }
+
+    @Test
+    fun lookalikeGooglevideoHostGetsNoFallbackReferer() {
+        val url = "http://fakegooglevideo.com:${web.port}/videoplayback?expire=1"
+        downloader.execute(extractorRequest(url))
+        val recorded = seen.single()
+        assertNull("a lookalike host must not get the YouTube fallback", recorded.getHeader("Referer"))
+        assertEquals(Http.USER_AGENT, recorded.getHeader("User-Agent"))
+    }
+
+    @Test
     fun withoutAScopedContextTheRootRefererAndFixedUserAgentApply() {
         downloader.execute(extractorRequest(youtubeUrl("/watch?v=dQw4w9WgXcQ")))
         val recorded = seen.single()

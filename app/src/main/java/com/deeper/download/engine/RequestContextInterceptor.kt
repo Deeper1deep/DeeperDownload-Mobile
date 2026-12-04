@@ -45,11 +45,18 @@ import okhttp3.Response
  *   On a tagged request the header is replaced per hop, so a cookie set for
  *   the first hop's host can never leak onto a redirect target on another
  *   host, and a cookie for an `http://` hop is never sent at all — closing
- *   the cleartext forwarding the old interceptor did. On an untagged
- *   request an explicit `Cookie` header the caller set is preserved (no
- *   caller in this codebase sets one); an untagged `http://` hop still
- *   loses its Cookie header, because the HTTPS-only rule wins over
- *   preserving a header no caller owns.
+ *   the cleartext forwarding the old interceptor did. A tagged request
+ *   also carries the cookies the download itself captured from
+ *   `Set-Cookie` responses ([ScopedCookieStore], merged by name with the
+ *   download's capture winning); those cookies reach only this
+ *   download's chain, never another download, and never an `http://` hop.
+ *   On an untagged request an explicit `Cookie` header the caller set is
+ *   preserved (no caller in this codebase sets one); an untagged
+ *   `http://` hop still loses its Cookie header, because the HTTPS-only
+ *   rule wins over preserving a header no caller owns.
+ * - `Referer` (extractor exception): when the tag says the caller set its
+ *   own Referer (`preserveCallerReferer`), that header is kept verbatim;
+ *   the scoped UA and per-hop cookies still apply.
  *
  * Cookie values are never logged, persisted, or copied anywhere except
  * into the hop's own `Cookie` header. The provider snapshot is `@Volatile`
@@ -112,7 +119,18 @@ class RequestContextInterceptor(
                     chainUrl.scheme == hopUrl.scheme &&
                     chainUrl.host == hopUrl.host &&
                     chainUrl.port == hopUrl.port
-                if (referer != null && chainOrigin != null) {
+                // D19a: the extractor set a Referer of its own and it must
+                // win over the tag's referer. Keep it verbatim; the UA and
+                // cookie rules below still apply (UA from the scoped
+                // context only when the caller set none, cookies per hop).
+                val preservedReferer = if (tag.preserveCallerReferer) request.header("Referer") else null
+                if (preservedReferer != null) {
+                    if (tag.sendOrigin && !sameOrigin && chainOrigin != null) {
+                        builder.header("Origin", chainOrigin)
+                    } else {
+                        builder.removeHeader("Origin")
+                    }
+                } else if (referer != null && chainOrigin != null) {
                     builder.header("Referer", if (sameOrigin) referer else chainOrigin)
                     if (tag.sendOrigin && !sameOrigin) {
                         builder.header("Origin", chainOrigin)
@@ -128,13 +146,49 @@ class RequestContextInterceptor(
             if (!hopUrl.isHttps) {
                 builder.removeHeader("Cookie")
             } else if (tag != null) {
-                val cookie = runCatching { cookieSource?.cookiesFor(hopUrl.toString()) }.getOrNull()
+                val cookie = mergedCookies(cookieSource, tag, hopUrl.toString())
                 if (cookie.isNullOrBlank()) builder.removeHeader("Cookie") else builder.header("Cookie", cookie)
             } else if (withUserAgent.header("Cookie") == null) {
                 val cookie = runCatching { cookieSource?.cookiesFor(hopUrl.toString()) }.getOrNull()
                 if (!cookie.isNullOrBlank()) builder.header("Cookie", cookie)
             }
             return builder.build()
+        }
+
+        /**
+         * The cookies for one hop: the WebView store's cookies for the hop
+         * URL plus the cookies this download captured itself
+         * ([ScopedCookieStore], D04), merged by cookie name with the
+         * download's own capture winning a collision. HTTPS-only is
+         * enforced by both sources and by the caller. Cookie values are
+         * never logged or persisted; they only become this hop's header.
+         */
+        internal fun mergedCookies(
+            cookieSource: CookieSource?,
+            tag: RequestContext,
+            hopUrl: String,
+        ): String? {
+            val webView = runCatching { cookieSource?.cookiesFor(hopUrl) }.getOrNull()
+            val scoped = runCatching { tag.scopedCookies?.cookiesFor(hopUrl) }.getOrNull()
+            return mergeCookieHeaders(webView, scoped)
+        }
+
+        /** Merges two `Cookie` header values by name; [second] wins a name collision. */
+        internal fun mergeCookieHeaders(first: String?, second: String?): String? {
+            if (first.isNullOrBlank()) return second?.takeIf { it.isNotBlank() }
+            if (second.isNullOrBlank()) return first
+            val merged = LinkedHashMap<String, String>()
+            for (header in listOf(first, second)) {
+                for (pair in header.split(';')) {
+                    val trimmed = pair.trim()
+                    if (trimmed.isEmpty()) continue
+                    val eq = trimmed.indexOf('=')
+                    if (eq > 0) merged[trimmed.substring(0, eq).trim()] = trimmed.substring(eq + 1).trim()
+                    else merged[trimmed] = ""
+                }
+            }
+            if (merged.isEmpty()) return null
+            return merged.entries.joinToString("; ") { (name, value) -> "$name=$value" }
         }
     }
 }

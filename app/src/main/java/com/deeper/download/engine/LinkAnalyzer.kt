@@ -16,7 +16,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -68,6 +67,8 @@ class LinkAnalyzer(
     private val client: OkHttpClient,
     /** Replaced by a fake in tests; the default extracts YouTube links with NewPipe Extractor. */
     private val youTube: YouTubeStreamSource = NewPipeYouTubeSource(client),
+    /** Total time allowed for one extraction before it is abandoned (D35). */
+    private val extractionTimeoutMs: Long = EXTRACTION_TIMEOUT_MS,
 ) {
 
     private class Probe(
@@ -81,7 +82,19 @@ class LinkAnalyzer(
         val html: String?,
     )
 
-    suspend fun analyze(rawUrl: String, headers: Map<String, String> = emptyMap()): Analysis {
+    suspend fun analyze(rawUrl: String, headers: Map<String, String> = emptyMap()): Analysis =
+        analyze(rawUrl, if (headers.isEmpty()) null else RequestContext.fromHeaders(headers))
+
+    /**
+     * Looks at a link with a real [RequestContext] (D33): the probe tag
+     * carries the caller's incognito flag, `sendOrigin` choice and page
+     * URL intact, instead of rebuilding them lossily from a header map.
+     * Pass an explicit context with `pageUrl = null` for a no-page
+     * context (Add-Link), so probes never inherit a page they did not
+     * come from. A null context means "no page context at all" (the
+     * interceptor then applies only the snapshot UA).
+     */
+    suspend fun analyze(rawUrl: String, context: RequestContext?): Analysis {
         val url = rawUrl.trim()
         if (!isValidLink(url) || url.toHttpUrlOrNull() == null) {
             throw AnalysisException(AnalysisException.Kind.INVALID_LINK)
@@ -91,7 +104,7 @@ class LinkAnalyzer(
         // before probing anything.
         if (YoutubeUrls.isYouTubeVideoUrl(url)) return analyzeYouTube(url)
         if (YoutubeUrls.isPlaylistOnlyUrl(url)) throw AnalysisException(AnalysisException.Kind.PLAYLIST)
-        val first = probe(url, readHtml = true, headers = headers)
+        val first = probe(url, readHtml = true, context = context)
         if (!first.isHtml) {
             if (isStream(first.mime, first.url)) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
             return Analysis(url, null, listOf(toCandidate(first, null)), isPage = false)
@@ -99,7 +112,7 @@ class LinkAnalyzer(
 
         val page = HtmlMedia.parse(first.html.orEmpty(), first.url)
         val probes = coroutineScope {
-            page.urls.take(MAX_PROBES).map { u -> async { safeProbe(u, headers) } }.awaitAll()
+            page.urls.take(MAX_PROBES).map { u -> async { safeProbe(u, context) } }.awaitAll()
         }
         val media = probes.filterNotNull().filter { isDownloadableMedia(it) }
         val titleForName = if (media.size == 1) page.title else null
@@ -133,7 +146,9 @@ class LinkAnalyzer(
         // Referer the download candidates carry.
         val canonicalUrl = YoutubeUrls.videoId(url)?.let { YoutubeUrls.canonicalWatchUrl(it) } ?: url
         val video = try {
-            withContext(Io.dispatcher) { youTube.fetch(canonicalUrl) }
+            // Bounded extraction (D35): a hung extractor call must not
+            // hang the sheet/Add-Link flow past the total timeout.
+            youTube.fetchBounded(canonicalUrl, extractionTimeoutMs)
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
@@ -209,22 +224,25 @@ class LinkAnalyzer(
             mime == "application/octet-stream" || mime == "binary/octet-stream"
     }
 
-    private suspend fun safeProbe(url: String, headers: Map<String, String>): Probe? = try {
-        probe(url, readHtml = false, headers = headers)
+    private suspend fun safeProbe(url: String, context: RequestContext?): Probe? = try {
+        probe(url, readHtml = false, context = context)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         null
     }
 
-    private suspend fun probe(url: String, readHtml: Boolean, headers: Map<String, String>): Probe {
-        // The caller's header map is page context (Referer/User-Agent from
-        // RequestHeaders.build), not literal headers: carry it as a request
-        // tag and let the interceptor derive Referer/Origin/UA/cookies per
-        // hop. Materialising the map on the request would freeze the page
-        // URL as Referer for every redirect hop and CDN host.
+    private suspend fun safeProbe(url: String, headers: Map<String, String>): Probe? =
+        safeProbe(url, if (headers.isEmpty()) null else RequestContext.fromHeaders(headers))
+
+    private suspend fun probe(url: String, readHtml: Boolean, context: RequestContext?): Probe {
+        // A real context is carried as a request tag and the interceptor
+        // derives Referer/Origin/UA/cookies per hop. Materialising a
+        // header map on the request would freeze the page URL as Referer
+        // for every redirect hop and CDN host, and would drop the
+        // incognito flag and sendOrigin choice (D33).
         val builder = Request.Builder().url(url)
-        if (headers.isNotEmpty()) builder.tag(RequestContext::class.java, RequestContext.fromHeaders(headers))
+        if (context != null) builder.tag(RequestContext::class.java, context)
         val request = builder.build()
         try {
             return client.newCall(request).executeCancellable { resp -> readProbe(resp, readHtml) }
@@ -233,6 +251,9 @@ class LinkAnalyzer(
             throw AnalysisException(AnalysisException.Kind.NETWORK, cause = e)
         }
     }
+
+    private suspend fun probe(url: String, readHtml: Boolean, headers: Map<String, String>): Probe =
+        probe(url, readHtml, if (headers.isEmpty()) null else RequestContext.fromHeaders(headers))
 
     private fun readProbe(resp: Response, readHtml: Boolean): Probe {
         if (!resp.isSuccessful) throw AnalysisException(AnalysisException.Kind.HTTP, resp.code)

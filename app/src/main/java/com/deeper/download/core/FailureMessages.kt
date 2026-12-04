@@ -12,6 +12,16 @@ enum class FailureMessage {
     HTTP_ERROR,
     STREAM_ERROR,
     UNKNOWN,
+    /** `http:401`: the server wants the user signed in. Distinct from "link expired": a fresh link will not help. */
+    SIGN_IN_REQUIRED,
+    /** `http:403`: the server refused the request. The link may be fine; the cause is usually a missing Referer/cookie or an expired token — see the diagnostic metadata. */
+    HTTP_REFUSED,
+    /** A TLS/SSL failure (`tls` code), not a generic network failure. */
+    TLS_ERROR,
+    /** The host could not be resolved (`dns` code). */
+    DNS_ERROR,
+    /** The server stopped answering in time (`timeout` code). */
+    TIMEOUT_ERROR,
 }
 
 /** A [FailureMessage] plus the HTTP code when there is one (for the generic HTTP sentence). */
@@ -23,13 +33,16 @@ data class FailureInfo(val message: FailureMessage, val httpCode: Int = 0)
  *
  * - `network` → NO_NETWORK
  * - `storage` → STORAGE_FULL
- * - `http:403` / `http:410` → LINK_EXPIRED (the server refuses or the
- *   link is gone for good — the actionable advice is a fresh link)
+ * - `http:401` → SIGN_IN_REQUIRED (the server wants a signed-in session)
+ * - `http:403` → HTTP_REFUSED (the server refused; not "link expired")
+ * - `http:410` → LINK_EXPIRED (the link is gone for good — the actionable
+ *   advice is a fresh link)
  * - `http:404` → NOT_FOUND
  * - `http:429` → RATE_LIMITED (the engine already retried with backoff)
  * - `http:5xx` → SERVER_ERROR with the code (retried too before giving up)
  * - other `http:N` → HTTP_ERROR with the code
  * - `stream` → STREAM_ERROR
+ * - `tls` → TLS_ERROR, `dns` → DNS_ERROR, `timeout` → TIMEOUT_ERROR
  * - anything else (including null and `incomplete`) → UNKNOWN
  *
  * [wifiOnlyBlocked] wins over every code: when the Wi-Fi-only setting is
@@ -44,10 +57,15 @@ fun failureInfoFor(errorCode: String?, wifiOnlyBlocked: Boolean = false): Failur
         errorCode == "network" -> FailureInfo(FailureMessage.NO_NETWORK)
         errorCode == "storage" -> FailureInfo(FailureMessage.STORAGE_FULL)
         errorCode == "stream" -> FailureInfo(FailureMessage.STREAM_ERROR)
+        errorCode == "tls" -> FailureInfo(FailureMessage.TLS_ERROR)
+        errorCode == "dns" -> FailureInfo(FailureMessage.DNS_ERROR)
+        errorCode == "timeout" -> FailureInfo(FailureMessage.TIMEOUT_ERROR)
         errorCode.startsWith("http:") -> {
             val code = errorCode.removePrefix("http:").toIntOrNull() ?: 0
             when (code) {
-                403, 410 -> FailureInfo(FailureMessage.LINK_EXPIRED, code)
+                401 -> FailureInfo(FailureMessage.SIGN_IN_REQUIRED, code)
+                403 -> FailureInfo(FailureMessage.HTTP_REFUSED, code)
+                410 -> FailureInfo(FailureMessage.LINK_EXPIRED, code)
                 404 -> FailureInfo(FailureMessage.NOT_FOUND, code)
                 429 -> FailureInfo(FailureMessage.RATE_LIMITED, code)
                 in 500..599 -> FailureInfo(FailureMessage.SERVER_ERROR, code)

@@ -102,8 +102,8 @@ import com.deeper.download.core.notificationPermissionAction
 import com.deeper.download.deeperApp
 
 @Composable
-fun errorText(code: String?): String {
-    val info = com.deeper.download.core.failureInfoFor(code)
+fun errorText(code: String?, wifiOnlyBlocked: Boolean = false): String {
+    val info = com.deeper.download.core.failureInfoFor(code, wifiOnlyBlocked = wifiOnlyBlocked)
     return when (info.message) {
         com.deeper.download.core.FailureMessage.NO_NETWORK -> stringResource(R.string.error_network)
         com.deeper.download.core.FailureMessage.STORAGE_FULL -> stringResource(R.string.error_storage)
@@ -114,6 +114,11 @@ fun errorText(code: String?): String {
         com.deeper.download.core.FailureMessage.SERVER_ERROR -> stringResource(R.string.error_server_error, info.httpCode)
         com.deeper.download.core.FailureMessage.HTTP_ERROR -> stringResource(R.string.error_http, info.httpCode)
         com.deeper.download.core.FailureMessage.STREAM_ERROR -> stringResource(R.string.error_stream)
+        com.deeper.download.core.FailureMessage.SIGN_IN_REQUIRED -> stringResource(R.string.error_sign_in_required)
+        com.deeper.download.core.FailureMessage.HTTP_REFUSED -> stringResource(R.string.error_http_refused, info.httpCode)
+        com.deeper.download.core.FailureMessage.TLS_ERROR -> stringResource(R.string.error_tls)
+        com.deeper.download.core.FailureMessage.DNS_ERROR -> stringResource(R.string.error_dns)
+        com.deeper.download.core.FailureMessage.TIMEOUT_ERROR -> stringResource(R.string.error_timeout)
         com.deeper.download.core.FailureMessage.UNKNOWN -> stringResource(R.string.error_unknown)
     }
 }
@@ -748,7 +753,20 @@ private fun DownloadCard(
                 SizeLine(item)
                 StatusLine(item)
                 if (item.status == DownloadStatus.FAILED) {
-                    Text(errorText(item.errorCode), style = MaterialTheme.typography.bodySmall, color = c.error)
+                    Text(
+                        errorText(item.errorCode, wifiOnlyBlocked = item.holdReason != null),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.error,
+                    )
+                    // Diagnostic detail (host + failing stage only, never
+                    // the full URL): the HTTP code is part of the message
+                    // above; this line says where it failed.
+                    item.diagnostics?.let { diagnostics ->
+                        val detail = listOfNotNull(diagnostics.host, diagnostics.stage).joinToString(" · ")
+                        if (detail.isNotEmpty()) {
+                            Text(detail, style = MaterialTheme.typography.bodySmall, color = c.error)
+                        }
+                    }
                 }
             }
             if (!selectionMode) {

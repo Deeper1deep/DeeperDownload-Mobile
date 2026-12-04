@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.deeper.download.deeperApp
 import com.deeper.download.core.FileCategory
+import com.deeper.download.core.RequestContext
 import com.deeper.download.core.isDuplicateDownload
 import com.deeper.download.core.isValidLink
 import com.deeper.download.engine.Analysis
@@ -46,7 +47,8 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
                 val failed = list.filter { it.status == DownloadStatus.FAILED }
                 for (item in failed) {
                     if (item.id !in knownFailed) {
-                        diagnostics.log("download", "FAILED ${item.fileName} — ${item.errorCode ?: "unknown"} — ${item.url}")
+                        val detail = item.diagnostics?.describe()?.takeIf { it.isNotEmpty() }?.let { " — $it" } ?: ""
+                        diagnostics.log("download", "FAILED ${item.fileName} — ${item.errorCode ?: "unknown"}$detail — ${item.url}")
                     }
                 }
                 knownFailed = failed.map { it.id }.toSet()
@@ -170,7 +172,9 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
         _addState.value = AddState.Checking
         analyzeJob = viewModelScope.launch {
             _addState.value = try {
-                AddState.Ready(analyzer.analyze(link))
+                // Add-Link has no page context: pass it explicitly
+                // (pageUrl = null) so probes never inherit a page (D33).
+                AddState.Ready(analyzer.analyze(link, RequestContext(pageUrl = null, userAgent = null)))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AnalysisException) {
@@ -211,7 +215,7 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
             val all = ArrayList<Candidate>()
             for (link in links) {
                 try {
-                    all += analyzer.analyze(link).candidates
+                    all += analyzer.analyze(link, RequestContext(pageUrl = null, userAgent = null)).candidates
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

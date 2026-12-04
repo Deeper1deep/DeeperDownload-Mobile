@@ -33,6 +33,22 @@ data class RequestContext(
      * `Origin` only for cross-origin hops (see the interceptor).
      */
     val sendOrigin: Boolean = true,
+    /**
+     * The per-download store of cookies captured from `Set-Cookie`
+     * responses during this download (see [ScopedCookieStore]). The
+     * interceptor consults it for this chain only; it is never written
+     * into the shared WebView store and never shared with another
+     * download. Null when the request has no scoped download.
+     */
+    val scopedCookies: ScopedCookieStore? = null,
+    /**
+     * True when the caller (the extractor) set a `Referer` of its own and
+     * that header must win over the tag's referer. The interceptor keeps
+     * the caller's Referer verbatim but still applies the scoped UA (only
+     * when the caller set none) and per-hop cookies. False everywhere
+     * else, where the tag's referer rules.
+     */
+    val preserveCallerReferer: Boolean = false,
 ) {
     /** The referrer for the current chain link: the chain URL, fragment stripped, or null. */
     val referer: String? get() = (chainUrl ?: pageUrl)?.trim()?.substringBefore('#')?.takeIf { it.isNotEmpty() }

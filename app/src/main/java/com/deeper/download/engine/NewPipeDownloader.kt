@@ -20,20 +20,24 @@ import java.io.IOException
  *
  * Headers the extractor did set are copied verbatim and never replaced.
  * The video page context comes from [ExtractorContext], set by
- * `NewPipeYouTubeSource.fetch` for the duration of one extraction: when it
- * is present and the extractor set no Referer of its own, the request is
- * *tagged* with it and the interceptor applies the watch URL as Referer
- * and the context UA (when the extractor set no UA of its own) — no
- * `Origin`, because extractor requests are API-style. When the extractor
- * did set a Referer, the request is left untagged so the interceptor
- * preserves the extractor's headers. The downloader itself sets no Referer
- * or User-Agent in the tagged case, so the interceptor is the single writer
- * of those headers and per-hop redirect behaviour stays consistent.
+ * `NewPipeYouTubeSource.fetch` for the duration of one extraction: the
+ * request is always *tagged* with it and the interceptor applies the
+ * watch URL as Referer and the context UA (when the extractor set no UA
+ * of its own) — no `Origin`, because extractor requests are API-style.
+ * When the extractor did set a Referer itself, the tag carries
+ * `preserveCallerReferer`, so the interceptor keeps the extractor's
+ * Referer verbatim ("extractor headers win") while still applying the
+ * scoped UA (only when the extractor set none) and per-hop cookies.
+ * The downloader itself sets no Referer or User-Agent in the tagged
+ * case, so the interceptor is the single writer of those headers and
+ * per-hop redirect behaviour stays consistent.
  *
  * When no scoped context is present (an extraction started without one),
  * the old fallback applies for YouTube addresses only: a Referer of the
  * YouTube root and the fixed browser User-Agent, when the extractor set
- * neither. `Origin` is never set here.
+ * neither. `Origin` is never set here. The fallback host check requires
+ * an exact `googlevideo.com` host or a `.googlevideo.com` suffix, so a
+ * lookalike host such as `fakegooglevideo.com` never gets it.
  */
 internal class NewPipeDownloader(private val client: OkHttpClient) : Downloader() {
 
@@ -44,18 +48,19 @@ internal class NewPipeDownloader(private val client: OkHttpClient) : Downloader(
         val hasUserAgent = headers.keys.any { it.equals("User-Agent", ignoreCase = true) }
         val hasReferer = headers.keys.any { it.equals("Referer", ignoreCase = true) }
         val scoped = ExtractorContext.current
-        if (scoped != null && !hasReferer) {
-            // The extractor set no Referer of its own: tag the request so
-            // the interceptor applies the watch URL as Referer and the
-            // context UA (when the extractor set no UA), with no Origin.
-            builder.tag(RequestContext::class.java, scoped)
-        } else if (scoped == null) {
+        if (scoped != null) {
+            // Always tag with the scoped context, even when the extractor
+            // set a Referer of its own: the tag's preserveCallerReferer
+            // flag tells the interceptor to keep the extractor's Referer
+            // verbatim while still applying the scoped UA (when the
+            // extractor set none) and per-hop cookies (D19a).
+            val tagContext = if (hasReferer) scoped.copy(preserveCallerReferer = true) else scoped
+            builder.tag(RequestContext::class.java, tagContext)
+        } else {
             // No scoped context: the old fallback for YouTube addresses
-            // only. When the extractor did set a Referer, the request is
-            // deliberately left untagged so the interceptor preserves the
-            // extractor's headers and only adds per-URL cookies.
+            // only.
             val host = request.url().toHttpUrlOrNull()?.host
-            if (host != null && (host == "youtube.com" || host.endsWith(".youtube.com") || host.endsWith("googlevideo.com"))) {
+            if (host != null && (host == "youtube.com" || host.endsWith(".youtube.com") || host == "googlevideo.com" || host.endsWith(".googlevideo.com"))) {
                 if (!hasReferer) builder.header("Referer", "https://www.youtube.com/")
             }
             if (!hasUserAgent) builder.header("User-Agent", Http.USER_AGENT)

@@ -10,6 +10,7 @@ import com.deeper.download.core.evaluateSchedule
 import com.deeper.download.core.renamedFileName
 import com.deeper.download.core.wifiHoldApplies
 import com.deeper.download.engine.Candidate
+import com.deeper.download.engine.DownloadDiagnostics
 import com.deeper.download.engine.DownloadEvent
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
@@ -18,6 +19,7 @@ import com.deeper.download.engine.DownloadTarget
 import com.deeper.download.engine.HlsDownloader
 import com.deeper.download.engine.Io
 import com.deeper.download.engine.SegmentedDownloader
+import com.deeper.download.engine.hostOfUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +62,16 @@ class DownloadEngine(
     private val wake: (Long?) -> Unit = {},
     /** The shared HTTP client. Required, with no default: a bare `Http.newClient()` has no browser-session interceptor, and silently using one here used to be the no-cookie trap. */
     client: OkHttpClient,
+    /**
+     * Re-captures a fresher URL for a download whose URL expired (D24,
+     * engine half): called at most once per run when a transfer fails
+     * with 403/410, with the failed item. The browser layer supplies one
+     * that re-scans the originating page; the engine only accepts a
+     * result for the same media (same host + path) and records a
+     * `refreshed` event. Null (the default) keeps today's behaviour:
+     * the failure is terminal for the item. The browser half is P2.
+     */
+    private val refreshUrl: (suspend (DownloadItem) -> String?)? = null,
 ) {
     private class StorageException(cause: Throwable) : IOException(cause)
 
@@ -296,7 +308,7 @@ class DownloadEngine(
 
     private fun launchJob(item: DownloadItem) {
         val event = if (item.downloadedBytes > 0) DownloadEvent.RESUMED else DownloadEvent.STARTED
-        update(item.id) { it.copy(status = DownloadStatus.DOWNLOADING, errorCode = null, holdReason = null).withEvent(event) }
+        update(item.id) { it.copy(status = DownloadStatus.DOWNLOADING, errorCode = null, holdReason = null, diagnostics = null).withEvent(event) }
         startService()
         jobs[item.id] = scope.launch {
             try {
@@ -379,6 +391,7 @@ class DownloadEngine(
 
     private suspend fun run(id: Long) {
         var attempt = 0
+        var refreshedOnce = false
         while (true) {
             try {
                 transfer(id)
@@ -386,7 +399,40 @@ class DownloadEngine(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SegmentedDownloader.HttpStatusException) {
-                fail(id, "http:${e.code}")
+                // An expired signed URL is the most common 403/410: ask
+                // the recapture hook once for a fresher URL for the same
+                // media before failing the item (D24). Anything else, a
+                // second failure, or a rejected refresh fails as before.
+                val refresher = refreshUrl
+                if ((e.code == 403 || e.code == 410) && !refreshedOnce && refresher != null) {
+                    refreshedOnce = true
+                    val current = get(id)
+                    val fresh = try {
+                        if (current != null) refresher(current) else null
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (ex: Exception) {
+                        null
+                    }
+                    if (current != null && fresh != null && fresh != current.url && sameMediaKey(current.url, fresh)) {
+                        update(id) {
+                            it.copy(
+                                url = fresh,
+                                downloadedBytes = 0,
+                                diagnostics = DownloadDiagnostics(
+                                    stage = e.stage,
+                                    host = hostOfUrl(e.requestUrl),
+                                    httpCode = e.code,
+                                    refreshed = true,
+                                ),
+                            ).withEvent(DownloadEvent.REFRESHED)
+                        }
+                        persistNow()
+                        attempt = 0
+                        continue
+                    }
+                }
+                fail(id, "http:${e.code}", diagnosticsFor(e))
                 return
             } catch (e: StorageException) {
                 fail(id, "storage")
@@ -395,8 +441,14 @@ class DownloadEngine(
                 fail(id, "stream")
                 return
             } catch (e: IOException) {
-                if (looksLikeFullDisk(e)) {
+                if (isNoSpaceError(e)) {
                     fail(id, "storage")
+                    return
+                }
+                // TLS, DNS and timeout failures get their own codes
+                // instead of collapsing into "network" (D23).
+                tlsDnsTimeoutCode(e)?.let { code ->
+                    fail(id, code)
                     return
                 }
                 if (!network.online.value) {
@@ -416,6 +468,10 @@ class DownloadEngine(
             }
         }
     }
+
+    /** The diagnostic metadata for an HTTP failure: failing stage and host only, never the full URL. */
+    private fun diagnosticsFor(e: SegmentedDownloader.HttpStatusException): DownloadDiagnostics =
+        DownloadDiagnostics(stage = e.stage, host = hostOfUrl(e.requestUrl), httpCode = e.code)
 
     /** The file this download writes into; created on first use and remembered so a resume reuses it. */
     private fun openTarget(id: Long): DownloadTarget {
@@ -448,9 +504,28 @@ class DownloadEngine(
         val start = get(id) ?: return
         val meta = metaFile(id)
 
+        // The "already assembled" shortcut (D25): length alone is not
+        // trusted. The file must also have no resume data, a validator
+        // recorded from an earlier probe, and that validator must still
+        // match what the server answers today (a cheap re-probe). On any
+        // doubt the download runs normally instead of being marked
+        // complete. HLS items never take this shortcut: their completion
+        // is proven by the segment loop's final validation instead.
         val assembled = !start.isStream && start.targetRef != null && start.totalBytes > 0 &&
-            start.downloadedBytes == start.totalBytes && !meta.exists() && saver.length(start.targetRef) == start.totalBytes
+            start.downloadedBytes == start.totalBytes && !meta.exists() && saver.length(start.targetRef) == start.totalBytes &&
+            start.validator != null && assembledVerified(start)
         if (!assembled) {
+            // Free-space preflight (D26): when the total is known and the
+            // destination volume reports its usable space, refuse before
+            // any network traffic rather than failing part-way. Unknown
+            // space (MediaStore/SAF volumes) skips the check, never blocks.
+            if (start.totalBytes > 0) {
+                val free = runCatching { withContext(Io.dispatcher) { saver.freeSpaceBytes() } }.getOrNull() ?: -1
+                if (free >= 0 && free < start.totalBytes + FREE_SPACE_MARGIN_BYTES) {
+                    fail(id, "storage")
+                    return
+                }
+            }
             val limiter = itemLimiters.getOrPut(id) { RateLimiter(start.speedLimitBps) }
             val limiters = listOf(globalLimiter, limiter)
             val context = contextFor(start)
@@ -484,6 +559,7 @@ class DownloadEngine(
                         connections = start.connections,
                         limiters = limiters,
                         context = context,
+                        preferredVariantUrl = start.url,
                     ),
                     report,
                 )
@@ -532,24 +608,42 @@ class DownloadEngine(
                 savedUri = saved.uri,
                 savedPath = saved.displayPath,
                 errorCode = null,
+                diagnostics = null,
             ).withEvent(DownloadEvent.COMPLETED)
         }
         persistNow()
         get(id)?.let { notifier.completed(it) }
     }
 
-    private fun fail(id: Long, code: String) {
+    /**
+     * Re-probes the server for an assembled-shortcut candidate and
+     * requires the total and the recorded validator to match (D25).
+     * Any probe failure means "doubt": false, so the download runs
+     * normally and fails with its own error instead of auto-completing.
+     */
+    private suspend fun assembledVerified(item: DownloadItem): Boolean {
+        val probe = runCatching {
+            downloader.probeInfo(
+                SegmentedDownloader.Params(
+                    url = item.url,
+                    target = { openTarget(item.id) },
+                    meta = metaFile(item.id),
+                    connections = item.connections,
+                    validator = item.validator,
+                    context = contextFor(item),
+                ),
+            )
+        }.getOrNull() ?: return false
+        return probe.total == item.totalBytes && probe.validator == item.validator
+    }
+
+    private fun fail(id: Long, code: String, diagnostics: DownloadDiagnostics? = null) {
         update(id) {
-            it.copy(status = DownloadStatus.FAILED, errorCode = code, speedBps = 0, activeConnections = 0)
+            it.copy(status = DownloadStatus.FAILED, errorCode = code, speedBps = 0, activeConnections = 0, diagnostics = diagnostics)
                 .withEvent(DownloadEvent.FAILED, code)
         }
         persistNow()
         get(id)?.let { notifier.failed(it) }
-    }
-
-    private fun looksLikeFullDisk(e: IOException): Boolean {
-        val text = generateSequence<Throwable>(e) { it.cause }.mapNotNull { it.message }.joinToString(" ")
-        return text.contains("ENOSPC") || text.contains("No space left", ignoreCase = true)
     }
 
     // ---- Helpers ----
@@ -620,5 +714,53 @@ class DownloadEngine(
         private const val MAX_AUTO_RETRIES = 3
         private const val PUBLISH_INTERVAL_MS = 400L
         private const val SAVE_INTERVAL_MS = 2000L
+        /** Headroom the free-space preflight requires beyond the download's own size (D26). */
+        const val FREE_SPACE_MARGIN_BYTES = 1_048_576L
     }
+}
+
+/** True when two URLs name the same media: same host and same path, ignoring the query (which is the part a refresh renews) (D24). */
+internal fun sameMediaKey(oldUrl: String, newUrl: String): Boolean {
+    val old = runCatching { java.net.URI(oldUrl) }.getOrNull() ?: return false
+    val new = runCatching { java.net.URI(newUrl) }.getOrNull() ?: return false
+    val oldHost = old.host?.lowercase() ?: return false
+    return oldHost == new.host?.lowercase() && (old.rawPath ?: "") == (new.rawPath ?: "")
+}
+
+/**
+ * True when an I/O failure means the disk is full (D26), decided by
+ * error *kind* first: an `ErrnoException` in the cause chain with
+ * errno `ENOSPC` (28) or `EDQUOT` (122). The message-text check is
+ * kept only as a fallback for filesystems that surface no errno.
+ */
+internal fun isNoSpaceError(e: IOException): Boolean {
+    var current: Throwable? = e
+    while (current != null) {
+        if (current.javaClass.simpleName == "ErrnoException") {
+            val errno = runCatching {
+                current.javaClass.getDeclaredField("errno").apply { isAccessible = true }.getInt(current)
+            }.getOrNull()
+            if (errno == 28 || errno == 122) return true
+        }
+        if (current is java.nio.file.FileSystemException) {
+            if (current.reason?.contains("No space", ignoreCase = true) == true) return true
+        }
+        current = current.cause
+    }
+    val text = generateSequence<Throwable>(e) { it.cause }.mapNotNull { it.message }.joinToString(" ")
+    return text.contains("ENOSPC") || text.contains("No space left", ignoreCase = true)
+}
+
+/** The distinct error code for a TLS, DNS, or timeout failure anywhere in the cause chain, or null (D23). */
+internal fun tlsDnsTimeoutCode(e: IOException): String? {
+    var current: Throwable? = e
+    while (current != null) {
+        when (current) {
+            is javax.net.ssl.SSLException -> return "tls"
+            is java.net.UnknownHostException -> return "dns"
+            is java.net.SocketTimeoutException -> return "timeout"
+        }
+        current = current.cause
+    }
+    return null
 }

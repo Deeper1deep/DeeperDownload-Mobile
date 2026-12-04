@@ -36,7 +36,14 @@ import java.util.concurrent.atomic.AtomicLongArray
  */
 class SegmentedDownloader(private val client: OkHttpClient) {
 
-    class HttpStatusException(val code: Int, val retryAfterMs: Long? = null) : IOException("HTTP $code")
+    class HttpStatusException(
+        val code: Int,
+        val retryAfterMs: Long? = null,
+        /** Which fetch failed (`master`, `variant`, `key`, `init`, `segment`, `probe`, `chunk`, `file`): diagnostic metadata only, never shown verbatim with a URL. */
+        val stage: String? = null,
+        /** The URL that failed, kept in memory only so the engine can record its host. Never logged or persisted whole. */
+        val requestUrl: String? = null,
+    ) : IOException("HTTP $code")
     class RangeIgnoredException : IOException("The server ignored a range request")
 
     data class Params(
@@ -66,27 +73,66 @@ class SegmentedDownloader(private val client: OkHttpClient) {
         val validator: String?,
     )
 
-    private data class Probe(val ranged: Boolean, val total: Long, val validator: String?)
+    private data class Probe(
+        val ranged: Boolean,
+        val total: Long,
+        val validator: String?,
+        /** The URL the probe really landed on after redirects (D03); chunk/single requests use this, the stored URL stays [Params.url]. */
+        val effectiveUrl: String,
+    )
 
-    suspend fun download(p: Params, onProgress: (done: Long, total: Long, connections: Int) -> Unit): Result {
+    /** The probe's answer, for callers that only need to verify a download without fetching it (the engine's assembled-shortcut check, D25). */
+    internal data class ProbeInfo(val total: Long, val validator: String?)
+
+    internal suspend fun probeInfo(p: Params): ProbeInfo {
         val probe = probe(p)
-        if (probe.total == 0L) {
-            p.meta.delete()
-            p.target().use { it.setLength(0) }
-            return Result(0, true, 0, probe.validator)
-        }
-        if (probe.ranged && probe.total > 0) {
-            try {
-                return segmented(p, probe, onProgress)
-            } catch (e: RangeIgnoredException) {
-                // The server stopped honouring ranges halfway: fall back to one plain connection.
-            }
-        }
-        return single(p, probe, onProgress)
+        return ProbeInfo(probe.total, probe.validator)
     }
 
-    private fun newRequest(p: Params): Request.Builder {
-        val builder = Request.Builder().url(p.url).header("Accept-Encoding", "identity")
+    suspend fun download(p: Params, onProgress: (done: Long, total: Long, connections: Int) -> Unit): Result {
+        // One scoped cookie store for this whole download (D04), shared
+        // by the probe and every chunk/single request via the tag.
+        val scopedStore = p.context?.scopedCookies ?: com.deeper.download.core.ScopedCookieStore()
+        val q = if (p.context != null) p.copy(context = p.context.copy(scopedCookies = scopedStore)) else p
+        var probe = probe(q)
+        if (probe.total == 0L) {
+            q.meta.delete()
+            q.target().use { it.setLength(0) }
+            return Result(0, true, 0, probe.validator)
+        }
+        // If the effective (redirect-target) URL later fails with 403/404,
+        // the original URL may redirect somewhere fresh: re-probe once
+        // before giving up (D03). A re-probe is pointless when the probe
+        // never redirected, so it only happens then.
+        var reprobed = false
+        while (true) {
+            try {
+                if (probe.total == 0L) {
+                    q.meta.delete()
+                    q.target().use { it.setLength(0) }
+                    return Result(0, true, 0, probe.validator)
+                }
+                if (probe.ranged && probe.total > 0) {
+                    try {
+                        return segmented(q, probe, onProgress)
+                    } catch (e: RangeIgnoredException) {
+                        // The server stopped honouring ranges halfway: fall back to one plain connection.
+                    }
+                }
+                return single(q, probe, onProgress)
+            } catch (e: HttpStatusException) {
+                if (!reprobed && (e.code == 403 || e.code == 404) && probe.effectiveUrl != q.url) {
+                    reprobed = true
+                    probe = probe(q)
+                    continue
+                }
+                throw e
+            }
+        }
+    }
+
+    private fun newRequest(p: Params, fetchUrl: String = p.url): Request.Builder {
+        val builder = Request.Builder().url(fetchUrl).header("Accept-Encoding", "identity")
         p.headers.forEach { (k, v) -> builder.header(k, v) }
         if (p.context != null) builder.tag(RequestContext::class.java, p.context)
         return builder
@@ -101,17 +147,19 @@ class SegmentedDownloader(private val client: OkHttpClient) {
     private suspend fun probe(p: Params): Probe {
         val request = newRequest(p).header("Range", "bytes=0-0").build()
         return withHttpRetry { client.newCall(request).executeCancellable { resp ->
+            p.context?.scopedCookies?.storeFrom(resp.request.url.toString(), resp.headers("Set-Cookie"))
+            val effectiveUrl = resp.request.url.toString()
             when (resp.code) {
                 206 -> {
                     val total = ContentRange.parse(resp.header("Content-Range"))?.total
-                    if (total != null) Probe(true, total, validatorOf(resp)) else Probe(false, -1, validatorOf(resp))
+                    if (total != null) Probe(true, total, validatorOf(resp), effectiveUrl) else Probe(false, -1, validatorOf(resp), effectiveUrl)
                 }
-                200 -> Probe(false, resp.body?.contentLength() ?: -1, validatorOf(resp))
+                200 -> Probe(false, resp.body?.contentLength() ?: -1, validatorOf(resp), effectiveUrl)
                 416 -> {
                     val total = ContentRange.parseUnsatisfiedTotal(resp.header("Content-Range"))
-                    if (total == 0L) Probe(true, 0, validatorOf(resp)) else throw HttpStatusException(416)
+                    if (total == 0L) Probe(true, 0, validatorOf(resp), effectiveUrl) else throw HttpStatusException(416, stage = STAGE_PROBE, requestUrl = effectiveUrl)
                 }
-                else -> throw statusError(resp)
+                else -> throw statusError(resp, STAGE_PROBE, effectiveUrl)
             }
         } }
     }
@@ -121,8 +169,9 @@ class SegmentedDownloader(private val client: OkHttpClient) {
     private suspend fun single(p: Params, probe: Probe, onProgress: (Long, Long, Int) -> Unit): Result {
         p.meta.delete()
         val job = currentCoroutineContext().job
-        val total = withHttpRetry { client.newCall(newRequest(p).build()).executeCancellable { resp ->
-            if (!resp.isSuccessful) throw statusError(resp)
+        val total = withHttpRetry { client.newCall(newRequest(p, probe.effectiveUrl).build()).executeCancellable { resp ->
+            p.context?.scopedCookies?.storeFrom(resp.request.url.toString(), resp.headers("Set-Cookie"))
+            if (!resp.isSuccessful) throw statusError(resp, STAGE_FILE, resp.request.url.toString())
             val body = resp.body ?: throw IOException("Empty response")
             val length = body.contentLength()
             val buf = ByteArray(BUFFER_SIZE)
@@ -330,14 +379,15 @@ class SegmentedDownloader(private val client: OkHttpClient) {
     ) {
         val end = state.end(index)
         val from = state.start(index) + state.done.get(index)
-        val builder = newRequest(p).header("Range", "bytes=$from-${end - 1}")
+        val builder = newRequest(p, probe.effectiveUrl).header("Range", "bytes=$from-${end - 1}")
         probe.validator?.let { builder.header("If-Range", it) }
         val job = currentCoroutineContext().job
         client.newCall(builder.build()).executeCancellable { resp ->
+            p.context?.scopedCookies?.storeFrom(resp.request.url.toString(), resp.headers("Set-Cookie"))
             when (resp.code) {
                 206 -> Unit
                 200 -> throw RangeIgnoredException()
-                else -> throw statusError(resp)
+                else -> throw statusError(resp, STAGE_CHUNK, resp.request.url.toString())
             }
             val range = ContentRange.parse(resp.header("Content-Range"))
             if (range == null || range.start != from) throw IOException("Unexpected Content-Range")
@@ -365,5 +415,8 @@ class SegmentedDownloader(private val client: OkHttpClient) {
         const val REPORT_INTERVAL_NS = 250_000_000L
         const val MAX_CHUNK_RETRIES = 4
         const val RETRY_BASE_DELAY_MS = 1000L
+        const val STAGE_PROBE = "probe"
+        const val STAGE_FILE = "file"
+        const val STAGE_CHUNK = "chunk"
     }
 }

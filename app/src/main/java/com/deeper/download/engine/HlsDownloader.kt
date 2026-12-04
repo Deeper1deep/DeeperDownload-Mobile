@@ -51,6 +51,14 @@ class HlsDownloader(private val client: OkHttpClient) {
          * caller-owned headers only; the engine passes an empty map.
          */
         val context: RequestContext? = null,
+        /**
+         * The variant URL the user chose, when the caller knows it. When a
+         * (nested) master playlist lists that exact URL, it is preferred
+         * over the highest rendition (D09); otherwise the first
+         * non-separate-audio variant wins, as before. The engine passes
+         * the candidate URL here.
+         */
+        val preferredVariantUrl: String? = null,
     )
 
     data class Result(val totalBytes: Long)
@@ -58,34 +66,40 @@ class HlsDownloader(private val client: OkHttpClient) {
     private class Committed(val next: Int, val offset: Long)
 
     suspend fun download(p: Params, onProgress: (done: Long, estimatedTotal: Long, connections: Int) -> Unit): Result {
-        val loaded = fetchPlaylist(p)
+        // One scoped cookie store for this whole download (D04): cookies
+        // captured from the master response reach the variant, key, init
+        // and segment requests of this download only, via the tag.
+        val scopedStore = p.context?.scopedCookies ?: com.deeper.download.core.ScopedCookieStore()
+        val q = if (p.context != null) p.copy(context = p.context.copy(scopedCookies = scopedStore)) else p
+        val loaded = fetchPlaylist(q)
         val playlist = loaded.media
         val playlistUrl = loaded.playlistUrl
         val segments = playlist.segments
-        val key = loadKey(p, playlist, playlistUrl)
+        val key = loadKey(q, playlist, playlistUrl)
 
-        val target = p.target()
+        val target = q.target()
         try {
             var next = 0
             var offset = 0L
-            val saved = readMeta(p.meta, playlist)
+            val saved = readMeta(q.meta, playlist)
             if (saved != null && saved.offset <= target.length()) {
                 next = saved.next
                 offset = saved.offset
                 target.setLength(offset)
             } else {
-                p.meta.delete()
+                q.meta.delete()
                 target.setLength(0)
             }
             if (next == 0) {
                 playlist.initSegmentUrl?.let { initUrl ->
-                    val bytes = fetchWithRetry(p, initUrl, playlistUrl)
+                    val fetched = fetchWithRetry(q, initUrl, playlistUrl, STAGE_INIT)
+                    val bytes = fetched.bytes
                     target.write(bytes, bytes.size, offset)
                     offset += bytes.size
                 }
             }
 
-            val window = p.connections.coerceIn(1, MAX_PARALLEL_PIECES)
+            val window = q.connections.coerceIn(1, MAX_PARALLEL_PIECES)
             val inFlight = ArrayDeque<Deferred<ByteArray>>()
             var started = next
             var committed: Committed? = null
@@ -96,11 +110,11 @@ class HlsDownloader(private val client: OkHttpClient) {
                     while (next < segments.size) {
                         while (inFlight.size < window && started < segments.size) {
                             val index = started
-                            inFlight.addLast(async(Io.dispatcher) { piece(p, playlist, playlistUrl, index, key) })
+                            inFlight.addLast(async(Io.dispatcher) { piece(q, playlist, playlistUrl, index, key) })
                             started++
                         }
                         val bytes = inFlight.removeFirst().await()
-                        throttle(p.limiters, bytes.size, job)
+                        throttle(q.limiters, bytes.size, job)
                         target.write(bytes, bytes.size, offset)
                         offset += bytes.size
                         next++
@@ -108,17 +122,29 @@ class HlsDownloader(private val client: OkHttpClient) {
                         val doneInRun = next - firstOfRun
                         val estimate = if (doneInRun > 0) offset * segments.size / next else offset
                         onProgress(offset, estimate, inFlight.size + 1)
-                        if (doneInRun % META_EVERY == 0) writeMeta(p.meta, playlist, next, offset)
+                        if (doneInRun % META_EVERY == 0) writeMeta(q.meta, playlist, next, offset)
                     }
                 }
             } finally {
                 withContext(NonCancellable + Io.dispatcher) {
                     runCatching { target.sync() }
                     val c = committed
-                    if (c != null) runCatching { writeMeta(p.meta, playlist, c.next, c.offset) }
+                    if (c != null) runCatching { writeMeta(q.meta, playlist, c.next, c.offset) }
                 }
             }
-            p.meta.delete()
+            // Final validation (D06/D25): every segment must have been
+            // written and the file must hold exactly what was written.
+            // The resume data is deleted only after this passes, so a
+            // short or corrupt run is never marked complete and can
+            // resume instead of looking finished.
+            if (next != segments.size || offset <= 0) {
+                throw UnsupportedStreamException("Incomplete stream: ${next} of ${segments.size} pieces written")
+            }
+            val finalLength = runCatching { target.length() }.getOrNull()
+            if (finalLength != null && finalLength != offset) {
+                throw UnsupportedStreamException("Incomplete stream: file holds $finalLength of $offset bytes")
+            }
+            q.meta.delete()
             onProgress(offset, offset, 0)
             return Result(offset)
         } finally {
@@ -127,38 +153,68 @@ class HlsDownloader(private val client: OkHttpClient) {
     }
 
     /** A media playlist plus the URL it was fetched from: sub-requests derive their Referer from that URL. */
-    private data class LoadedPlaylist(val media: HlsPlaylist.Media, val playlistUrl: String)
+    private data class LoadedPlaylist(val media: HlsPlaylist.Media, val playlistUrl: String, val requestedUrl: String)
 
     private suspend fun fetchPlaylist(p: Params): LoadedPlaylist {
-        val text = fetchBytes(p, p.playlistUrl).decodeToString()
-        val parsed = HlsPlaylist.parse(text, p.playlistUrl) ?: throw UnsupportedStreamException("Not a playlist")
-        val loaded = when (parsed) {
-            is HlsPlaylist.Media -> LoadedPlaylist(parsed, p.playlistUrl)
-            is HlsPlaylist.Master -> {
-                val best = parsed.variants.firstOrNull { !it.separateAudio } ?: throw UnsupportedStreamException("No usable quality")
-                // The variant is resolved from the master: its request
-                // carries the master URL as its chain URL.
-                val inner = fetchBytes(p, best.url, p.playlistUrl).decodeToString()
-                val media = HlsPlaylist.parse(inner, best.url) as? HlsPlaylist.Media
-                    ?: throw UnsupportedStreamException("Not a playlist")
-                LoadedPlaylist(media, best.url)
+        // Master playlists may nest: a chosen variant URL can itself be a
+        // master. Walk at most three master levels, honouring the chosen
+        // variant identity at each one (D09). Every fetch is retried on
+        // transient statuses (D05) and resolved against the *effective*
+        // (post-redirect) URL of the previous fetch (D02); the requested
+        // URL is kept only for diagnostics.
+        var fetchUrl = p.playlistUrl
+        var chainUrl: String? = null
+        var stage = STAGE_MASTER
+        var requestedUrl = p.playlistUrl
+        repeat(MAX_MASTER_LEVELS) {
+            val fetched = withHttpRetry { fetchBytes(p, fetchUrl, chainUrl, stage) }
+            val text = fetched.bytes.decodeToString()
+            val parsed = HlsPlaylist.parse(text, fetched.effectiveUrl)
+                ?: throw UnsupportedStreamException("Not a playlist")
+            if (parsed is HlsPlaylist.Media) {
+                val loaded = LoadedPlaylist(parsed, fetched.effectiveUrl, requestedUrl)
+                val media = loaded.media
+                if (!media.ended) throw UnsupportedStreamException("Live streams cannot be downloaded")
+                if (!media.supported) throw UnsupportedStreamException("This kind of stream is not supported")
+                return loaded
             }
+            val master = parsed as HlsPlaylist.Master
+            val best = chooseVariant(master, p.preferredVariantUrl)
+                ?: throw UnsupportedStreamException(
+                    if (master.needsSeparateAudio) {
+                        "This stream needs a separate audio track, which is not supported"
+                    } else {
+                        "No usable quality"
+                    },
+                )
+            chainUrl = fetched.effectiveUrl
+            requestedUrl = best.url
+            fetchUrl = best.url
+            stage = STAGE_VARIANT
         }
-        val media = loaded.media
-        if (!media.ended) throw UnsupportedStreamException("Live streams cannot be downloaded")
-        if (!media.supported) throw UnsupportedStreamException("This kind of stream is not supported")
-        return loaded
+        throw UnsupportedStreamException("Too many nested playlists")
+    }
+
+    /** The variant to fetch from a master: the chosen URL when listed, else the first complete (non-separate-audio) variant. */
+    private fun chooseVariant(master: HlsPlaylist.Master, preferredUrl: String? = null): HlsVariant? {
+        val preferred = preferredUrl
+        if (preferred != null) master.variants.firstOrNull { it.url == preferred }?.let { return it }
+        return master.variants.firstOrNull { !it.separateAudio }
     }
 
     private suspend fun loadKey(p: Params, playlist: HlsPlaylist.Media, playlistUrl: String): ByteArray? {
         if (playlist.encryption != HlsPlaylist.Encryption.AES_128) return null
-        val key = fetchBytes(p, playlist.keyUrl ?: throw UnsupportedStreamException("Missing key"), playlistUrl)
+        val fetched = withHttpRetry {
+            fetchBytes(p, playlist.keyUrl ?: throw UnsupportedStreamException("Missing key"), playlistUrl, STAGE_KEY)
+        }
+        val key = fetched.bytes
         if (key.size != 16) throw UnsupportedStreamException("Unexpected key")
         return key
     }
 
     private suspend fun piece(p: Params, playlist: HlsPlaylist.Media, playlistUrl: String, index: Int, key: ByteArray?): ByteArray {
-        val raw = fetchWithRetry(p, playlist.segments[index].url, playlistUrl)
+        val fetched = fetchWithRetry(p, playlist.segments[index].url, playlistUrl, STAGE_SEGMENT)
+        val raw = fetched.bytes
         if (key == null) return raw
         val iv = ivFor(playlist, index)
         return try {
@@ -171,14 +227,26 @@ class HlsDownloader(private val client: OkHttpClient) {
         }
     }
 
-    private suspend fun fetchWithRetry(p: Params, url: String, chainUrl: String? = null): ByteArray {
+    private suspend fun fetchWithRetry(p: Params, url: String, chainUrl: String? = null, stage: String): Fetched {
         var failures = 0
         while (true) {
             try {
-                return withHttpRetry { fetchBytes(p, url, chainUrl) }
+                val fetched = withHttpRetry { fetchBytes(p, url, chainUrl, stage) }
+                return Fetched(
+                    validateMediaBytes(fetched, stage),
+                    fetched.effectiveUrl,
+                    fetched.requestedUrl,
+                    fetched.contentType,
+                    fetched.contentLength,
+                    fetched.compressed,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SegmentedDownloader.HttpStatusException) {
+                throw e
+            } catch (e: UnsupportedStreamException) {
+                // A validation failure is final: retrying the same bytes
+                // cannot make a web page into a segment (D06).
                 throw e
             } catch (e: IOException) {
                 currentCoroutineContext().ensureActive()
@@ -189,15 +257,56 @@ class HlsDownloader(private val client: OkHttpClient) {
         }
     }
 
-    private suspend fun fetchBytes(p: Params, url: String, chainUrl: String? = null): ByteArray {
+    /**
+     * Segment/init validation (D06): a body that is shorter than its
+     * declared length, an HTML error page served as 200, or an empty body
+     * is a stream failure, never bytes to join into the output. The
+     * length check is skipped for chunked or compressed bodies, where
+     * no reliable declared length exists.
+     */
+    private fun validateMediaBytes(fetched: Fetched, stage: String): ByteArray {
+        val type = fetched.contentType?.substringBefore(';')?.trim()?.lowercase()
+        if (type == "text/html" || type == "application/xhtml+xml") {
+            throw UnsupportedStreamException("Server returned a web page instead of media ($stage)")
+        }
+        val bytes = fetched.bytes
+        if (bytes.isEmpty()) throw UnsupportedStreamException("Empty media body ($stage)")
+        if (fetched.contentLength >= 0 && !fetched.compressed && bytes.size.toLong() != fetched.contentLength) {
+            throw UnsupportedStreamException(
+                "Incomplete $stage: received ${bytes.size} of ${fetched.contentLength} bytes",
+            )
+        }
+        return bytes
+    }
+
+    /** One fetched response: its bytes plus the URL it was really fetched from (D02) and the metadata validation needs (D06). */
+    private class Fetched(
+        val bytes: ByteArray,
+        /** The URL after redirects; relative references in a playlist resolve against this. */
+        val effectiveUrl: String,
+        /** The URL that was requested, kept only for diagnostics. */
+        val requestedUrl: String,
+        val contentType: String?,
+        val contentLength: Long,
+        /** True when the body arrived compressed, so its declared length does not describe the decoded bytes. */
+        val compressed: Boolean,
+    )
+
+    private suspend fun fetchBytes(p: Params, url: String, chainUrl: String? = null, stage: String): Fetched {
         val context = p.context?.let { if (chainUrl != null) it.forSubrequest(chainUrl) else it }
         val builder = Request.Builder().url(url)
         p.headers.forEach { (k, v) -> builder.header(k, v) }
         if (context != null) builder.tag(RequestContext::class.java, context)
         val request = builder.build()
         return client.newCall(request).executeCancellable { resp ->
-            if (!resp.isSuccessful) throw statusError(resp)
+            if (!resp.isSuccessful) throw statusError(resp, stage, url)
+            // Capture Set-Cookie into this download's scoped store (D04)
+            // before reading the body, so later sub-requests carry it.
+            context?.scopedCookies?.storeFrom(resp.request.url.toString(), resp.headers("Set-Cookie"))
             val body = resp.body ?: throw IOException("Empty response")
+            val contentType = resp.header("Content-Type")
+            val contentLength = body.contentLength()
+            val compressed = resp.header("Content-Encoding")?.takeIf { it.isNotBlank() && !it.equals("identity", ignoreCase = true) } != null
             val out = ByteArrayOutputStream(body.contentLength().coerceIn(1024, 8L * 1024 * 1024).toInt())
             val buf = ByteArray(64 * 1024)
             val input = body.byteStream()
@@ -207,7 +316,14 @@ class HlsDownloader(private val client: OkHttpClient) {
                 out.write(buf, 0, n)
                 if (out.size() > MAX_PIECE_BYTES) throw IOException("Piece is too large")
             }
-            out.toByteArray()
+            Fetched(
+                out.toByteArray(),
+                resp.request.url.toString(),
+                url,
+                contentType,
+                contentLength,
+                compressed,
+            )
         }
     }
 
@@ -251,11 +367,27 @@ class HlsDownloader(private val client: OkHttpClient) {
         private const val RETRY_BASE_DELAY_MS = 1000L
         private const val MAX_PIECE_BYTES = 64 * 1024 * 1024
         private const val META_EVERY = 5
+        private const val MAX_MASTER_LEVELS = 3
+        internal const val STAGE_MASTER = "master"
+        internal const val STAGE_VARIANT = "variant"
+        internal const val STAGE_KEY = "key"
+        internal const val STAGE_INIT = "init"
+        internal const val STAGE_SEGMENT = "segment"
 
-        /** The vector for a piece: the one in the playlist, or the piece's sequence number. */
+        /**
+         * The vector for a piece: the IV in force for that segment (IV
+         * rotation, D07), else the playlist's IV, else the piece's
+         * sequence number.
+         */
         fun ivFor(playlist: HlsPlaylist.Media, index: Int): ByteArray {
             val iv = ByteArray(16)
-            val hex = playlist.ivHex?.removePrefix("0x")?.removePrefix("0X")
+            // When the playlist carries per-segment IVs, a null entry
+            // means "no IV on this segment's KEY": derive from the
+            // sequence number, never fall back to an earlier segment's
+            // IV. Only playlists without per-segment records at all use
+            // the playlist-level IV.
+            val hexSource = if (playlist.segmentIvs.isNotEmpty()) playlist.segmentIvs.getOrNull(index) else playlist.ivHex
+            val hex = hexSource?.removePrefix("0x")?.removePrefix("0X")
             if (hex != null && hex.length <= 32 && hex.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) {
                 val padded = hex.padStart(32, '0')
                 for (i in 0 until 16) iv[i] = padded.substring(i * 2, i * 2 + 2).toInt(16).toByte()

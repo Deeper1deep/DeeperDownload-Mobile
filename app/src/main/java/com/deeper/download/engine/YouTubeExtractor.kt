@@ -7,6 +7,12 @@ import com.deeper.download.core.RequestContextProvider
 import com.deeper.download.core.YouTubeFormats
 import com.deeper.download.core.YouTubeStreamOption
 import com.deeper.download.core.YoutubeUrls
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
@@ -28,6 +34,32 @@ import org.schabi.newpipe.extractor.stream.VideoStream
 class YouTubeUnavailableException(val reason: Reason, cause: Throwable? = null) :
     Exception("YouTube video unavailable: $reason", cause) {
     enum class Reason { AGE_RESTRICTED, PRIVATE, PAID, GEO_BLOCKED, SIGN_IN_REQUIRED, NOT_FOUND }
+}
+
+/** Total time allowed for one extraction before the caller abandons it (D35). Extraction is a blocking call, so the timeout cannot interrupt the extractor's own thread — it abandons waiting for the result instead. */
+const val EXTRACTION_TIMEOUT_MS = 60_000L
+
+/**
+ * Runs a blocking extraction on a detached I/O scope and abandons waiting
+ * for it after [timeoutMs] (D35): cancelling the caller's coroutine does
+ * not abort the extractor's synchronous HTTP calls, and a hung InnerTube
+ * call must not hang the sheet or Add-Link flow. The abandoned call keeps
+ * running until the client's own timeouts end it; [ExtractorContext]
+ * is cleared by `runWith`'s `finally` on that thread when it finishes,
+ * and the discarded result is never used. Throws [java.io.IOException]
+ * on timeout so callers map it to a network failure like any other.
+ */
+internal suspend fun YouTubeStreamSource.fetchBounded(url: String, timeoutMs: Long = EXTRACTION_TIMEOUT_MS): ExtractedYouTubeVideo {
+    val scope = CoroutineScope(Io.dispatcher + SupervisorJob())
+    val deferred = scope.async { fetch(url) }
+    try {
+        return withTimeout(timeoutMs) { deferred.await() }
+    } catch (e: TimeoutCancellationException) {
+        deferred.cancel()
+        throw java.io.IOException("Extraction timed out", e)
+    } finally {
+        scope.cancel()
+    }
 }
 
 /**
