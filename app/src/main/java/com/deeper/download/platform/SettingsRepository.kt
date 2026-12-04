@@ -16,6 +16,10 @@ data class AppSettings(
     val globalSpeedLimitBps: Long = 0,
     val folderPerType: Boolean = false,
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    /** Notification when a download finishes or fails. The running-download notification is always shown. */
+    val notifyOnFinish: Boolean = true,
+    /** Look for downloadable media in pages opened in the built-in browser. */
+    val mediaDetection: Boolean = true,
 )
 
 /** Small key-value store for user choices. Nothing here ever leaves the device. */
@@ -32,6 +36,8 @@ class SettingsRepository(context: Context) {
         folderPerType = prefs.getBoolean(K_FOLDERS, false),
         theme = runCatching { ThemeMode.valueOf(prefs.getString(K_THEME, null) ?: "") }
             .getOrDefault(ThemeMode.SYSTEM),
+        notifyOnFinish = prefs.getBoolean(K_NOTIFY, true),
+        mediaDetection = prefs.getBoolean(K_MEDIA, true),
     )
 
     fun update(transform: (AppSettings) -> AppSettings) {
@@ -42,6 +48,8 @@ class SettingsRepository(context: Context) {
             .putLong(K_LIMIT, next.globalSpeedLimitBps)
             .putBoolean(K_FOLDERS, next.folderPerType)
             .putString(K_THEME, next.theme.name)
+            .putBoolean(K_NOTIFY, next.notifyOnFinish)
+            .putBoolean(K_MEDIA, next.mediaDetection)
             .apply()
         state.value = next
     }
@@ -57,5 +65,7 @@ class SettingsRepository(context: Context) {
         private const val K_LIMIT = "speed_limit"
         private const val K_FOLDERS = "folder_per_type"
         private const val K_THEME = "theme"
+        private const val K_NOTIFY = "notify_finish"
+        private const val K_MEDIA = "media_detection"
     }
 }

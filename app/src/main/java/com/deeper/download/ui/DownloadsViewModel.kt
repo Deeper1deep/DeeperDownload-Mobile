@@ -25,6 +25,12 @@ import kotlinx.coroutines.launch
 
 enum class DownloadFilter { ALL, ACTIVE, COMPLETED, VIDEOS, TORRENTS }
 
+/** Result of looking at one media link found in the browser. */
+sealed interface MediaProbe {
+    data class Ok(val candidate: Candidate) : MediaProbe
+    data object Failed : MediaProbe
+}
+
 sealed interface AddState {
     data object Idle : AddState
     data object Checking : AddState
@@ -136,6 +142,15 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
                 AddState.Failed(AnalysisException.Kind.NETWORK)
             }
         }
+    }
+
+    /** Checks one direct media link (size, type, name) without starting a download. */
+    suspend fun probeMedia(url: String): MediaProbe = try {
+        analyzer.analyze(url).candidates.firstOrNull()?.let { MediaProbe.Ok(it) } ?: MediaProbe.Failed
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        MediaProbe.Failed
     }
 
     fun resetAdd() {

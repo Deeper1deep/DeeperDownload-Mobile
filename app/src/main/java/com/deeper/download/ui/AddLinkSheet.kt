@@ -43,6 +43,7 @@ import com.deeper.download.R
 import com.deeper.download.core.Format
 import com.deeper.download.core.extractFirstUrl
 import com.deeper.download.engine.AnalysisException
+import com.deeper.download.torrent.TorrentParser
 import kotlinx.coroutines.delay
 
 @Composable
@@ -61,6 +62,7 @@ fun AddLinkSheet(
     initialUrl: String,
     onDismiss: () -> Unit,
     onStarted: () -> Unit,
+    onMagnet: (String) -> Unit,
 ) {
     val c = Deeper.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -103,7 +105,7 @@ fun AddLinkSheet(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 trailingIcon = {
                     TextButton(onClick = {
-                        val link = clipboard.getText()?.text?.let { extractFirstUrl(it) }
+                        val link = clipboard.getText()?.text?.let { t -> if (TorrentParser.isMagnet(t)) t.trim() else extractFirstUrl(t) }
                         if (link != null) {
                             url = link
                             clipboardEmpty = false
@@ -118,7 +120,15 @@ fun AddLinkSheet(
                 Text(stringResource(R.string.add_clipboard_empty), style = MaterialTheme.typography.bodySmall, color = c.warning)
             }
 
-            when (val s = state) {
+            val isMagnet = TorrentParser.isMagnet(url)
+            if (isMagnet) {
+                Text(stringResource(R.string.add_type_magnet), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+                Button(
+                    onClick = { vm.resetAdd(); onMagnet(url.trim()) },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) { Text(stringResource(R.string.add_open_in_torrent)) }
+            }
+            when (val s = if (isMagnet) AddState.Idle else state) {
                 AddState.Idle -> Unit
                 AddState.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = c.primary)
@@ -130,6 +140,17 @@ fun AddLinkSheet(
                     val candidates = s.analysis.candidates
                     var picked by remember(s) { mutableStateOf(setOf(0)) }
                     var nameText by remember(s) { mutableStateOf(candidates.firstOrNull()?.fileName.orEmpty()) }
+                    Text(
+                        stringResource(
+                            when {
+                                s.analysis.isPage -> R.string.add_type_page
+                                candidates.firstOrNull()?.fileName.orEmpty().endsWith(".torrent", ignoreCase = true) -> R.string.add_type_torrent_file
+                                else -> R.string.add_type_direct
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = c.secondary,
+                    )
                     if (candidates.size > 1) {
                         Text(
                             stringResource(R.string.add_found_page, candidates.size),

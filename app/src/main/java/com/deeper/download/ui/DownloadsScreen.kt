@@ -24,7 +24,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
@@ -38,6 +44,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -90,6 +97,8 @@ fun DownloadsScreen(
     snackbar: SnackbarHostState,
     onAddLink: () -> Unit,
     onOpenDetails: (Long) -> Unit,
+    onOpenFiles: () -> Unit,
+    online: Boolean,
 ) {
     val all by vm.items.collectAsStateWithLifecycle()
     val visible by vm.visible.collectAsStateWithLifecycle()
@@ -150,8 +159,10 @@ fun DownloadsScreen(
                 onSearch = { searching = true },
                 onPauseAll = vm::pauseAll,
                 onResumeAll = vm::resumeAll,
+                onOpenFiles = onOpenFiles,
             )
         }
+        if (!online) OfflineBanner(stringResource(R.string.offline_banner))
 
         if (all.isEmpty()) {
             EmptyState(
@@ -178,21 +189,25 @@ fun DownloadsScreen(
                         )
                     }
                 }
-                items(visible, key = { it.id }) { item ->
-                    DownloadCard(
-                        item = item,
-                        selected = item.id in selection,
-                        selectionMode = selection.isNotEmpty(),
-                        onClick = { if (selection.isNotEmpty()) vm.toggleSelected(item.id) else onOpenDetails(item.id) },
-                        onLongClick = { vm.toggleSelected(item.id) },
-                        onPause = { vm.pause(listOf(item.id)) },
-                        onResume = { vm.resume(listOf(item.id)) },
-                        onRetry = { vm.retry(listOf(item.id)) },
-                        onOpen = { open(item) },
-                        onShare = { share(item) },
-                        onDetails = { onOpenDetails(item.id) },
-                        onDelete = { confirmDelete = setOf(item.id) },
-                    )
+                val groups = if (filter == DownloadFilter.ALL) groupByState(visible) else listOf(null to visible)
+                groups.forEach { (group, list) ->
+                    if (group != null) item(key = "group-${group.name}") { GroupHeader(group, list.size) }
+                    items(list, key = { it.id }) { item ->
+                        DownloadCard(
+                            item = item,
+                            selected = item.id in selection,
+                            selectionMode = selection.isNotEmpty(),
+                            onClick = { if (selection.isNotEmpty()) vm.toggleSelected(item.id) else onOpenDetails(item.id) },
+                            onLongClick = { vm.toggleSelected(item.id) },
+                            onPause = { vm.pause(listOf(item.id)) },
+                            onResume = { vm.resume(listOf(item.id)) },
+                            onRetry = { vm.retry(listOf(item.id)) },
+                            onOpen = { open(item) },
+                            onShare = { share(item) },
+                            onDetails = { onOpenDetails(item.id) },
+                            onDelete = { confirmDelete = setOf(item.id) },
+                        )
+                    }
                 }
             }
         }
@@ -212,43 +227,63 @@ fun DownloadsScreen(
 }
 
 @Composable
-private fun TopHeader(onSearch: () -> Unit, onPauseAll: () -> Unit, onResumeAll: () -> Unit) {
+private fun TopHeader(onSearch: () -> Unit, onPauseAll: () -> Unit, onResumeAll: () -> Unit, onOpenFiles: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val c = Deeper.colors
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            DeeperLogo(32.dp)
-            Spacer(Modifier.size(10.dp))
-            Text("Deeper", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onSearch) {
-                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.action_search), tint = c.textSecondary)
+    AppHeader(title = stringResource(R.string.nav_downloads)) {
+        IconButton(onClick = onSearch) {
+            Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.action_search), tint = c.textSecondary)
+        }
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more), tint = c.textSecondary)
             }
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more), tint = c.textSecondary)
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_pause_all)) },
-                        leadingIcon = { Icon(Icons.Rounded.Pause, null) },
-                        onClick = { menu = false; onPauseAll() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_resume_all)) },
-                        leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) },
-                        onClick = { menu = false; onResumeAll() },
-                    )
-                }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_pause_all)) },
+                    leadingIcon = { Icon(Icons.Rounded.Pause, null) },
+                    onClick = { menu = false; onPauseAll() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_resume_all)) },
+                    leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) },
+                    onClick = { menu = false; onResumeAll() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_file_manager)) },
+                    leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
+                    onClick = { menu = false; onOpenFiles() },
+                )
             }
         }
-        Text(
-            stringResource(R.string.nav_downloads),
-            style = MaterialTheme.typography.headlineLarge,
-            color = c.textPrimary,
-            modifier = Modifier.padding(top = 4.dp, end = 8.dp),
-        )
     }
+}
+
+private enum class StateGroup(val title: Int) {
+    ACTIVE(R.string.group_active),
+    WAITING(R.string.group_waiting),
+    FAILED(R.string.group_failed),
+    DONE(R.string.group_done),
+}
+
+private fun groupOf(item: DownloadItem) = when (item.status) {
+    DownloadStatus.DOWNLOADING, DownloadStatus.SAVING -> StateGroup.ACTIVE
+    DownloadStatus.QUEUED, DownloadStatus.WAITING_NETWORK, DownloadStatus.PAUSED -> StateGroup.WAITING
+    DownloadStatus.FAILED -> StateGroup.FAILED
+    DownloadStatus.COMPLETED -> StateGroup.DONE
+}
+
+private fun groupByState(list: List<DownloadItem>): List<Pair<StateGroup?, List<DownloadItem>>> =
+    StateGroup.entries.mapNotNull { g -> list.filter { groupOf(it) == g }.takeIf { it.isNotEmpty() }?.let { g to it } }
+
+@Composable
+private fun GroupHeader(group: StateGroup, count: Int) {
+    Text(
+        stringResource(group.title, count),
+        style = MaterialTheme.typography.titleSmall,
+        color = Deeper.colors.textSecondary,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+    )
 }
 
 @Composable
@@ -318,35 +353,38 @@ private fun SelectionBar(
 @Composable
 private fun SummaryCard(items: List<DownloadItem>, history: List<Long>) {
     val c = Deeper.colors
-    val running = items.filter { it.status == DownloadStatus.DOWNLOADING }
-    val speed = running.sumOf { it.speedBps }
+    val speed = items.filter { it.status == DownloadStatus.DOWNLOADING }.sumOf { it.speedBps }
     val active = items.count { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.SAVING }
     val queued = items.count { it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.WAITING_NETWORK }
     val completed = items.count { it.status == DownloadStatus.COMPLETED }
     Panel(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.summary_current_speed), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
-            Text(
-                Format.speed(speed),
-                style = MaterialTheme.typography.headlineMedium.merge(NumberStyle),
-                color = c.textPrimary,
-            )
-            Sparkline(history)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.Bolt, contentDescription = null, tint = c.primary, modifier = Modifier.size(26.dp))
+                        Text(
+                            Format.speed(speed),
+                            style = MaterialTheme.typography.headlineMedium.merge(NumberStyle),
+                            color = c.textPrimary,
+                            maxLines = 1,
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.summary_current_speed),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = c.textSecondary,
+                    )
+                }
+                Sparkline(history, Modifier.weight(1f), height = 52.dp)
+            }
+            HorizontalDivider(color = c.border)
             Row(Modifier.fillMaxWidth()) {
-                Counter(active, stringResource(R.string.summary_active), Modifier.weight(1f))
-                Counter(queued, stringResource(R.string.summary_queued), Modifier.weight(1f))
-                Counter(completed, stringResource(R.string.summary_completed), Modifier.weight(1f))
+                SummaryCounter(active, stringResource(R.string.summary_downloading), Icons.Rounded.Download, c.primary, Modifier.weight(1f))
+                SummaryCounter(queued, stringResource(R.string.summary_queued), Icons.Rounded.Schedule, c.warning, Modifier.weight(1f))
+                SummaryCounter(completed, stringResource(R.string.summary_completed), Icons.Rounded.CheckCircle, c.success, Modifier.weight(1f))
             }
         }
-    }
-}
-
-@Composable
-private fun Counter(value: Int, label: String, modifier: Modifier) {
-    val c = Deeper.colors
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value.toString(), style = MaterialTheme.typography.titleLarge.merge(NumberStyle), color = c.textPrimary)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
     }
 }
 
@@ -520,12 +558,16 @@ private fun StatusLine(item: DownloadItem) {
             val eta = Format.etaSeconds(item.downloadedBytes, item.totalBytes, item.speedBps)
             val meta = Format.speed(item.speedBps) + if (eta >= 0) " · " + Format.eta(eta) else ""
             Text("· $meta", style = MaterialTheme.typography.labelMedium.merge(NumberStyle), color = c.textSecondary)
+            if (item.activeConnections > 1) {
+                Icon(Icons.Rounded.Group, contentDescription = stringResource(R.string.details_connections), tint = c.textSecondary, modifier = Modifier.size(14.dp))
+                Text(item.activeConnections.toString(), style = MaterialTheme.typography.labelMedium.merge(NumberStyle), color = c.textSecondary)
+            }
         }
     }
 }
 
 @Composable
-private fun DeleteDialog(items: List<DownloadItem>, onDismiss: () -> Unit, onConfirm: (deleteFile: Boolean) -> Unit) {
+fun DeleteDialog(items: List<DownloadItem>, onDismiss: () -> Unit, onConfirm: (deleteFile: Boolean) -> Unit) {
     val anyFinished = items.any { it.status == DownloadStatus.COMPLETED }
     val title = when {
         items.size > 1 -> stringResource(R.string.delete_selected_title, items.size)

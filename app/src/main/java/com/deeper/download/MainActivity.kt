@@ -3,6 +3,7 @@ package com.deeper.download
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -20,6 +21,8 @@ import com.deeper.download.ui.DeeperTheme
 
 class MainActivity : AppCompatActivity() {
     private var incomingLink by mutableStateOf<String?>(null)
+    private var incomingMagnet by mutableStateOf<String?>(null)
+    private var incomingTorrent by mutableStateOf<Uri?>(null)
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
@@ -32,7 +35,9 @@ class MainActivity : AppCompatActivity() {
             DeeperTheme {
                 AppRoot(
                     incomingLink = incomingLink,
-                    onIncomingConsumed = { incomingLink = null },
+                    incomingMagnet = incomingMagnet,
+                    incomingTorrent = incomingTorrent,
+                    onIncomingConsumed = { incomingLink = null; incomingMagnet = null; incomingTorrent = null },
                     onDownloadStarted = ::afterDownloadStarted,
                 )
             }
@@ -45,10 +50,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun readLink(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
-            extractFirstUrl(text)?.let { incomingLink = it }
+        when (intent?.action) {
+            Intent.ACTION_SEND -> if (intent.type == "text/plain") {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+                val magnet = MAGNET.find(text)?.value
+                if (magnet != null) incomingMagnet = magnet else extractFirstUrl(text)?.let { incomingLink = it }
+            }
+            Intent.ACTION_VIEW -> {
+                val data = intent.data ?: return
+                when (data.scheme?.lowercase()) {
+                    "magnet" -> incomingMagnet = data.toString()
+                    "content", "file" -> incomingTorrent = data
+                }
+            }
         }
+    }
+
+    private companion object {
+        val MAGNET = Regex("magnet:\\?\\S+", RegexOption.IGNORE_CASE)
     }
 
     private fun granted(permission: String) =

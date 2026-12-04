@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.deeper.download.MainActivity
 import com.deeper.download.R
 import com.deeper.download.core.Format
+import com.deeper.download.deeperApp
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
 
@@ -33,6 +34,8 @@ class Notifier(private val context: Context) {
             )
         }
     }
+
+    private fun notifyOnFinish(): Boolean = context.deeperApp.settings.settings.value.notifyOnFinish
 
     private fun openApp(): PendingIntent = PendingIntent.getActivity(
         context,
@@ -84,6 +87,7 @@ class Notifier(private val context: Context) {
     }
 
     fun completed(item: DownloadItem) {
+        if (!notifyOnFinish()) return
         val open = FileActions.openIntent(context, item)
         val tap = if (open != null) {
             PendingIntent.getActivity(context, item.id.toInt(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -103,6 +107,7 @@ class Notifier(private val context: Context) {
     }
 
     fun failed(item: DownloadItem) {
+        if (!notifyOnFinish()) return
         post(
             item,
             NotificationCompat.Builder(context, CH_DONE)
