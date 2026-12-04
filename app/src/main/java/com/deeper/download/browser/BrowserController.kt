@@ -344,10 +344,22 @@ class BrowserController(
     }
 
     private fun scanForMedia(view: WebView) {
+        // The page scan cannot see YouTube streams (the player is a blob
+        // player with ciphered addresses), so a YouTube page is re-offered
+        // on every scan — including the delayed scans and the sheet's
+        // refresh — not only on navigation callbacks. Re-offering is
+        // idempotent: the collector lists each address once, and a later
+        // offer carrying the real page title refreshes a bare-host label.
+        ensureYouTubeEntry()
         view.evaluateJavascript(PageScan.SCRIPT) { raw ->
             val found = PageScan.parse(raw)
             if (found.isNotEmpty() && collector.addPage(found, title.ifBlank { null })) refreshMedia()
         }
+    }
+
+    /** (Re-)offers the current page as a YouTube entry when it is a YouTube video page. Safe to call repeatedly: the collector dedups by address. */
+    fun ensureYouTubeEntry() {
+        offerYouTubeMedia(webView?.url ?: url)
     }
 
     /**
@@ -559,6 +571,12 @@ class BrowserController(
         override fun onReceivedTitle(view: WebView, received: String?) {
             title = received.orEmpty()
             onTitleChanged?.invoke()
+            // The title usually arrives after the navigation callbacks
+            // that first offered the YouTube entry — often with only the
+            // bare host as its label. Re-offering now lets the collector
+            // refresh that label with the real video title, so the sheet
+            // row and the filename carry the title, not the host.
+            offerYouTubeMedia(view.url ?: url)
         }
 
         override fun onShowCustomView(view: View, callback: CustomViewCallback) {
@@ -648,12 +666,21 @@ class BrowserController(
 }
 
 /**
- * The document identity used to decide whether a page start wipes the media collector (D14):
- * the whole address without its fragment. The query is part of the identity — `watch?v=A` and
- * `watch?v=B` are different documents on the same path — while a fragment-only change and a
- * repeated start for the same address are not.
+ * What counts as a new document (D14): two page loads of the same
+ * document must not clear the media collected so far. For a YouTube
+ * watch page the document is the video itself — YouTube's single-page
+ * navigation, consent and tracking redirects re-issue the same video
+ * under different queries, and treating each hop as a new document
+ * wipes the extracted entry before the sheet ever sees it. A different
+ * video id is still a different document. Other pages keep the previous
+ * rule: the address without its fragment, with the query part of the
+ * identity, while a fragment-only change and a repeated start for the
+ * same address are not new documents.
  */
-internal fun pageDocumentKey(url: String): String = url.trim().substringBefore('#')
+internal fun pageDocumentKey(url: String): String {
+    val videoId = YoutubeUrls.videoId(url.trim())
+    return if (videoId != null) "youtube:$videoId" else url.trim().substringBefore('#')
+}
 
 /** Whether a subresource request may be classified as media (D37): GET requests on allowed hosts only. */
 internal fun shouldClassifyMediaRequest(method: String?, blocked: Boolean): Boolean =

@@ -3,6 +3,7 @@ package com.deeper.download.browser
 import com.deeper.download.core.FileNames
 import com.deeper.download.core.ImageSizes
 import com.deeper.download.core.PlaylistSiblings
+import com.deeper.download.core.YoutubeUrls
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -147,10 +148,16 @@ return JSON.stringify(r)})()"""
 /** Chooses what to show from everything detected. Pure, so it is tested without a phone. */
 object MediaPicker {
     fun pick(items: List<DetectedMedia>): List<DetectedMedia> {
+        // A YouTube video entry is the page's own video: it is always the
+        // main entry and is never dropped in favour of a captured request
+        // or playlist address, whatever arrived first.
+        val youTube = items.firstOrNull {
+            YoutubeUrls.isYouTubeVideoUrl(it.url) && (it.kind == MediaKind.VIDEO || it.kind == MediaKind.STREAM)
+        }
         val videoLike = items.filter { (it.kind == MediaKind.STREAM || it.kind == MediaKind.VIDEO) && it.source != MediaSource.LINK }
         val shown: List<DetectedMedia> = if (videoLike.isNotEmpty()) {
             // The player's own video wins; a stream beats a plain file; otherwise the biggest picture.
-            val main = videoLike.withIndex().maxWith(
+            val main = youTube ?: videoLike.withIndex().maxWith(
                 compareBy<IndexedValue<DetectedMedia>> { (if (it.value.source == MediaSource.PLAYER) 2 else 0) + (if (it.value.kind == MediaKind.STREAM) 1 else 0) }
                     .thenBy { it.value.height }
                     .thenByDescending { it.index },
@@ -159,7 +166,7 @@ object MediaPicker {
             // audio file the page also offers must not be picked away by the video. Images stay suppressed
             // whenever a video/stream exists (pinned behaviour).
             listOf(main) + items.filter {
-                it !== main && it.kind != MediaKind.IMAGE &&
+                it !== main && it.url != main.url && it.kind != MediaKind.IMAGE &&
                     (it.source == MediaSource.LINK || it.kind == MediaKind.FILE ||
                         (it.kind == MediaKind.AUDIO && it.source == MediaSource.REQUEST))
             }
@@ -270,6 +277,17 @@ class MediaCollector(private val max: Int = 40) {
         if (existing != null) {
             val source = if (media.source.rank > existing.source.rank) media.source else existing.source
             val kind = if (media.source.rank >= existing.source.rank) media.kind else existing.kind
+            // The label follows the title, not the first offer: the first
+            // offer of a YouTube page often arrives before the page title
+            // exists, labelled with the bare host (`m.youtube.com`). A
+            // later offer carrying a real title replaces that host label,
+            // so the row name, the filename editor and the saved file can
+            // agree on the title. A host label never replaces a real one.
+            val hostLabel = media.url.substringAfter("://").substringBefore('/')
+            val label = when {
+                existing.label == hostLabel && media.label != hostLabel -> media.label
+                else -> existing.label
+            }
             // Last-wins for the same file (D13): a page that re-issues the same path with a new
             // signed token replaces the stale address, so the sheet resolves the fresh URL.
             // The query-stripped key is only the display-dedup key, never the reason to keep
@@ -278,11 +296,11 @@ class MediaCollector(private val max: Int = 40) {
             val height = if (media.height > 0) media.height else existing.height
             val width = if (media.width > 0) media.width else existing.width
             if (!urlChanged && source == existing.source && kind == existing.kind &&
-                height == existing.height && width == existing.width
+                height == existing.height && width == existing.width && label == existing.label
             ) {
                 return false
             }
-            val merged = existing.copy(url = media.url, kind = kind, source = source, height = height, width = width)
+            val merged = existing.copy(url = media.url, kind = kind, source = source, height = height, width = width, label = label)
             if (urlChanged) {
                 found.remove(key)
             }
