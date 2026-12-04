@@ -187,6 +187,7 @@ class DownloadEngine(
                     createdAt = now,
                     isStream = c.isStream,
                     referer = c.referer,
+                    isPrivate = c.isPrivate,
                     events = listOf(DownloadEvent(now, DownloadEvent.ADDED)),
                 )
             }
