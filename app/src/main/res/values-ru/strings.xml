@@ -505,4 +505,5 @@
     <string name="verify_running">Проверяется…</string>
     <string name="verify_waiting">Ожидание проверки</string>
     <string name="torrent_up_speed">Отдача</string>
+    <string name="media_preview_unavailable">Предпросмотр для этого файла недоступен.</string>
 </resources>
