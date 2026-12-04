@@ -11,6 +11,17 @@ import android.os.Message
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
+import android.net.http.SslError
+import androidx.webkit.WebSettingsCompat
+import android.view.ViewGroup
+import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.webkit.WebViewFeature
+import androidx.webkit.WebViewRenderProcess
+import androidx.webkit.WebViewRenderProcessClient
+import com.deeper.download.platform.WebEngine
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -24,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.deeper.download.core.FileNames
 import com.deeper.download.core.YoutubeUrls
+import androidx.webkit.WebViewCompat
 import com.deeper.download.core.desktopUserAgent
 import com.deeper.download.core.resolveAddressInput
 import com.deeper.download.engine.Http
@@ -39,6 +51,10 @@ class BrowserController(
     private val context: Context,
     private val protection: ProtectionManager,
     private val onDownloadRequested: (String) -> Unit,
+    /** Name of the private WebView profile this tab belongs to; null for a normal tab (default profile). */
+    private val profileName: String? = null,
+    /** The cookie store of this tab's profile. */
+    private val cookieManager: CookieManager = CookieManager.getInstance(),
 ) {
     var url by mutableStateOf("")
         private set
@@ -99,7 +115,28 @@ class BrowserController(
     /** Called when the current page's title arrives or changes. */
     var onTitleChanged: (() -> Unit)? = null
 
-    val webView: WebView = WebView(context).apply {
+    /** Per-tab modes, kept so a WebView rebuilt after a renderer crash comes back configured the same way. */
+    private var desktopMode = false
+    private var textZoomPercent = 100
+    private var incognitoSettings = false
+    private var blockThirdParty = false
+
+    /** True while the page's renderer process is gone: the screen shows a recovery card instead of the dead WebView. */
+    var rendererGone by mutableStateOf(false)
+        private set
+
+    /** True while the renderer does not answer (where the provider can tell). The page keeps its state. */
+    var unresponsive by mutableStateOf(false)
+        private set
+
+    private var renderer: WebViewRenderProcess? = null
+
+    var webView: WebView by mutableStateOf(createWebView())
+        private set
+
+    private fun createWebView(): WebView = WebView(context).apply {
+        // The profile must be chosen before anything else touches this WebView.
+        if (profileName != null) WebViewCompat.setProfile(this, profileName)
         settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -114,7 +151,10 @@ class BrowserController(
             displayZoomControls = false
             useWideViewPort = true
             loadWithOverviewMode = true
-            userAgentString = Http.USER_AGENT
+        }
+        // Safe Browsing stays on wherever the provider supports it.
+        if (WebEngine.supported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
+            WebSettingsCompat.setSafeBrowsingEnabled(settings, true)
         }
         webViewClient = Client()
         webChromeClient = Chrome()
@@ -125,7 +165,17 @@ class BrowserController(
                 findCurrent = if (matches > 0) activeMatch + 1 else 0
             }
         }
+        if (WebEngine.supported(WebViewFeature.WEB_VIEW_RENDERER_CLIENT_BASIC_USAGE)) {
+            WebViewCompat.setWebViewRenderProcessClient(this, { task -> main.post(task) }, RenderClient())
+        }
+        if (incognitoSettings) settings.saveFormData = false
+        if (textZoomPercent != 100) settings.textZoom = textZoomPercent
+        if (desktopMode) settings.userAgentString = desktopUserAgent(providerUserAgent)
+        if (blockThirdParty) cookieManager.setAcceptThirdPartyCookies(this, false)
     }
+
+    /** The provider's own mobile User-Agent, read before any change; desktop mode is derived from it. */
+    private val providerUserAgent: String = webView.settings.userAgentString ?: Http.userAgent
 
     // ---- Commands ----
 
@@ -182,24 +232,23 @@ class BrowserController(
      * context.
      */
     fun applyDesktopMode(desktop: Boolean) {
-        val liveUserAgent = runCatching { webView.settings.userAgentString }.getOrNull()
+        desktopMode = desktop
         webView.settings.userAgentString =
-            if (desktop) desktopUserAgent(liveUserAgent) else Http.USER_AGENT
+            if (desktop) desktopUserAgent(providerUserAgent) else providerUserAgent
     }
 
     fun setTextZoom(percent: Int) {
+        textZoomPercent = percent
         webView.settings.textZoom = percent
     }
 
     /**
-     * Incognito tab settings: no saved form data, and pages are never served
-     * from this tab's cache. Applied before the tab's first load.
+     * Incognito tab settings: no saved form data. Real isolation comes from the private profile
+     * (see [PrivateSession]), not from settings. Applied before the tab's first load.
      */
     fun applyIncognitoSettings() {
-        webView.settings.apply {
-            saveFormData = false
-            cacheMode = WebSettings.LOAD_NO_CACHE
-        }
+        incognitoSettings = true
+        webView.settings.saveFormData = false
     }
 
     /** Whether main-frame loads from this tab carry the DNT header; set by [applyPrivacySettings]. */
@@ -213,20 +262,9 @@ class BrowserController(
      * header covers loads the app itself starts.)
      */
     fun applyPrivacySettings(blockThirdPartyCookies: Boolean, doNotTrack: Boolean) {
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, !blockThirdPartyCookies)
+        blockThirdParty = blockThirdPartyCookies
+        cookieManager.setAcceptThirdPartyCookies(webView, !blockThirdPartyCookies)
         this.doNotTrack = doNotTrack
-    }
-
-    /**
-     * What an incognito tab leaves behind, wiped when it closes: its history
-     * inside the WebView, its cached pages and its form data. (The app's
-     * own history list is the view model's business, and cookies are handled
-     * there too — the WebView cookie store is shared by the whole app.)
-     */
-    fun clearIncognitoTraces() {
-        webView.clearHistory()
-        webView.clearCache(true)
-        webView.clearFormData()
     }
 
     fun goBack() {
@@ -244,6 +282,7 @@ class BrowserController(
     }
 
     fun setActive(active: Boolean) {
+        if (rendererGone) return
         if (active) {
             webView.onResume()
             webView.resumeTimers()
@@ -253,6 +292,9 @@ class BrowserController(
     }
 
     fun destroy() {
+        // No delayed page scan may run against a destroyed WebView.
+        main.removeCallbacksAndMessages(null)
+        if (rendererGone) return // already destroyed
         webView.stopLoading()
         webView.destroy()
     }
@@ -283,7 +325,7 @@ class BrowserController(
     }
 
     /** The browser's own User-Agent, sent with requests the app makes for this page's media. */
-    val userAgent: String get() = webView.settings.userAgentString ?: Http.USER_AGENT
+    val userAgent: String get() = webView.settings.userAgentString ?: providerUserAgent
 
     /** Looks at the page again, for players that appear after it has loaded. */
     fun scanNow() = scanForMedia(webView)
@@ -440,6 +482,73 @@ class BrowserController(
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (request.isForMainFrame) failed = true
         }
+
+        /** A certificate problem always stops the load; the app never offers to continue past it. */
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+            handler.cancel()
+            failed = true
+        }
+
+        @RequiresApi(Build.VERSION_CODES.O)
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            // Returning true keeps the app alive. Each WebView that shared the renderer gets its own call.
+            if (view === webView) handleRendererGone() else runCatching { view.destroy() }
+            return true
+        }
+    }
+
+    private inner class RenderClient : WebViewRenderProcessClient() {
+        override fun onRenderProcessUnresponsive(view: WebView, renderer: WebViewRenderProcess?) {
+            if (view !== webView) return
+            this@BrowserController.renderer = renderer
+            unresponsive = true
+        }
+
+        override fun onRenderProcessResponsive(view: WebView, renderer: WebViewRenderProcess?) {
+            if (view !== webView) return
+            unresponsive = false
+        }
+    }
+
+    /** The renderer died: drop the dead WebView and its work, keep the last address and title for recovery. */
+    private fun handleRendererGone() {
+        val dead = webView
+        main.removeCallbacksAndMessages(null)
+        exitFullscreen()
+        loading = false
+        progress = 0f
+        unresponsive = false
+        renderer = null
+        collector.clear()
+        media = emptyList()
+        rendererGone = true
+        (dead.parent as? ViewGroup)?.removeView(dead)
+        runCatching { dead.destroy() }
+    }
+
+    /** Rebuilds the WebView after a renderer crash and reloads the last address. Only ever started by the user. */
+    fun recoverFromRendererGone() {
+        if (!rendererGone) return
+        val target = url
+        webView = createWebView()
+        rendererGone = false
+        failed = false
+        if (target.startsWith("http")) webView.loadUrl(target)
+    }
+
+    /** Ends a renderer that stopped answering, when the provider allows it. Tabs that shared it recover separately. */
+    fun terminateUnresponsiveRenderer() {
+        if (!WebEngine.supported(WebViewFeature.WEB_VIEW_RENDERER_TERMINATE)) return
+        runCatching { renderer?.terminate() }
+    }
+
+    val canTerminateRenderer: Boolean
+        get() = renderer != null && WebEngine.supported(WebViewFeature.WEB_VIEW_RENDERER_TERMINATE)
+
+    /** Debug builds only: crashes this tab's renderer so recovery can be tested. Not reachable from the UI. */
+    fun debugCrashRenderer() {
+        if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        webView.loadUrl("chrome://crash")
     }
 
     private inner class Chrome : WebChromeClient() {
@@ -472,13 +581,32 @@ class BrowserController(
             // Open the new window's address in this same view, unless it is a known ad address.
             val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
             val holder = WebView(context)
+            // A private tab's pop-up must stay in the private profile.
+            if (profileName != null) WebViewCompat.setProfile(holder, profileName)
+            var holderDone = false
+            val release = Runnable {
+                if (!holderDone) {
+                    holderDone = true
+                    holder.destroy()
+                }
+            }
             holder.webViewClient = object : WebViewClient() {
+                @RequiresApi(Build.VERSION_CODES.O)
+                override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    main.removeCallbacks(release)
+                    release.run()
+                    return true
+                }
+
                 override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
                     handleNewWindow(request.url)
-                    v.destroy()
+                    main.removeCallbacks(release)
+                    release.run()
                     return true
                 }
             }
+            // A window that never navigates must not keep a WebView alive.
+            main.postDelayed(release, 15_000)
             transport.webView = holder
             resultMsg.sendToTarget()
             return true
