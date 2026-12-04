@@ -50,7 +50,7 @@ import com.deeper.download.engine.DownloadStatus
 
 @Composable
 fun DeeperLogo(size: Dp, modifier: Modifier = Modifier) {
-    Image(painterResource(R.drawable.ic_logo_mark), contentDescription = null, modifier = modifier.size(size))
+    Image(painterResource(R.drawable.deeper_logo), contentDescription = null, modifier = modifier.size(size))
 }
 
 fun categoryIcon(category: FileCategory): ImageVector = when (category) {
