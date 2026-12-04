@@ -508,4 +508,25 @@
     <string name="verify_waiting">Aguardando verificação</string>
     <string name="torrent_up_speed">Upload</string>
     <string name="media_preview_unavailable">A pré-visualização não está disponível para este arquivo.</string>
+    <string name="error_dns">Não foi possível aceder ao endereço do servidor. Verifique a sua ligação e tente novamente.</string>
+    <string name="error_http_refused">O servidor recusou o pedido (código %1$d) — pode ser preciso atualizar o link na página do navegador ou iniciar sessão</string>
+    <string name="error_sign_in_required">Este ficheiro requer início de sessão — inicie sessão no navegador e tente novamente</string>
+    <string name="error_third_party_cookies_hint">O bloqueio de cookies de terceiros pode ser a causa — tente desativá-lo nas Definições e tente novamente</string>
+    <string name="error_timeout">A ligação ao servidor expirou. Tente novamente.</string>
+    <string name="error_tls">Não foi possível ligar em segurança ao servidor. Verifique a data, a hora e a rede, e tente novamente.</string>
+    <string name="filename_corrected">Será guardado como: %1$s</string>
+    <string name="media_dash_unsupported">Esta é uma transmissão DASH, cujo download ainda não é suportado.</string>
+    <string name="media_empty_player">O vídeo é reproduzido no leitor da página e não tem um endereço direto para download.</string>
+    <string name="media_filename_edit">Editar nome do ficheiro</string>
+    <string name="media_filename_hint">Nome do ficheiro antes da transferência</string>
+    <string name="media_incognito_shared_cookies">Os downloads de um separador de incógnito usam o armazenamento de cookies partilhado da app.</string>
+    <string name="media_needs_separate_audio">Todas as qualidades disponíveis precisam de uma faixa de áudio separada, pelo que ainda não podem ser guardadas como um ficheiro completo.</string>
+    <string name="media_preview_error">A pré-visualização falhou (código de erro %1$d, %2$d).</string>
+    <string name="media_reason_playlist_too_large">playlist demasiado grande</string>
+    <string name="media_subtitles_unsupported">Esta transmissão inclui legendas, que ainda não são transferidas como um ficheiro separado.</string>
+    <string name="notif_failed_body">%1$s: %2$s</string>
+    <string name="rename_keeps_extension">A extensão .%1$s será mantida</string>
+    <string name="rename_title">Mudar o nome do ficheiro</string>
+    <string name="snack_rename_failed">Não foi possível mudar o nome do ficheiro</string>
+    <string name="snack_renamed">Nome alterado</string>
 </resources>
