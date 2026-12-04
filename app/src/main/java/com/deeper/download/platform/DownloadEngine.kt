@@ -3,6 +3,7 @@ package com.deeper.download.platform
 import android.os.SystemClock
 import com.deeper.download.core.HOLD_REASON_WIFI_ONLY
 import com.deeper.download.core.RateLimiter
+import com.deeper.download.core.RequestContext
 import com.deeper.download.core.ScheduleVerdict
 import com.deeper.download.core.SpeedMeter
 import com.deeper.download.core.evaluateSchedule
@@ -14,7 +15,6 @@ import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
 import com.deeper.download.engine.DownloadStore
 import com.deeper.download.engine.DownloadTarget
-import com.deeper.download.engine.Http
 import com.deeper.download.engine.HlsDownloader
 import com.deeper.download.engine.Io
 import com.deeper.download.engine.SegmentedDownloader
@@ -54,11 +54,12 @@ class DownloadEngine(
     private val store: DownloadStore,
     private val metaDir: File,
     private val startService: () -> Unit,
-    /** Extra request headers for a download (cookies, referer), read each time a download starts. */
-    private val headersFor: (DownloadItem) -> Map<String, String> = { emptyMap() },
+    /** The request context for a download (page URL, live User-Agent), read each time a download starts and re-derived on resume from the stored referer. Runtime-only; nothing about it is persisted. */
+    private val contextFor: (DownloadItem) -> RequestContext? = { null },
     /** Arms the one scheduler wake-up at an epoch-millisecond time, replacing any earlier one; null cancels it. */
     private val wake: (Long?) -> Unit = {},
-    client: OkHttpClient = Http.newClient(),
+    /** The shared HTTP client. Required, with no default: a bare `Http.newClient()` has no browser-session interceptor, and silently using one here used to be the no-cookie trap. */
+    client: OkHttpClient,
 ) {
     private class StorageException(cause: Throwable) : IOException(cause)
 
@@ -452,7 +453,7 @@ class DownloadEngine(
         if (!assembled) {
             val limiter = itemLimiters.getOrPut(id) { RateLimiter(start.speedLimitBps) }
             val limiters = listOf(globalLimiter, limiter)
-            val headers = headersFor(start)
+            val context = contextFor(start)
             val meter = SpeedMeter()
             val publishedAt = AtomicLong(0)
             val report = { done: Long, total: Long, connections: Int ->
@@ -482,7 +483,7 @@ class DownloadEngine(
                         meta = meta,
                         connections = start.connections,
                         limiters = limiters,
-                        headers = headers,
+                        context = context,
                     ),
                     report,
                 )
@@ -498,7 +499,7 @@ class DownloadEngine(
                         connections = start.connections,
                         validator = start.validator,
                         limiters = limiters,
-                        headers = headers,
+                        context = context,
                     ),
                     report,
                 )

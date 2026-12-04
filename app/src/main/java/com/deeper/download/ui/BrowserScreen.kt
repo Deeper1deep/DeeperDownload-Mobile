@@ -134,7 +134,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
-import com.deeper.download.core.RequestHeaders
+import com.deeper.download.core.RequestContext
 import com.deeper.download.browser.BrowserController
 import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.ListStatus
@@ -917,9 +917,10 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
     }
 }
 
-/** The message plus a short reason in brackets: HTTP 403, not a playlist, network error. */
+/** The message plus a short reason in brackets: HTTP 403, not a playlist, network error. An unavailable video replaces the message with the unavailable explanation instead. */
 @Composable
 private fun withReason(message: String, reason: FailReason?): String {
+    if (reason?.kind == FailReason.Kind.UNAVAILABLE) return stringResource(R.string.analysis_unavailable)
     val text = when (reason?.kind) {
         FailReason.Kind.HTTP -> "HTTP ${reason?.code ?: 0}"
         FailReason.Kind.NOT_PLAYLIST -> stringResource(R.string.media_reason_not_playlist)
@@ -1125,11 +1126,12 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
                     }
                 }
                 MediaKind.VIDEO, MediaKind.STREAM, MediaKind.AUDIO -> {
-                    // Same page headers the app uses to fetch it, read here on the main thread.
-                    val playHeaders = RequestHeaders.build(
-                        vm.controller.url.takeIf { it.startsWith("http") },
-                        vm.controller.userAgent,
-                    )
+                    // Same page context the app uses to fetch it, read here on the main thread.
+                    // The preview player cannot use OkHttp tags, so it gets the same context as a header map.
+                    val playHeaders = RequestContext(
+                        pageUrl = vm.controller.url.takeIf { it.startsWith("http") },
+                        userAgent = vm.controller.userAgent,
+                    ).toHeaders()
                     var playFailed by remember(media.url) { mutableStateOf(false) }
                     if (playFailed) {
                         Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {

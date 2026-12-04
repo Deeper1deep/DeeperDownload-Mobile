@@ -1,0 +1,123 @@
+package com.deeper.download.engine
+
+import com.deeper.download.core.CookieSource
+import com.deeper.download.core.RequestContext
+import com.deeper.download.core.RequestContextProvider
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
+import okhttp3.Request
+import okhttp3.Response
+
+/**
+ * The one place request context becomes headers. Register as a **network**
+ * interceptor on the shared client, so it runs once per redirect hop with
+ * that hop's own URL — a frozen header map set once per download cannot do
+ * that, and an application interceptor runs only once per call.
+ *
+ * Per hop, from the [RequestContext] carried as the request's tag (falling
+ * back to the [RequestContextProvider] snapshot only for the User-Agent):
+ *
+ * - `User-Agent`: the tag's UA, falling back to the snapshot's UA and
+ *   then the fixed fallback, applied only when the request carries none.
+ *   A UA the caller already set (an extractor header, a provider header)
+ *   is never replaced — on a redirect follow-up the value the previous
+ *   hop set is simply carried forward unchanged.
+ * - `Referer`: only from an explicit tag, never from the snapshot — a
+ *   snapshot is the *active tab's* page, and unrelated fetches (filter
+ *   lists, thumbnails) must not inherit its address. Same-origin hop: the
+ *   full chain URL; cross-origin hop: the chain origin only (the browser's
+ *   default referrer policy). A tag with no page URL removes any Referer
+ *   the previous hop left behind.
+ * - `Origin`: only from an explicit tag, only when the tag allows it
+ *   (extractor requests set `sendOrigin = false` and never get one), and
+ *   only on cross-origin hops. Same-origin plain GETs do not carry Origin,
+ *   as a browser would not send one for them either.
+ * - `Cookie`: only over HTTPS, recomputed for each hop's own URL from the
+ *   [CookieSource] (the WebView store, via `CookieManager`, in production).
+ *   On a tagged request the header is replaced per hop, so a cookie set for
+ *   the first hop's host can never leak onto a redirect target on another
+ *   host, and a cookie for an `http://` hop is never sent at all — closing
+ *   the cleartext forwarding the old interceptor did. On an untagged
+ *   request an explicit `Cookie` header the caller set is preserved (no
+ *   caller in this codebase sets one); an untagged `http://` hop still
+ *   loses its Cookie header, because the HTTPS-only rule wins over
+ *   preserving a header no caller owns.
+ *
+ * Cookie values are never logged, persisted, or copied anywhere except
+ * into the hop's own `Cookie` header. The provider snapshot is `@Volatile`
+ * and the context is immutable, so no locking is needed. Incognito is
+ * recorded on the context but not enforced here: the WebView cookie store
+ * is shared by the whole app, so there is no per-tab store to separate;
+ * changing that isolation is a separate change.
+ *
+ * Whether the tag survives OkHttp's redirect follow-ups on this client
+ * configuration is not assumed: `RequestContextInterceptorTest` proves it
+ * with a two-server MockWebServer redirect chain. If that test ever shows
+ * the tag does not survive, redirects must be handled manually in the
+ * HLS/segmented fetchers instead of relying on this interceptor.
+ */
+class RequestContextInterceptor(
+    private val provider: RequestContextProvider?,
+    private val cookieSource: CookieSource?,
+) : Interceptor {
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = applyContext(chain.request(), provider?.current, cookieSource)
+        return chain.proceed(request)
+    }
+
+    companion object {
+        /**
+         * The pure per-hop decision, factored out so tests can assert it for
+         * `https` URLs (MockWebServer serves plain `http`, which the
+         * HTTPS-only cookie rule correctly refuses) without a fake chain.
+         */
+        internal fun applyContext(
+            request: Request,
+            snapshot: RequestContext?,
+            cookieSource: CookieSource?,
+        ): Request {
+            val hopUrl = request.url
+            val tag = request.tag(RequestContext::class.java)
+            val builder = request.newBuilder()
+
+            val tagUserAgent = tag?.userAgent?.takeIf { it.isNotBlank() }
+            if (request.header("User-Agent") == null) {
+                val snapshotUserAgent = snapshot?.userAgent?.takeIf { it.isNotBlank() }
+                builder.header("User-Agent", tagUserAgent ?: snapshotUserAgent ?: Http.USER_AGENT)
+            }
+
+            if (tag != null) {
+                val referer = tag.referer
+                val chainOrigin = tag.origin
+                val chainUrl = (tag.chainUrl ?: tag.pageUrl)?.toHttpUrlOrNull()
+                val sameOrigin = chainUrl != null &&
+                    chainUrl.scheme == hopUrl.scheme &&
+                    chainUrl.host == hopUrl.host &&
+                    chainUrl.port == hopUrl.port
+                if (referer != null && chainOrigin != null) {
+                    builder.header("Referer", if (sameOrigin) referer else chainOrigin)
+                    if (tag.sendOrigin && !sameOrigin) {
+                        builder.header("Origin", chainOrigin)
+                    } else {
+                        builder.removeHeader("Origin")
+                    }
+                } else {
+                    builder.removeHeader("Referer")
+                    builder.removeHeader("Origin")
+                }
+            }
+
+            if (!hopUrl.isHttps) {
+                builder.removeHeader("Cookie")
+            } else if (tag != null) {
+                val cookie = runCatching { cookieSource?.cookiesFor(hopUrl.toString()) }.getOrNull()
+                if (cookie.isNullOrBlank()) builder.removeHeader("Cookie") else builder.header("Cookie", cookie)
+            } else if (request.header("Cookie") == null) {
+                val cookie = runCatching { cookieSource?.cookiesFor(hopUrl.toString()) }.getOrNull()
+                if (!cookie.isNullOrBlank()) builder.header("Cookie", cookie)
+            }
+            return builder.build()
+        }
+    }
+}

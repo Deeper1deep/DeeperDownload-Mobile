@@ -13,7 +13,9 @@ import com.deeper.download.core.Bookmark
 import com.deeper.download.core.FailReason
 import com.deeper.download.core.FileNames
 import com.deeper.download.core.HttpFailure
-import com.deeper.download.core.RequestHeaders
+import com.deeper.download.core.RequestContext
+import com.deeper.download.core.SheetRoute
+import com.deeper.download.core.SheetRouting
 import com.deeper.download.core.YouTubeFormats
 import com.deeper.download.core.YoutubeUrls
 import com.deeper.download.core.activeTabIndex
@@ -54,6 +56,7 @@ import com.deeper.download.engine.HlsPlaylist
 import com.deeper.download.engine.Io
 import com.deeper.download.engine.LinkAnalyzer
 import com.deeper.download.engine.NewPipeYouTubeSource
+import com.deeper.download.engine.YouTubeUnavailableException
 import com.deeper.download.platform.BrowserMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -104,8 +107,11 @@ sealed interface MediaInfo {
 class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val deeper = app.deeperApp
     val protection = deeper.protection
-    private val analyzer = LinkAnalyzer(deeper.httpClient)
-    private val youTube = NewPipeYouTubeSource(deeper.httpClient)
+    private val analyzer = LinkAnalyzer(
+        deeper.httpClient,
+        NewPipeYouTubeSource(deeper.httpClient, deeper.requestContextProvider),
+    )
+    private val youTube = NewPipeYouTubeSource(deeper.httpClient, deeper.requestContextProvider)
 
     private val _downloadLinks = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
@@ -153,6 +159,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             if (!isReload && url.startsWith("http") && tab?.incognito != true) {
                 recordVisit(url, created.title)
             }
+            // In-page (SPA) navigations reach here without a page start,
+            // e.g. moving between YouTube videos: the context must follow.
+            if (tabId == _activeTabId.value) refreshRequestContext()
+        }
+        created.onPageStarted = {
+            if (tabId == _activeTabId.value) refreshRequestContext()
         }
         created.onTitleChanged = {
             updateTab(tabId) { it.copy(title = created.title) }
@@ -185,6 +197,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         _tabs.value = updated
         _activeTabId.value = tab.id
         persistBrowserData()
+        refreshRequestContext()
         return true
     }
 
@@ -192,6 +205,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (_tabs.value.none { it.id == tabId }) return
         _activeTabId.value = tabId
         persistBrowserData()
+        refreshRequestContext()
     }
 
     fun closeTab(tabId: String) {
@@ -210,6 +224,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             CookieManager.getInstance().removeSessionCookies(null)
         }
         persistBrowserData()
+        refreshRequestContext()
     }
 
     /** Desktop mode for the active tab: applies the user agent and reloads the page with it. */
@@ -218,6 +233,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val desktop = !tab.desktop
         updateTab(tab.id) { it.copy(desktop = desktop) }
         controller.applyDesktopMode(desktop)
+        refreshRequestContext()
         if (controller.url.isNotEmpty()) controller.reload()
     }
 
@@ -256,7 +272,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val restored = restoredTabs(snapshots) { newTabId() }
         _tabs.value = restored.ifEmpty { listOf(BrowserTabState(id = newTabId(), desktop = defaultDesktop())) }
         _activeTabId.value = _tabs.value[savedActive.coerceIn(0, _tabs.value.lastIndex)].id
-        deeper.webUserAgent = controller.userAgent
+        refreshRequestContext()
         // The one writer for the browser store: saves run one at a time, in
         // order, and always write the latest state (the same pattern the
         // download engine uses for its own store).
@@ -409,9 +425,30 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     val info: StateFlow<Map<String, MediaInfo>> = _info.asStateFlow()
     private val started = HashSet<String>()
 
-    /** Referer, Origin and the WebView's User-Agent for requests about this page's media. Cookies are added per address by the HTTP client. */
-    private fun headers(): Map<String, String> =
-        RequestHeaders.build(controller.url.takeIf { it.startsWith("http") }, deeper.webUserAgent ?: controller.userAgent)
+    /**
+     * The request context for the active tab's page: its URL, the WebView's
+     * live User-Agent, and whether the tab is incognito. Cookies are added
+     * per address by the HTTP client, never here. Main thread only (see
+     * [refreshRequestContext]): callers run on the main dispatcher and
+     * capture the snapshot before switching to I/O threads.
+     */
+    private fun context(): RequestContext = RequestContext(
+        pageUrl = controller.url.takeIf { it.startsWith("http") },
+        userAgent = controller.userAgent,
+        incognito = activeTab()?.incognito ?: false,
+    )
+
+    /**
+     * Publishes the active tab's context for OkHttp threads (the interceptor
+     * reads the snapshot) and mirrors the UA in [DeeperApp.webUserAgent].
+     * Main thread only: [BrowserController.userAgent] reads WebView
+     * settings, which may only be read on the main thread.
+     */
+    fun refreshRequestContext() {
+        val snapshot = context()
+        deeper.requestContextProvider.current = snapshot
+        deeper.webUserAgent = snapshot.userAgent
+    }
 
     /** Starts looking at an item (size, name, qualities) once. */
     fun ensureInfo(media: DetectedMedia) {
@@ -424,12 +461,23 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun resolveSafely(media: DetectedMedia): MediaInfo = try {
-        if (YoutubeUrls.isYouTubeVideoUrl(media.url)) resolveYouTube(media)
-        else if (media.kind == MediaKind.STREAM) resolveStream(media) else resolveFile(media)
+        when (SheetRouting.route(controller.url.takeIf { it.startsWith("http") }, media.url, media.kind == MediaKind.STREAM)) {
+            SheetRoute.YOUTUBE_ENTRY -> resolveYouTube(media)
+            // A captured playback address on a YouTube page: resolve the
+            // page itself through the extractor, never probe the address.
+            SheetRoute.YOUTUBE_PAGE -> resolveYouTube(media.copy(url = controller.url))
+            SheetRoute.STREAM -> resolveStream(media)
+            SheetRoute.FILE -> resolveFile(media)
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         val reason = reasonOf(e)
+        // A transient network failure must not stick: clearing the
+        // once-per-URL guard lets reopening the sheet retry. Terminal
+        // failures (unavailable, unsupported, HTTP) stay cached until
+        // Refresh, as before.
+        if (reason.kind == FailReason.Kind.NETWORK) started.remove(media.url)
         if (media.kind == MediaKind.STREAM) MediaInfo.StreamFailed(reason) else MediaInfo.Failed(reason)
     }
 
@@ -452,6 +500,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun reasonOf(e: Exception): FailReason = when (e) {
+        // An unavailable YouTube video (age-restricted, private, sign-in)
+        // is not a generic probe failure: it gets its own kind so the
+        // sheet can show the same "unavailable" meaning as Add-Link
+        // instead of the misleading "couldn't reach the file" text.
+        is YouTubeUnavailableException -> FailReason(FailReason.Kind.UNAVAILABLE)
         is AnalysisException -> when (e.kind) {
             AnalysisException.Kind.HTTP -> FailReason(FailReason.Kind.HTTP, e.httpCode)
             AnalysisException.Kind.NETWORK -> FailReason(FailReason.Kind.NETWORK)
@@ -466,8 +519,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         items.forEach { ensureInfo(it) }
     }
 
-    private suspend fun resolveFile(media: DetectedMedia): MediaInfo =
-        MediaInfo.File(analyzer.analyze(media.url, headers()).candidates.first())
+    private suspend fun resolveFile(media: DetectedMedia): MediaInfo {
+        val snapshot = context()
+        val headers = snapshot.toHeaders()
+        return MediaInfo.File(analyzer.analyze(media.url, headers).candidates.first())
+    }
 
     /**
      * A YouTube video page: the extractor turns the page address into
@@ -481,7 +537,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
      * as a failed row, like any other probe failure.
      */
     private suspend fun resolveYouTube(media: DetectedMedia): MediaInfo {
-        val video = withContext(Io.dispatcher) { youTube.fetch(media.url) }
+        // The extractor is always given the canonical watch address,
+        // whatever form the entry arrived in (a WebView URL carrying
+        // playlist/index parameters, an embed, a Shorts address).
+        val canonicalUrl = YoutubeUrls.videoId(media.url)?.let { YoutubeUrls.canonicalWatchUrl(it) } ?: media.url
+        val video = withContext(Io.dispatcher) { youTube.fetch(canonicalUrl) }
         if (video.isLive) return MediaInfo.StreamUnsupported
         val options = YouTubeFormats.options(video)
         val variants = options.map { option ->
@@ -508,11 +568,19 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    private suspend fun fetchText(url: String): String = withContext(Io.dispatcher) {
-        val request = Request.Builder().url(url).apply { headers().forEach { (k, v) -> header(k, v) } }.build()
-        deeper.httpClient.newCall(request).execute().use { resp ->
-            if (!resp.isSuccessful) throw HttpFailure(resp.code)
-            resp.peekBody(2L * 1024 * 1024).string()
+    private suspend fun fetchText(url: String): String {
+        // Captured on the main dispatcher, before switching to I/O: the
+        // context carries the page URL and live UA as a tag, and the
+        // interceptor derives the headers per hop. No frozen header map.
+        val snapshot = context()
+        return withContext(Io.dispatcher) {
+            val request = Request.Builder().url(url)
+                .tag(RequestContext::class.java, snapshot)
+                .build()
+            deeper.httpClient.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) throw HttpFailure(resp.code)
+                resp.peekBody(2L * 1024 * 1024).string()
+            }
         }
     }
 

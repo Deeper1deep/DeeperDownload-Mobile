@@ -1,8 +1,12 @@
 package com.deeper.download.engine
 
 import com.deeper.download.core.ExtractedYouTubeVideo
+import com.deeper.download.core.ExtractorContext
+import com.deeper.download.core.RequestContext
+import com.deeper.download.core.RequestContextProvider
 import com.deeper.download.core.YouTubeFormats
 import com.deeper.download.core.YouTubeStreamOption
+import com.deeper.download.core.YoutubeUrls
 import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
@@ -56,10 +60,32 @@ internal object NewPipeRuntime {
 }
 
 /** The real source: NewPipe Extractor v0.27.1 over the app's OkHttp client. */
-class NewPipeYouTubeSource(private val client: OkHttpClient) : YouTubeStreamSource {
+class NewPipeYouTubeSource(
+    private val client: OkHttpClient,
+    /** The live browser context (User-Agent, incognito flag); null when there is no browser session, e.g. in tests. */
+    private val contextProvider: RequestContextProvider? = null,
+) : YouTubeStreamSource {
 
     override fun fetch(url: String): ExtractedYouTubeVideo {
         NewPipeRuntime.ensure(client)
+        // Whatever form the link arrived in (Shorts, youtu.be, a watch URL
+        // carrying playlist/index parameters from the WebView), the
+        // extractor is always given the one canonical watch address, and
+        // that same address is the Referer for its requests. Callers
+        // canonicalize too, so a fake source in tests can observe it; this
+        // is the defence for any future caller that forgets.
+        val canonicalUrl = YoutubeUrls.videoId(url)?.let { YoutubeUrls.canonicalWatchUrl(it) } ?: url
+        val snapshot = contextProvider?.current
+        val scoped = RequestContext(
+            pageUrl = canonicalUrl,
+            userAgent = snapshot?.userAgent,
+            incognito = snapshot?.incognito ?: false,
+            sendOrigin = false,
+        )
+        return ExtractorContext.runWith(scoped) { fetchScoped(canonicalUrl) }
+    }
+
+    private fun fetchScoped(url: String): ExtractedYouTubeVideo {
         val info = try {
             StreamInfo.getInfo(ServiceList.YouTube, url)
         } catch (e: AgeRestrictedContentException) {

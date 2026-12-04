@@ -3,6 +3,7 @@ package com.deeper.download.engine
 import com.deeper.download.core.ChunkPlan
 import com.deeper.download.core.ContentRange
 import com.deeper.download.core.RateLimiter
+import com.deeper.download.core.RequestContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -49,6 +50,13 @@ class SegmentedDownloader(private val client: OkHttpClient) {
         val validator: String? = null,
         val limiters: List<RateLimiter> = emptyList(),
         val headers: Map<String, String> = emptyMap(),
+        /**
+         * The page context this file belongs to, carried as a request tag
+         * so the interceptor derives Referer/Origin/UA/cookies per hop.
+         * [headers] stays for explicit caller-owned headers only; the
+         * engine passes an empty map and the context instead.
+         */
+        val context: RequestContext? = null,
     )
 
     data class Result(
@@ -80,6 +88,7 @@ class SegmentedDownloader(private val client: OkHttpClient) {
     private fun newRequest(p: Params): Request.Builder {
         val builder = Request.Builder().url(p.url).header("Accept-Encoding", "identity")
         p.headers.forEach { (k, v) -> builder.header(k, v) }
+        if (p.context != null) builder.tag(RequestContext::class.java, p.context)
         return builder
     }
 

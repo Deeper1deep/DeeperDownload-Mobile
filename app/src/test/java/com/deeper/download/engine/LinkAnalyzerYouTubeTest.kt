@@ -83,14 +83,27 @@ class LinkAnalyzerYouTubeTest {
     }
 
     @Test
-    fun shortsAndShortLinksUseTheExtractor() = runBlocking {
+    fun shortsAndShortLinksUseTheExtractorWithTheCanonicalWatchUrl() = runBlocking {
         val (analyzer, source) = analyzerWith(standardVideo())
         analyzer.analyze("https://www.youtube.com/shorts/dQw4w9WgXcQ")
         analyzer.analyze("https://youtu.be/dQw4w9WgXcQ")
         assertEquals(
-            listOf("https://www.youtube.com/shorts/dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ"),
+            listOf(
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            ),
             source.fetchedUrls,
         )
+    }
+
+    @Test
+    fun watchUrlCarryingPlaylistParametersFetchesOnlyTheCanonicalWatchUrl() = runBlocking {
+        val (analyzer, source) = analyzerWith(standardVideo())
+        val result = analyzer.analyze(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890123456&index=3&pp=xyz&si=abc",
+        )
+        assertEquals(listOf("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), source.fetchedUrls)
+        assertTrue("candidates carry the canonical watch URL as Referer", result.candidates.all { it.referer == "https://www.youtube.com/watch?v=dQw4w9WgXcQ" })
     }
 
     @Test

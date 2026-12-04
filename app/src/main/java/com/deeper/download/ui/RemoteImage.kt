@@ -12,7 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import com.deeper.download.engine.Http
+import androidx.compose.ui.platform.LocalContext
+import com.deeper.download.deeperApp
 import com.deeper.download.engine.Io
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -45,7 +46,10 @@ private suspend fun fetchImage(client: OkHttpClient, url: String): ImageBitmap? 
 /** A thumbnail loaded from the web. Shows nothing while loading or if it fails, so no placeholder promises an image. */
 @Composable
 fun RemoteImage(url: String, modifier: Modifier = Modifier, contentDescription: String? = null) {
-    val client = remember { Http.newClient() }
+    // The shared client, not a fresh one: thumbnails get the browser
+    // session's cookies and User-Agent through the request-context
+    // interceptor, like every other fetch. No page Referer is known here.
+    val client = LocalContext.current.deeperApp.httpClient
     var image by remember(url) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(url) { image = fetchImage(client, url) }
     image?.let { Image(it, contentDescription = contentDescription, modifier = modifier, contentScale = ContentScale.Crop) }

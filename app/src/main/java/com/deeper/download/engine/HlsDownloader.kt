@@ -1,6 +1,7 @@
 package com.deeper.download.engine
 
 import com.deeper.download.core.RateLimiter
+import com.deeper.download.core.RequestContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
@@ -42,6 +43,14 @@ class HlsDownloader(private val client: OkHttpClient) {
         val connections: Int,
         val limiters: List<RateLimiter> = emptyList(),
         val headers: Map<String, String> = emptyMap(),
+        /**
+         * The page context this stream belongs to. Carried as a request tag
+         * (never materialised into [headers]): the interceptor re-derives
+         * Referer/Origin/UA/cookies for every sub-request from the playlist
+         * URL it was resolved from. [headers] stays for explicit
+         * caller-owned headers only; the engine passes an empty map.
+         */
+        val context: RequestContext? = null,
     )
 
     data class Result(val totalBytes: Long)
@@ -49,9 +58,11 @@ class HlsDownloader(private val client: OkHttpClient) {
     private class Committed(val next: Int, val offset: Long)
 
     suspend fun download(p: Params, onProgress: (done: Long, estimatedTotal: Long, connections: Int) -> Unit): Result {
-        val playlist = fetchPlaylist(p)
+        val loaded = fetchPlaylist(p)
+        val playlist = loaded.media
+        val playlistUrl = loaded.playlistUrl
         val segments = playlist.segments
-        val key = loadKey(p, playlist)
+        val key = loadKey(p, playlist, playlistUrl)
 
         val target = p.target()
         try {
@@ -68,7 +79,7 @@ class HlsDownloader(private val client: OkHttpClient) {
             }
             if (next == 0) {
                 playlist.initSegmentUrl?.let { initUrl ->
-                    val bytes = fetchWithRetry(p, initUrl)
+                    val bytes = fetchWithRetry(p, initUrl, playlistUrl)
                     target.write(bytes, bytes.size, offset)
                     offset += bytes.size
                 }
@@ -85,7 +96,7 @@ class HlsDownloader(private val client: OkHttpClient) {
                     while (next < segments.size) {
                         while (inFlight.size < window && started < segments.size) {
                             val index = started
-                            inFlight.addLast(async(Io.dispatcher) { piece(p, playlist, index, key) })
+                            inFlight.addLast(async(Io.dispatcher) { piece(p, playlist, playlistUrl, index, key) })
                             started++
                         }
                         val bytes = inFlight.removeFirst().await()
@@ -115,31 +126,39 @@ class HlsDownloader(private val client: OkHttpClient) {
         }
     }
 
-    private suspend fun fetchPlaylist(p: Params): HlsPlaylist.Media {
+    /** A media playlist plus the URL it was fetched from: sub-requests derive their Referer from that URL. */
+    private data class LoadedPlaylist(val media: HlsPlaylist.Media, val playlistUrl: String)
+
+    private suspend fun fetchPlaylist(p: Params): LoadedPlaylist {
         val text = fetchBytes(p, p.playlistUrl).decodeToString()
         val parsed = HlsPlaylist.parse(text, p.playlistUrl) ?: throw UnsupportedStreamException("Not a playlist")
-        val media = when (parsed) {
-            is HlsPlaylist.Media -> parsed
+        val loaded = when (parsed) {
+            is HlsPlaylist.Media -> LoadedPlaylist(parsed, p.playlistUrl)
             is HlsPlaylist.Master -> {
                 val best = parsed.variants.firstOrNull { !it.separateAudio } ?: throw UnsupportedStreamException("No usable quality")
-                val inner = fetchBytes(p, best.url).decodeToString()
-                HlsPlaylist.parse(inner, best.url) as? HlsPlaylist.Media ?: throw UnsupportedStreamException("Not a playlist")
+                // The variant is resolved from the master: its request
+                // carries the master URL as its chain URL.
+                val inner = fetchBytes(p, best.url, p.playlistUrl).decodeToString()
+                val media = HlsPlaylist.parse(inner, best.url) as? HlsPlaylist.Media
+                    ?: throw UnsupportedStreamException("Not a playlist")
+                LoadedPlaylist(media, best.url)
             }
         }
+        val media = loaded.media
         if (!media.ended) throw UnsupportedStreamException("Live streams cannot be downloaded")
         if (!media.supported) throw UnsupportedStreamException("This kind of stream is not supported")
-        return media
+        return loaded
     }
 
-    private suspend fun loadKey(p: Params, playlist: HlsPlaylist.Media): ByteArray? {
+    private suspend fun loadKey(p: Params, playlist: HlsPlaylist.Media, playlistUrl: String): ByteArray? {
         if (playlist.encryption != HlsPlaylist.Encryption.AES_128) return null
-        val key = fetchBytes(p, playlist.keyUrl ?: throw UnsupportedStreamException("Missing key"))
+        val key = fetchBytes(p, playlist.keyUrl ?: throw UnsupportedStreamException("Missing key"), playlistUrl)
         if (key.size != 16) throw UnsupportedStreamException("Unexpected key")
         return key
     }
 
-    private suspend fun piece(p: Params, playlist: HlsPlaylist.Media, index: Int, key: ByteArray?): ByteArray {
-        val raw = fetchWithRetry(p, playlist.segments[index].url)
+    private suspend fun piece(p: Params, playlist: HlsPlaylist.Media, playlistUrl: String, index: Int, key: ByteArray?): ByteArray {
+        val raw = fetchWithRetry(p, playlist.segments[index].url, playlistUrl)
         if (key == null) return raw
         val iv = ivFor(playlist, index)
         return try {
@@ -152,11 +171,11 @@ class HlsDownloader(private val client: OkHttpClient) {
         }
     }
 
-    private suspend fun fetchWithRetry(p: Params, url: String): ByteArray {
+    private suspend fun fetchWithRetry(p: Params, url: String, chainUrl: String? = null): ByteArray {
         var failures = 0
         while (true) {
             try {
-                return withHttpRetry { fetchBytes(p, url) }
+                return withHttpRetry { fetchBytes(p, url, chainUrl) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SegmentedDownloader.HttpStatusException) {
@@ -170,8 +189,12 @@ class HlsDownloader(private val client: OkHttpClient) {
         }
     }
 
-    private suspend fun fetchBytes(p: Params, url: String): ByteArray {
-        val request = Request.Builder().url(url).apply { p.headers.forEach { (k, v) -> header(k, v) } }.build()
+    private suspend fun fetchBytes(p: Params, url: String, chainUrl: String? = null): ByteArray {
+        val context = p.context?.let { if (chainUrl != null) it.forSubrequest(chainUrl) else it }
+        val builder = Request.Builder().url(url)
+        p.headers.forEach { (k, v) -> builder.header(k, v) }
+        if (context != null) builder.tag(RequestContext::class.java, context)
+        val request = builder.build()
         return client.newCall(request).executeCancellable { resp ->
             if (!resp.isSuccessful) throw statusError(resp)
             val body = resp.body ?: throw IOException("Empty response")

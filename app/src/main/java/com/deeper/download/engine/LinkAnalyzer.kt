@@ -4,6 +4,7 @@ import com.deeper.download.core.FileCategories
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.FileNames
 import com.deeper.download.core.HtmlMedia
+import com.deeper.download.core.RequestContext
 import com.deeper.download.core.YouTubeDownloadOption
 import com.deeper.download.core.YouTubeFormats
 import com.deeper.download.core.YoutubeUrls
@@ -126,8 +127,13 @@ class LinkAnalyzer(
      * offered instead, so the existing HLS downloader can take it.
      */
     private suspend fun analyzeYouTube(url: String): Analysis {
+        // The extractor is always given the canonical watch address, whatever
+        // form the link arrived in (Shorts, youtu.be, a watch URL carrying
+        // playlist/index parameters). The canonical address is also the
+        // Referer the download candidates carry.
+        val canonicalUrl = YoutubeUrls.videoId(url)?.let { YoutubeUrls.canonicalWatchUrl(it) } ?: url
         val video = try {
-            withContext(Io.dispatcher) { youTube.fetch(url) }
+            withContext(Io.dispatcher) { youTube.fetch(canonicalUrl) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
@@ -140,7 +146,7 @@ class LinkAnalyzer(
         if (video.isLive) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
         val options = YouTubeFormats.options(video).filterNot { it.isVideoOnly }
         val candidates = options
-            .map { toYouTubeCandidate(it, video.title, url) }
+            .map { toYouTubeCandidate(it, video.title, canonicalUrl) }
             .distinctBy { it.url }
         val hls = if (candidates.isEmpty() && !video.hlsUrl.isNullOrBlank()) {
             listOf(
@@ -152,7 +158,7 @@ class LinkAnalyzer(
                     announcesRanges = false,
                     validator = null,
                     isStream = true,
-                    referer = url,
+                    referer = canonicalUrl,
                 ),
             )
         } else {
@@ -212,7 +218,14 @@ class LinkAnalyzer(
     }
 
     private suspend fun probe(url: String, readHtml: Boolean, headers: Map<String, String>): Probe {
-        val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
+        // The caller's header map is page context (Referer/User-Agent from
+        // RequestHeaders.build), not literal headers: carry it as a request
+        // tag and let the interceptor derive Referer/Origin/UA/cookies per
+        // hop. Materialising the map on the request would freeze the page
+        // URL as Referer for every redirect hop and CDN host.
+        val builder = Request.Builder().url(url)
+        if (headers.isNotEmpty()) builder.tag(RequestContext::class.java, RequestContext.fromHeaders(headers))
+        val request = builder.build()
         try {
             return client.newCall(request).executeCancellable { resp -> readProbe(resp, readHtml) }
         } catch (e: IOException) {

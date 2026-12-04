@@ -13,6 +13,7 @@ import com.deeper.download.engine.Candidate
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
 import com.deeper.download.engine.LinkAnalyzer
+import com.deeper.download.engine.NewPipeYouTubeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,7 +53,10 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-    private val analyzer = LinkAnalyzer(app.deeperApp.httpClient)
+    private val analyzer = LinkAnalyzer(
+        app.deeperApp.httpClient,
+        NewPipeYouTubeSource(app.deeperApp.httpClient, app.deeperApp.requestContextProvider),
+    )
 
     val items: StateFlow<List<DownloadItem>> = engine.items
     val speedHistory: StateFlow<List<Long>> = engine.speedHistory

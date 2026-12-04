@@ -80,6 +80,9 @@ class BrowserController(
     /** Called for every entry added to the WebView's own history; the owner decides what to record. */
     var onVisit: ((url: String, isReload: Boolean) -> Unit)? = null
 
+    /** Called when a page starts loading (main thread), after [url] is set; the owner refreshes the browser request context from it. */
+    var onPageStarted: ((url: String) -> Unit)? = null
+
     /** Called when the current page's title arrives or changes. */
     var onTitleChanged: (() -> Unit)? = null
 
@@ -363,6 +366,7 @@ class BrowserController(
             collector.clear()
             media = emptyList()
             syncState(view)
+            onPageStarted?.invoke(link)
         }
 
         override fun onPageCommitVisible(view: WebView, link: String) {
