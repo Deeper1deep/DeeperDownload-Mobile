@@ -60,7 +60,7 @@ class LinkAnalyzerYouTubeTest {
 
     private fun analyzeError(analyzer: LinkAnalyzer, url: String): AnalysisException {
         val error = runCatching { runBlocking { analyzer.analyze(url) } }.exceptionOrNull()
-        return error as? AnalysisException ?: fail("Expected AnalysisException, got $error")
+        return error as? AnalysisException ?: throw AssertionError("Expected AnalysisException, got $error")
     }
 
     @Test
