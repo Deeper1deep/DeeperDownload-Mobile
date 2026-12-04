@@ -181,6 +181,7 @@ fun AddLinkSheet(
             }
 
             if (looksLikeMagnetLink(url)) {
+                Text(stringResource(R.string.add_type_magnet), style = MaterialTheme.typography.labelMedium, color = c.secondary)
                 if (isValidMagnetLink(url)) {
                     Button(
                         onClick = { scope.launch { onTorrentOutcome(torrentVm.addMagnet(url), R.string.torrent_invalid_magnet) } },
@@ -208,6 +209,17 @@ fun AddLinkSheet(
                     val candidates = s.analysis.candidates
                     var picked by remember(s) { mutableStateOf(setOf(0)) }
                     var nameText by remember(s) { mutableStateOf(candidates.firstOrNull()?.fileName.orEmpty()) }
+                    Text(
+                        stringResource(
+                            when {
+                                s.analysis.isPage -> R.string.add_type_page
+                                candidates.firstOrNull()?.fileName.orEmpty().endsWith(".torrent", ignoreCase = true) -> R.string.add_type_torrent_file
+                                else -> R.string.add_type_direct
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = c.secondary,
+                    )
                     if (candidates.size > 1) {
                         Text(
                             stringResource(R.string.add_found_page, candidates.size),
