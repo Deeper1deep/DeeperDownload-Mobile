@@ -9,15 +9,19 @@ import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.MediaKind
 import com.deeper.download.core.BrowserTabState
 import com.deeper.download.core.Bookmark
+import com.deeper.download.core.ExtractedYouTubeVideo
 import com.deeper.download.core.FailReason
+import com.deeper.download.core.FileCategory
 import com.deeper.download.core.FileNames
 import com.deeper.download.core.HttpFailure
 import com.deeper.download.core.RequestContext
 import com.deeper.download.core.SheetRoute
 import com.deeper.download.core.SheetRouting
 import com.deeper.download.core.YouTubeFormats
+import com.deeper.download.core.YouTubePresentation
 import com.deeper.download.core.YoutubeUrls
 import com.deeper.download.core.activeTabIndex
+import com.deeper.download.core.cleanYouTubePageTitle
 import com.deeper.download.core.findFresherUrl
 import com.deeper.download.core.clampTextZoom
 import com.deeper.download.core.closeBrowserTab
@@ -25,6 +29,7 @@ import com.deeper.download.core.openBrowserTab
 import com.deeper.download.core.qualityLabel
 import com.deeper.download.core.prepareEditedName
 import com.deeper.download.core.resolvedDownloadName
+import com.deeper.download.core.streamQualityLabel
 import com.deeper.download.core.urlFileName
 import com.deeper.download.core.restoredTabs
 import com.deeper.download.core.snapshotsOf
@@ -97,6 +102,10 @@ data class StreamVariant(
     val mimeType: String? = null,
     /** The container extension the extractor announced (`mp4`, `m4a`, `opus`), for direct files only (D29): it wins over a MIME guess when the MIME is missing. */
     val extension: String? = null,
+    /** True when this variant carries sound only: it must never be the default choice of a video download, and the sheet labels it as Audio. */
+    val isAudioOnly: Boolean = false,
+    /** Frames per second, 0 when unknown; shown with the resolution label when genuine. */
+    val fps: Int = 0,
 )
 
 /** What the app has learned about one detected item. */
@@ -114,6 +123,10 @@ sealed interface MediaInfo {
         val needsSeparateAudio: Boolean = false,
         /** How many subtitle playlists the master lists (P1 parser signalling, D08): the sheet marks subtitles as unsupported sidecars instead of silently dropping them. */
         val subtitleCount: Int = 0,
+        /** The extractor's video title, when extraction supplied one. It is the first filename source: the row name, the edit field and the saved file all come from it through [BrowserViewModel.defaultFileName]. */
+        val title: String? = null,
+        /** True when every variant carries sound only: the sheet shows this entry under Audio, never as a video download. */
+        val audioOnly: Boolean = false,
     ) : MediaInfo
     data class StreamFailed(val reason: FailReason? = null) : MediaInfo
     data object StreamUnsupported : MediaInfo
@@ -581,10 +594,34 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         else -> FailReason.of(e)
     }
 
-    /** Re-probes every item in [items] (the media sheet's Refresh). */
+    /** Re-probes every item in [items] (the media sheet's Refresh). The current page is re-offered as a YouTube entry first, so a refresh on a YouTube page re-extracts even when the entry was lost on first load. */
     fun refreshInfo(items: List<DetectedMedia>) {
+        controller.ensureYouTubeEntry()
         items.forEach { started.remove(it.url) }
         items.forEach { ensureInfo(it) }
+    }
+
+    /**
+     * The name the file would actually be saved as, including the
+     * destination folder's duplicate numbering (`(1)`) when the default
+     * or edited name is already taken there. Display-only: the download
+     * itself still goes through [defaultFileName] and the engine, which
+     * apply the same saver rule at save time. Null when the name cannot
+     * be computed yet. Never throws: a preview failure falls back to
+     * the name without destination numbering.
+     */
+    suspend fun previewSavedName(media: DetectedMedia, variant: StreamVariant? = null, nameOverride: String? = null): String? {
+        val defaultName = defaultFileName(media, variant) ?: return null
+        val takenNames = deeper.engine.items.value.map { it.fileName }.toSet()
+        val name = applyNameOverride(defaultName, nameOverride, takenNames)
+        val info = _info.value[media.url]
+        val category = when {
+            variant?.isAudioOnly == true -> FileCategory.AUDIO
+            info is MediaInfo.Stream && info.audioOnly -> FileCategory.AUDIO
+            info is MediaInfo.File -> info.candidate.category
+            else -> FileCategory.VIDEO
+        }
+        return runCatching { deeper.engine.previewEffectiveName(name, category) }.getOrElse { name }
     }
 
     private suspend fun resolveFile(media: DetectedMedia): MediaInfo {
@@ -611,12 +648,16 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         // playlist/index parameters, an embed, a Shorts address).
         val canonicalUrl = YoutubeUrls.videoId(media.url)?.let { YoutubeUrls.canonicalWatchUrl(it) } ?: media.url
         val video = youTube.fetchBounded(canonicalUrl)
+        // Only an ongoing live broadcast is unsupported. A finished
+        // replay — including a just-ended POST_LIVE stream — proceeds:
+        // rejecting it for its live history, or for a missing/zero
+        // duration, would discard downloadable replays.
         if (video.isLive) return MediaInfo.StreamUnsupported
-        val options = YouTubeFormats.options(video)
-        val variants = options.map { option ->
+        val presentation = YouTubeFormats.presentation(video)
+        val variants = presentation.options.map { option ->
             StreamVariant(
                 url = option.url,
-                label = option.label,
+                label = streamQualityLabel(option.height, option.fps, option.bitrate.toLong(), option.mimeType, option.extension, option.isAudioOnly),
                 estimatedBytes = option.estimatedBytes,
                 separateAudio = option.isVideoOnly,
                 height = option.height,
@@ -624,18 +665,46 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 isDirectFile = true,
                 mimeType = option.mimeType,
                 extension = option.extension,
+                isAudioOnly = option.isAudioOnly,
+                fps = option.fps,
             )
         }.toMutableList()
-        if (variants.none { !it.separateAudio } && !video.hlsUrl.isNullOrBlank()) {
-            variants += StreamVariant(video.hlsUrl, "", -1, false)
+        // The HLS presentation is offered whenever no combined stream
+        // survived — even when sound-only choices exist — so a video
+        // download with picture is available instead of leaving an
+        // audio-only stream as the only "video" choice.
+        if (YouTubeFormats.needsHlsPresentation(presentation)) {
+            variants += StreamVariant(presentation.hlsUrl!!, "", -1, false)
         }
+        logYouTubeResolution(video, presentation, if (variants.isEmpty()) 0 else 1)
         if (variants.isEmpty()) return MediaInfo.Failed(FailReason(FailReason.Kind.OTHER))
+        // The extractor title is the filename source (first in
+        // defaultFileName's sources); the cleaned page title is the
+        // fallback when extraction supplied none.
+        val title = video.title ?: cleanYouTubePageTitle(controller.title)
         return MediaInfo.Stream(
             variants = variants,
             durationSeconds = (video.durationSeconds.takeIf { it > 0 } ?: 0).toDouble(),
             fragmented = false,
             directFiles = variants.all { it.isDirectFile },
+            title = title,
+            audioOnly = variants.all { it.isAudioOnly },
         )
+    }
+
+    /**
+     * The resolution diagnostic, in the one fixed format. Counts only:
+     * no URL, cookie, header, token or signed parameter is ever logged.
+     * Guarded so the Android log stub in JVM unit tests cannot fail a
+     * caller that never resolves.
+     */
+    private fun logYouTubeResolution(video: ExtractedYouTubeVideo, presentation: YouTubePresentation, mediaItemsAdded: Int) {
+        runCatching {
+            android.util.Log.d(
+                "YouTubeExtractor",
+                "YouTubeExtractor: completed / videoStreamsReturned=${video.rawVideoStreams} / audioStreamsReturned=${video.rawAudioStreams} / progressive=${video.videoStreams.size + video.audioStreams.size} / dash=${video.dashVideoStreams + video.dashAudioStreams} / hls=${if (video.hlsUrl.isNullOrBlank()) 0 else 1} / rejectedCandidates=${presentation.rejectedCount} / validatedVideo=${presentation.validatedVideo} / validatedAudio=${presentation.validatedAudio} / mediaItemsAdded=$mediaItemsAdded",
+            )
+        }
     }
 
     private suspend fun resolveStream(media: DetectedMedia): MediaInfo {
@@ -724,6 +793,19 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun nameDraft(key: String): String? = _nameDrafts.value[key]?.takeIf { it.isNotBlank() }
 
     /**
+     * The default variant of a resolved stream when the user did not pick
+     * one: the first combined (picture + sound) variant. A sound-only
+     * variant is the default only when the entry itself is sound-only —
+     * a video download must never default to an audio-only stream.
+     * Picture-only variants (needing a merge the app cannot do) are
+     * never a default.
+     */
+    private fun defaultStreamVariant(info: MediaInfo.Stream): StreamVariant? {
+        val downloadable = info.variants.filterNot { it.separateAudio }
+        return downloadable.firstOrNull { !it.isAudioOnly } ?: downloadable.firstOrNull()
+    }
+
+    /**
      * The filename [download] would use for this media/variant when no
      * override is given: the name the sheet shows and the editor is
      * pre-filled with. Null when the media has not resolved yet or the
@@ -745,7 +827,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             is MediaInfo.Stream -> {
-                val chosen = variant ?: info.variants.firstOrNull() ?: return null
+                val chosen = variant ?: defaultStreamVariant(info) ?: return null
                 if (chosen.separateAudio) return null
                 val quality = chosen.label.ifBlank { qualityLabel(chosen.height, chosen.bandwidth) }
                 val ext = if (chosen.isDirectFile) {
@@ -758,8 +840,13 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     if (info.fragmented) "mp4" else "ts"
                 }
+                // The extractor's video title first, then the page title,
+                // then the collector label, then the address filename —
+                // never the host when a real title exists. The same
+                // source order feeds the row, the editor and the saved
+                // file, through this one function.
                 resolvedDownloadName(
-                    listOf(controller.title, media.label, urlFileName(media.url)),
+                    listOf(info.title, controller.title, media.label, urlFileName(media.url)),
                     ext,
                     qualifier = quality.ifBlank { null },
                     existingNames = takenNames,
@@ -802,7 +889,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 true
             }
             is MediaInfo.Stream -> {
-                val chosen = variant ?: info.variants.firstOrNull() ?: return false
+                // No explicit variant: the default is the first combined
+                // variant, never a sound-only one (see
+                // defaultStreamVariant). An explicit variant tap is
+                // honoured as tapped — including an audio variant the
+                // user chose from an Audio row.
+                val chosen = variant ?: defaultStreamVariant(info) ?: return false
                 if (chosen.separateAudio) return false
                 if (chosen.isDirectFile) {
                     // A YouTube stream: one plain file, saved under the page

@@ -8,6 +8,7 @@ import com.deeper.download.core.ScheduleVerdict
 import com.deeper.download.core.SpeedMeter
 import com.deeper.download.core.evaluateSchedule
 import com.deeper.download.core.cleanFileName
+import com.deeper.download.core.FileCategory
 import com.deeper.download.core.prepareEditedName
 import com.deeper.download.core.renamedFileName
 import com.deeper.download.core.sanitizedCandidateName
@@ -153,6 +154,22 @@ class DownloadEngine(
     }
 
     // ---- Public controls ----
+
+    /**
+     * The name [fileName] would actually be saved as in its destination
+     * (D30 duplicate numbering included), using the same
+     * [FileSaver.effectiveName] rule the download path applies at save
+     * time, with the current settings. Display-only: callers show the
+     * result before a download starts; the download itself still goes
+     * through [add] and the saver. Returns [fileName] unchanged when the
+     * destination cannot be listed.
+     */
+    suspend fun previewEffectiveName(fileName: String, category: FileCategory): String {
+        val s = settings.settings.value
+        return withContext(Io.dispatcher) {
+            saver.effectiveName(fileName, category, s.folderPerType, s.saveFolderUri)
+        }
+    }
 
     /**
      * Adds files to the queue and returns their ids. Every incoming name
