@@ -3,8 +3,10 @@ package com.deeper.download.ui
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -44,6 +46,7 @@ private suspend fun fetchImage(client: OkHttpClient, url: String): ImageBitmap? 
 @Composable
 fun RemoteImage(url: String, modifier: Modifier = Modifier, contentDescription: String? = null) {
     val client = remember { Http.newClient() }
-    val image by produceState<ImageBitmap?>(null, url) { value = fetchImage(client, url) }
+    var image by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(url) { image = fetchImage(client, url) }
     image?.let { Image(it, contentDescription = contentDescription, modifier = modifier, contentScale = ContentScale.Crop) }
 }
