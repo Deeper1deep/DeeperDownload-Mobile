@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.webkit.CookieManager
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.Image
@@ -216,16 +215,28 @@ fun BrowserScreen(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 // One AndroidView per tab: keyed by the tab id, so switching
                 // tabs swaps in that tab's own WebView with its state intact.
-                key(activeTabId) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = {
-                            (controller.webView.parent as? ViewGroup)?.removeView(controller.webView)
-                            controller.webView
-                        },
-                    )
+                // A tab whose renderer died shows a recovery card instead; the dead WebView is never attached.
+                if (!controller.rendererGone) {
+                    key(activeTabId, controller.webView) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = {
+                                val view = controller.webView
+                                (view.parent as? ViewGroup)?.removeView(view)
+                                view
+                            },
+                        )
+                    }
                 }
-                if (controller.url.isEmpty() && !controller.loading) {
+                if (controller.rendererGone) {
+                    Box(Modifier.fillMaxSize().background(c.background)) {
+                        EmptyState(
+                            title = stringResource(R.string.browser_crashed_title),
+                            body = stringResource(R.string.browser_crashed_body),
+                            action = { Button(onClick = { controller.recoverFromRendererGone() }) { Text(stringResource(R.string.action_retry)) } },
+                        )
+                    }
+                } else if (controller.url.isEmpty() && !controller.loading) {
                     Box(Modifier.fillMaxSize().background(c.background)) {
                         EmptyState(
                             title = stringResource(R.string.browser_start_title),
@@ -240,6 +251,20 @@ fun BrowserScreen(
                             body = stringResource(R.string.browser_error_body),
                             action = { Button(onClick = { controller.reloadOrStop() }) { Text(stringResource(R.string.action_retry)) } },
                         )
+                    }
+                }
+                if (controller.unresponsive && !controller.rendererGone) {
+                    Column(
+                        Modifier.align(Alignment.TopCenter).padding(12.dp)
+                            .background(c.primaryContainer, MaterialTheme.shapes.medium).padding(12.dp),
+                    ) {
+                        Text(stringResource(R.string.browser_hung_title), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.browser_hung_body), style = MaterialTheme.typography.bodySmall)
+                        if (controller.canTerminateRenderer) {
+                            Button(onClick = { controller.terminateUnresponsiveRenderer() }) {
+                                Text(stringResource(R.string.browser_hung_stop))
+                            }
+                        }
                     }
                 }
                 if (fullscreenView != null) {
@@ -308,7 +333,7 @@ fun BrowserScreen(
                     desktopMode = activeTab?.desktop == true,
                     onTabs = { showTabs = true },
                     onNewTab = { vm.newTab() },
-                    onNewIncognito = { vm.newTab(incognito = true) },
+                    onNewIncognito = { openPrivateTab(vm, context) },
                     onDesktopToggle = { vm.toggleDesktopMode() },
                     onFind = { findOpen = true },
                     onZoom = { showZoom = true },
@@ -387,6 +412,15 @@ fun BrowserScreen(
 }
 
 /** The find-in-page bar: query, match count, previous/next, close. */
+/** Opens a private tab, or says why it cannot be done: private tabs need a WebView that can isolate their data. */
+private fun openPrivateTab(vm: BrowserViewModel, context: android.content.Context) {
+    if (!vm.privateSupported) {
+        android.widget.Toast.makeText(context, R.string.private_unsupported, android.widget.Toast.LENGTH_LONG).show()
+        return
+    }
+    vm.newTab(incognito = true)
+}
+
 @Composable
 private fun FindBar(controller: BrowserController, onClose: () -> Unit) {
     val c = Deeper.colors
@@ -436,6 +470,7 @@ private fun FindBar(controller: BrowserController, onClose: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TabsSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onSwitch: (String) -> Unit) {
+    val ctx = LocalContext.current
     val c = Deeper.colors
     val tabs by vm.tabs.collectAsStateWithLifecycle()
     val activeTabId by vm.activeTabId.collectAsStateWithLifecycle()
@@ -480,7 +515,7 @@ private fun TabsSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onSwitch: (St
                 OutlinedButton(onClick = { vm.newTab() }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.tabs_new))
                 }
-                OutlinedButton(onClick = { vm.newTab(incognito = true) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { openPrivateTab(vm, ctx) }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.tabs_new_incognito))
                 }
             }
@@ -978,7 +1013,7 @@ private fun MediaThumbnail(media: DetectedMedia, vm: BrowserViewModel) {
     var bitmap by remember(media.url) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(media.url) {
         bitmap = withContext(Dispatchers.IO) {
-            loadMediaBitmap(media.url, media.kind, vm.controller.userAgent, vm.controller.url.takeIf { it.startsWith("http") }, 240)
+            loadMediaBitmap(media.url, media.kind, vm.controller.userAgent, vm.controller.url.takeIf { it.startsWith("http") }, 240, vm::cookiesFor)
         }
     }
     Box(
@@ -1000,19 +1035,34 @@ private fun MediaThumbnail(media: DetectedMedia, vm: BrowserViewModel) {
  * plain files, unreachable hosts, streams the retriever cannot read), so
  * callers fall back to the kind icon.
  */
-private fun loadMediaBitmap(url: String, kind: MediaKind, userAgent: String, referer: String?, maxDim: Int): Bitmap? {
+private fun loadMediaBitmap(url: String, kind: MediaKind, userAgent: String, referer: String?, maxDim: Int, cookiesFor: (String) -> String?): Bitmap? {
     return try {
         when (kind) {
             MediaKind.IMAGE -> {
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 8000
-                    readTimeout = 8000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", userAgent)
-                    if (!referer.isNullOrBlank()) setRequestProperty("Referer", referer)
-                    CookieManager.getInstance().getCookie(url)?.let { setRequestProperty("Cookie", it) }
+                // Redirects are followed by hand so the cookies are chosen again for every address.
+                var target = url
+                var conn: HttpURLConnection? = null
+                for (hop in 0..4) {
+                    val c = (URL(target).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 8000
+                        readTimeout = 8000
+                        instanceFollowRedirects = false
+                        setRequestProperty("User-Agent", userAgent)
+                        if (!referer.isNullOrBlank()) setRequestProperty("Referer", referer)
+                        cookiesFor(target)?.let { setRequestProperty("Cookie", it) }
+                    }
+                    if (c.responseCode in 300..399) {
+                        val next = c.getHeaderField("Location")?.let { runCatching { URL(URL(target), it).toString() }.getOrNull() }
+                        c.disconnect()
+                        if (next == null || !next.startsWith("http")) return null
+                        target = next
+                    } else {
+                        conn = c
+                        break
+                    }
                 }
-                val bytes = conn.inputStream.use { it.readBytes() }
+                val open = conn ?: return null
+                val bytes = open.inputStream.use { it.readBytes() }
                 if (bytes.isEmpty() || bytes.size > 8_000_000) {
                     null
                 } else {
@@ -1078,7 +1128,7 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
                     var bitmap by remember(media.url) { mutableStateOf<Bitmap?>(null) }
                     LaunchedEffect(media.url) {
                         bitmap = withContext(Dispatchers.IO) {
-                            loadMediaBitmap(media.url, media.kind, vm.controller.userAgent, vm.controller.url.takeIf { it.startsWith("http") }, 1200)
+                            loadMediaBitmap(media.url, media.kind, vm.controller.userAgent, vm.controller.url.takeIf { it.startsWith("http") }, 1200, vm::cookiesFor)
                         }
                     }
                     val bmp = bitmap
