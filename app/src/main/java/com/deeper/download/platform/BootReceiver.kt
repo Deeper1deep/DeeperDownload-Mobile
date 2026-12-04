@@ -22,9 +22,13 @@ import com.deeper.download.engine.DownloadStatus
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
-        val hasQueuedWork = context.deeperApp.engine.items.value.any {
+        val engine = context.deeperApp.engine
+        // Alarms do not survive a reboot: re-running the start decision re-arms a scheduled wait.
+        engine.recheckSchedule()
+        val hasQueuedWork = engine.items.value.any {
             it.status == DownloadStatus.QUEUED
         }
-        if (hasQueuedWork) DownloadService.start(context)
+        // Work that only waits for its schedule window does not need the service yet.
+        if (hasQueuedWork && !engine.clockWaiting.value) DownloadService.start(context)
     }
 }
