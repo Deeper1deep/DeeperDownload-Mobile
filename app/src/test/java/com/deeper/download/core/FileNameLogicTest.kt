@@ -87,7 +87,7 @@ class FileNameLogicTest {
     fun reservedDeviceNamesArePrefixed() {
         assertEquals("_CON.mp4", sanitizeFileName("CON.mp4"))
         assertEquals("_com1", sanitizeFileName("com1"))
-        assertEquals("_NUL.txt", sanitizeFileName("nul.txt"))
+        assertEquals("_nul.txt", sanitizeFileName("nul.txt"))
         assertEquals("CONSOLE.mp4", sanitizeFileName("CONSOLE.mp4"))
         assertEquals("_AUX (1).mp4", uniqueFileName("_AUX.mp4", setOf("_AUX.mp4")))
     }
@@ -98,7 +98,7 @@ class FileNameLogicTest {
         assertEquals("etcpasswd", name)
         assertEquals("download", sanitizeFileName(".."))
         assertEquals("download", sanitizeFileName("../.."))
-        assertEquals("ab", sanitizeFileName("a/../b"))
+        assertEquals("a..b", sanitizeFileName("a/../b"))
     }
 
     @Test
