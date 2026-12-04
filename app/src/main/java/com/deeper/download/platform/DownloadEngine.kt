@@ -73,6 +73,13 @@ class DownloadEngine(
      */
     private val refreshUrl: (suspend (DownloadItem) -> String?)? = null,
 ) {
+    /**
+     * The browser layer's recapture hook (D24, browser half, P2): set by the browser view model
+     * once it exists, since the engine is built in `DeeperApp` before any view model. Used only
+     * when the constructor hook is null. The engine still accepts only a fresher URL for the
+     * same media (same host + path) and records a `refreshed` event.
+     */
+    var refreshUrlHook: (suspend (DownloadItem) -> String?)? = null
     private class StorageException(cause: Throwable) : IOException(cause)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -403,7 +410,7 @@ class DownloadEngine(
                 // the recapture hook once for a fresher URL for the same
                 // media before failing the item (D24). Anything else, a
                 // second failure, or a rejected refresh fails as before.
-                val refresher = refreshUrl
+                val refresher = refreshUrl ?: refreshUrlHook
                 if ((e.code == 403 || e.code == 410) && !refreshedOnce && refresher != null) {
                     refreshedOnce = true
                     val current = get(id)
@@ -424,6 +431,8 @@ class DownloadEngine(
                                     host = hostOfUrl(e.requestUrl),
                                     httpCode = e.code,
                                     refreshed = true,
+                                    thirdPartyCookiesBlocked = settings.settings.value.blockThirdPartyCookies &&
+                                        (e.code == 401 || e.code == 403),
                                 ),
                             ).withEvent(DownloadEvent.REFRESHED)
                         }
@@ -471,7 +480,15 @@ class DownloadEngine(
 
     /** The diagnostic metadata for an HTTP failure: failing stage and host only, never the full URL. */
     private fun diagnosticsFor(e: SegmentedDownloader.HttpStatusException): DownloadDiagnostics =
-        DownloadDiagnostics(stage = e.stage, host = hostOfUrl(e.requestUrl), httpCode = e.code)
+        DownloadDiagnostics(
+            stage = e.stage,
+            host = hostOfUrl(e.requestUrl),
+            httpCode = e.code,
+            // D18: record that third-party-cookie blocking was on for a 403/401, so the failure
+            // hint can say the setting may be the cause. No behaviour change to the setting.
+            thirdPartyCookiesBlocked = settings.settings.value.blockThirdPartyCookies &&
+                (e.code == 401 || e.code == 403),
+        )
 
     /** The file this download writes into; created on first use and remembered so a resume reuses it. */
     private fun openTarget(id: Long): DownloadTarget {

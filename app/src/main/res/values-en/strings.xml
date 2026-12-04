@@ -80,6 +80,7 @@
     <string name="status_waiting_network">Waiting for network</string>
     <string name="status_saving">Saving file</string>
     <string name="error_http" formatted="true">The server refused the request (code %1$d)</string>
+    <string name="error_third_party_cookies_hint">Blocking third-party cookies may be the cause — try turning it off in Settings, then retry</string>
     <string name="error_http_404">The file is no longer on the server (404)</string>
     <string name="error_rate_limited">The server is busy or limiting requests (429). We tried several times — try again in a moment.</string>
     <string name="error_server_error" formatted="true">The server is having trouble (%1$d). We tried several times — try again later.</string>
@@ -318,6 +319,12 @@
     <string name="media_reason_network">network error</string>
     <string name="media_stream_unsupported">This stream is live or uses protection we don’t support.</string>
     <string name="media_separate_audio">Audio is a separate stream and needs merging — coming with the FFmpeg step</string>
+    <string name="media_needs_separate_audio">Every available quality needs a separate audio track, so it cannot be saved as a complete file yet.</string>
+    <string name="media_subtitles_unsupported">This stream includes subtitles, which are not downloaded as a separate file yet.</string>
+    <string name="media_dash_unsupported">This is a DASH stream, which is not supported for download yet.</string>
+    <string name="media_reason_playlist_too_large">playlist too large</string>
+    <string name="media_empty_player">The video plays inside the page player and has no direct address to download.</string>
+    <string name="media_incognito_shared_cookies">Downloads from an incognito tab use the app’s shared cookie store.</string>
     <string name="media_stream_note">The stream is saved as a TS file by joining its pieces, without re-encoding.</string>
     <string name="media_probe_failed">Couldn’t reach the file. The site may require you to sign in.</string>
     <string name="error_stream">This stream is live or protected and can’t be downloaded.</string>
@@ -508,4 +515,5 @@
     <string name="verify_waiting">Waiting for verification</string>
     <string name="torrent_up_speed">Upload</string>
     <string name="media_preview_unavailable">Preview is not available for this file.</string>
+    <string name="media_preview_error" formatted="true">Preview failed (error code %1$d, %2$d).</string>
 </resources>

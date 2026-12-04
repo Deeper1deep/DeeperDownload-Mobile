@@ -37,6 +37,12 @@ data class DownloadDiagnostics(
     val httpCode: Int? = null,
     /** True when the URL was refreshed once after a 403/410 before this failure was recorded. */
     val refreshed: Boolean = false,
+    /**
+     * True when this 403/401 failure was recorded while third-party-cookie blocking was on (D18):
+     * the CDN auth cookie may never have been stored. A fact about the setting at failure time
+     * only — never a cookie value, never the URL.
+     */
+    val thirdPartyCookiesBlocked: Boolean = false,
 ) {
     /** The redaction-safe one-line form for the diagnostics log: host and stage only. */
     fun describe(): String = listOfNotNull(
@@ -44,6 +50,7 @@ data class DownloadDiagnostics(
         host?.let { "host=$it" },
         httpCode?.let { "code=$it" },
         if (refreshed) "refreshed" else null,
+        if (thirdPartyCookiesBlocked) "third-party-cookies-blocked" else null,
     ).joinToString(" ")
 }
 

@@ -50,4 +50,28 @@ object SheetRouting {
         isStream -> SheetRoute.STREAM
         else -> SheetRoute.FILE
     }
+
+    /**
+     * True when fetched text parses as a DASH manifest (D11): an `.mpd` entry routes to STREAM,
+     * and the sheet reports this distinct reason instead of the generic "not a playlist" failure.
+     * Only the manifest root element is checked — no DASH downloading is added.
+     */
+    fun isDashManifest(text: String): Boolean {
+        val body = text.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
+        val withoutDecl = body.removePrefix("<?xml").let { if (it != body) it.substringAfter("?>", "") else body }
+        val start = withoutDecl.trimStart()
+        if (isMpdRoot(start)) return true
+        // A leading XML comment before the root element is tolerated.
+        if (!start.startsWith("<!--")) return false
+        val endOfComment = start.indexOf("-->")
+        return endOfComment in 0..512 && isMpdRoot(start.substring(endOfComment + 3).trimStart())
+    }
+
+    /** True when [text] opens the `<MPD` root element: the name must end at an element boundary, so `<MPDfoo>` is not a manifest. */
+    private fun isMpdRoot(text: String): Boolean {
+        if (!text.startsWith("<MPD", ignoreCase = true)) return false
+        if (text.length == 4) return true
+        val next = text[4]
+        return next == '>' || next == '/' || next.isWhitespace()
+    }
 }

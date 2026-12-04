@@ -46,6 +46,24 @@ class SheetRoutingTest {
     }
 
     @Test
+    fun dashManifestRoutesToTheStreamPath() {
+        // D11: an .mpd routes to the stream path; the view model then reports it distinctly
+        // (DashUnsupported) instead of downloading DASH.
+        assertEquals(SheetRoute.STREAM, SheetRouting.route("https://example.com/watch", "https://cdn.example.com/v/manifest.mpd", false))
+    }
+
+    @Test
+    fun dashManifestDetectionToleratesXmlHeadersAndALeadingComment() {
+        assertTrue(SheetRouting.isDashManifest("""<?xml version="1.0"?><MPD xmlns="urn:mpeg:dash:schema:mpd:2011"></MPD>"""))
+        assertTrue(SheetRouting.isDashManifest("""<!-- generated --><MPD xmlns="urn:mpeg:dash:schema:mpd:2011"></MPD>"""))
+        assertTrue(SheetRouting.isDashManifest("  <MPD></MPD>"))
+        assertTrue(SheetRouting.isDashManifest("""<MPD>"""))
+        assertFalse(SheetRouting.isDashManifest("#EXTM3U\n#EXT-X-VERSION:3"))
+        assertFalse(SheetRouting.isDashManifest("""<html><body>not a manifest</body></html>"""))
+        assertFalse(SheetRouting.isDashManifest("""<MPDfoo></MPDfoo>"""))
+    }
+
+    @Test
     fun ordinaryFileAddressGoesToTheFilePath() {
         assertEquals(
             SheetRoute.FILE,

@@ -68,6 +68,15 @@ data class RequestContext(
      */
     fun toHeaders(): Map<String, String> = RequestHeaders.build(pageUrl, userAgent)
 
+    /**
+     * The headers for one non-OkHttp fetch of [targetUrl] (preview player, thumbnail) under this
+     * context: the interceptor's per-hop Referer/Origin policy for that hop, never a Cookie (D22).
+     * Unlike [toHeaders], the Referer is downgraded cross-origin and Origin is only sent
+     * cross-origin (and never when [sendOrigin] is false).
+     */
+    fun previewHeaders(targetUrl: String): Map<String, String> =
+        RequestHeaders.previewHeaders(pageUrl, userAgent, targetUrl, sendOrigin)
+
     companion object {
         /** Rebuilds a context from a header map produced by [RequestHeaders.build] or [toHeaders]. */
         fun fromHeaders(headers: Map<String, String>): RequestContext {

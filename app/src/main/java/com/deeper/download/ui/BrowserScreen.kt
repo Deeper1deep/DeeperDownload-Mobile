@@ -135,6 +135,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
 import com.deeper.download.core.RequestContext
+import com.deeper.download.core.RequestHeaders
+import com.deeper.download.core.SheetRoute
+import com.deeper.download.core.SheetRouting
 import com.deeper.download.browser.BrowserController
 import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.ListStatus
@@ -844,6 +847,10 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val infos by vm.info.collectAsStateWithLifecycle()
     val items = vm.controller.media
+    // D17: an incognito download uses the shared cookie store; the sheet says so while it is open.
+    val tabs by vm.tabs.collectAsStateWithLifecycle()
+    val activeTabId by vm.activeTabId.collectAsStateWithLifecycle()
+    val activeIncognito = tabs.firstOrNull { it.id == activeTabId }?.incognito == true
     var chip by remember { mutableStateOf(MediaChip.ALL) }
     var preview by remember { mutableStateOf<DetectedMedia?>(null) }
     // A chip whose items vanished (after a refresh or a clear) falls back to All.
@@ -867,9 +874,17 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                 }
             }
             Spacer(Modifier.height(8.dp))
+            if (activeIncognito) {
+                Note(stringResource(R.string.media_incognito_shared_cookies), error = false)
+                Spacer(Modifier.height(8.dp))
+            }
             if (items.isEmpty()) {
+                // D10: the video plays in the page player with no direct address to offer —
+                // say that distinctly instead of the generic "nothing found yet" text.
                 Text(
-                    stringResource(R.string.media_empty),
+                    stringResource(
+                        if (vm.controller.unresolvedPlayer) R.string.media_empty_player else R.string.media_empty,
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.textSecondary,
                     modifier = Modifier.padding(vertical = 24.dp),
@@ -925,6 +940,7 @@ private fun withReason(message: String, reason: FailReason?): String {
         FailReason.Kind.HTTP -> "HTTP ${reason?.code ?: 0}"
         FailReason.Kind.NOT_PLAYLIST -> stringResource(R.string.media_reason_not_playlist)
         FailReason.Kind.NETWORK -> stringResource(R.string.media_reason_network)
+        FailReason.Kind.PLAYLIST_TOO_LARGE -> stringResource(R.string.media_reason_playlist_too_large)
         else -> return message
     }
     return "$message ($text)"
@@ -963,7 +979,13 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
             is MediaInfo.Failed -> Note(withReason(stringResource(R.string.media_probe_failed), info.reason), error = true)
             is MediaInfo.StreamFailed -> Note(withReason(stringResource(R.string.media_stream_failed), info.reason), error = true)
             MediaInfo.StreamUnsupported -> Note(stringResource(R.string.media_stream_unsupported), error = true)
+            MediaInfo.DashUnsupported -> Note(stringResource(R.string.media_dash_unsupported), error = true)
             is MediaInfo.Stream -> {
+                // D08: a master whose every variant needs separate audio, and subtitle sidecars,
+                // are said distinctly at the top of the row — not as a generic stream failure,
+                // and not silently dropped.
+                if (info.needsSeparateAudio) Note(stringResource(R.string.media_needs_separate_audio), error = false)
+                if (info.subtitleCount > 0) Note(stringResource(R.string.media_subtitles_unsupported), error = false)
                 if (info.variants.size > 1) {
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.media_choose_quality), style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
@@ -1036,16 +1058,8 @@ private fun loadMediaBitmap(url: String, kind: MediaKind, userAgent: String, ref
     return try {
         when (kind) {
             MediaKind.IMAGE -> {
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 8000
-                    readTimeout = 8000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", userAgent)
-                    if (!referer.isNullOrBlank()) setRequestProperty("Referer", referer)
-                    CookieManager.getInstance().getCookie(url)?.let { setRequestProperty("Cookie", it) }
-                }
-                val bytes = conn.inputStream.use { it.readBytes() }
-                if (bytes.isEmpty() || bytes.size > 8_000_000) {
+                val bytes = fetchThumbnailBytes(url, userAgent, referer, MAX_THUMBNAIL_BYTES) ?: return null
+                if (bytes.isEmpty()) {
                     null
                 } else {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -1057,9 +1071,10 @@ private fun loadMediaBitmap(url: String, kind: MediaKind, userAgent: String, ref
             MediaKind.VIDEO, MediaKind.STREAM -> {
                 val retriever = MediaMetadataRetriever()
                 try {
-                    val headers = HashMap<String, String>()
-                    headers["User-Agent"] = userAgent
-                    if (!referer.isNullOrBlank()) headers["Referer"] = referer
+                    // The retriever cannot carry cookies (a documented platform limit); its
+                    // Referer/Origin follow the same per-hop policy as the preview player (D22):
+                    // full Referer same-origin, origin-only cross-origin, no Cookie ever.
+                    val headers = HashMap(RequestHeaders.previewHeaders(referer, userAgent, url))
                     retriever.setDataSource(url, headers)
                     retriever.getFrameAtTime(1_000_000, MediaMetadataRetriever.OPTION_CLOSEST)?.let { scaleDown(it, maxDim) }
                 } finally {
@@ -1071,6 +1086,51 @@ private fun loadMediaBitmap(url: String, kind: MediaKind, userAgent: String, ref
     } catch (e: Exception) {
         null
     }
+}
+
+/** The largest thumbnail body read: anything larger aborts at the cap (D21), never after allocating it all. */
+private const val MAX_THUMBNAIL_BYTES = 8_000_000
+
+/** At most this many redirect follow-ups for a thumbnail fetch (D21). */
+private const val MAX_THUMBNAIL_REDIRECTS = 4
+
+/**
+ * Fetches one thumbnail image without auto-redirects (D21): each hop recomputes Referer
+ * (origin-only cross-origin) and Cookie (HTTPS-only, for that hop's own URL) through the same
+ * per-hop policy OkHttp uses, so a redirect to another host never carries the first host's
+ * cookies or the page Referer. The body is read with a cap while reading, so an oversized
+ * image aborts at [MAX_THUMBNAIL_BYTES] instead of being read whole first. Null on any
+ * failure, redirect loop, non-success status, or oversized body. No cookie value is logged.
+ */
+private fun fetchThumbnailBytes(url: String, userAgent: String, pageUrl: String?, maxBytes: Int): ByteArray? {
+    var current = url
+    repeat(MAX_THUMBNAIL_REDIRECTS + 1) {
+        val conn = (URL(current).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8000
+            readTimeout = 8000
+            instanceFollowRedirects = false
+            val headers = RequestHeaders.previewHeaders(pageUrl, userAgent, current)
+            headers.forEach { (name, value) -> setRequestProperty(name, value) }
+            // Cookies only over HTTPS, for this hop's own URL (the interceptor's rule, per hop).
+            if (current.startsWith("https://", ignoreCase = true)) {
+                runCatching { CookieManager.getInstance().getCookie(current) }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }?.let { setRequestProperty("Cookie", it) }
+            }
+        }
+        try {
+            val code = conn.responseCode
+            if (code in 301..308 && code != 304) {
+                val location = conn.getHeaderField("Location") ?: return null
+                current = URL(URL(current), location).toString()
+                return@repeat
+            }
+            if (code !in 200..299) return null
+            return conn.inputStream.use { RequestHeaders.readAtMost(it, maxBytes) }
+        } finally {
+            conn.disconnect()
+        }
+    }
+    return null
 }
 
 private fun sampleSizeFor(width: Int, height: Int, maxDim: Int): Int {
@@ -1127,30 +1187,48 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
                 }
                 MediaKind.VIDEO, MediaKind.STREAM, MediaKind.AUDIO -> {
                     // Same page context the app uses to fetch it, read here on the main thread.
-                    // The preview player cannot use OkHttp tags, so it gets the same context as a header map.
-                    val playHeaders = RequestContext(
-                        pageUrl = vm.controller.url.takeIf { it.startsWith("http") },
-                        userAgent = vm.controller.userAgent,
-                    ).toHeaders()
-                    var playFailed by remember(media.url) { mutableStateOf(false) }
-                    if (playFailed) {
+                    // The preview player cannot use OkHttp tags, so it gets the per-hop policy
+                    // headers for this one hop (D22): Referer downgraded cross-origin, Origin
+                    // only cross-origin, never a Cookie. The old blanket toHeaders() map is
+                    // not used here any more.
+                    val pageUrl = vm.controller.url.takeIf { it.startsWith("http") }
+                    val playContext = RequestContext(pageUrl = pageUrl, userAgent = vm.controller.userAgent)
+                    // D22: a captured googlevideo address on a YouTube page is ciphered and
+                    // short-lived — previewing it directly always fails. Preview the resolved
+                    // variant instead (the extractor's address from the sheet's resolution),
+                    // or show the unavailable note when there is no resolved variant.
+                    val route = SheetRouting.route(pageUrl, media.url, media.kind == MediaKind.STREAM)
+                    val previewUrl = if (route == SheetRoute.YOUTUBE_PAGE) {
+                        (info as? MediaInfo.Stream)?.variants?.firstOrNull { !it.separateAudio }?.url
+                    } else {
+                        media.url
+                    }
+                    var playError by remember(media.url) { mutableStateOf<Pair<Int, Int>?>(null) }
+                    val error = playError
+                    if (previewUrl == null || error != null) {
                         Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
                             Text(
-                                stringResource(R.string.media_preview_unavailable),
+                                if (error != null) {
+                                    stringResource(R.string.media_preview_error, error.first, error.second)
+                                } else {
+                                    stringResource(R.string.media_preview_unavailable)
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = c.textSecondary,
                             )
                         }
                     } else {
+                        val playHeaders = playContext.previewHeaders(previewUrl)
                         AndroidView(
                             modifier = Modifier.fillMaxWidth().height(240.dp).background(androidx.compose.ui.graphics.Color.Black),
                             factory = { ctx ->
                                 VideoView(ctx).apply {
-                                    // A player error is shown as a note instead of the system dialog, and never closes the app.
-                                    setOnErrorListener { _, _, _ -> playFailed = true; true }
+                                    // A player error is shown as a note with its reason instead of
+                                    // the system dialog, and never closes the app.
+                                    setOnErrorListener { _, what, extra -> playError = what to extra; true }
                                     setOnPreparedListener { it.start() }
-                                    runCatching { setVideoURI(Uri.parse(media.url), playHeaders) }
-                                        .onFailure { playFailed = true }
+                                    runCatching { setVideoURI(Uri.parse(previewUrl), playHeaders) }
+                                        .onFailure { playError = -1 to -1 }
                                 }
                             },
                             onRelease = { runCatching { it.stopPlayback() } },

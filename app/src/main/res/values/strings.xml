@@ -93,6 +93,7 @@
     <string name="error_wifi_only">محظور بسبب إعداد الواي فاي فقط</string>
     <string name="error_sign_in_required">هذا الملف يحتاج تسجيل دخول — سجّل الدخول في المتصفح ثم أعد المحاولة</string>
     <string name="error_http_refused" formatted="true">رفض الخادم الطلب (الرمز %1$d) — قد يحتاج الرابط إلى تحديث من صفحة المتصفح أو إلى تسجيل دخول</string>
+    <string name="error_third_party_cookies_hint">قد يكون حظر ملفات تعريف الارتباط الخارجية هو السبب — جرّب إيقافه في الإعدادات ثم أعد المحاولة</string>
     <string name="error_tls">تعذّر الاتصال الآمن بالخادم. تحقّق من التاريخ والوقت والشبكة ثم أعد المحاولة.</string>
     <string name="error_dns">تعذّر الوصول إلى عنوان الخادم. تحقّق من الاتصال ثم أعد المحاولة.</string>
     <string name="error_timeout">انتهت مهلة الاتصال بالخادم. أعد المحاولة.</string>
@@ -324,6 +325,12 @@
     <string name="media_reason_network">خطأ في الشبكة</string>
     <string name="media_stream_unsupported">هذا البث مباشر أو محمي بتشفير لا ندعمه.</string>
     <string name="media_separate_audio">الصوت منفصل ويحتاج دمجًا — يتوفر مع خطوة FFmpeg لاحقًا</string>
+    <string name="media_needs_separate_audio">كل الجودات المتاحة تحتاج مسار صوت منفصلًا، ولا يمكن حفظها كملف كامل بعد.</string>
+    <string name="media_subtitles_unsupported">يحتوي هذا البث على ترجمة لا تُنزَّل كملف منفصل بعد.</string>
+    <string name="media_dash_unsupported">هذا بث DASH ولا ندعم تنزيله بعد.</string>
+    <string name="media_reason_playlist_too_large">قائمة التشغيل كبيرة جدًا</string>
+    <string name="media_empty_player">الفيديو يُشغَّل داخل مشغّل الصفحة ولا يوجد له عنوان مباشر يمكن تنزيله.</string>
+    <string name="media_incognito_shared_cookies">التنزيل من علامة تبويب خفية يستخدم مخزن ملفات تعريف الارتباط المشترك في التطبيق.</string>
     <string name="media_stream_note">يُحفظ البث كملف TS بضمّ القطع دون إعادة ترميز.</string>
     <string name="media_probe_failed">تعذّر الوصول إلى الملف. قد يتطلب الموقع تسجيل الدخول.</string>
     <string name="error_stream">هذا البث مباشر أو محمي ولا يمكن تنزيله.</string>
@@ -514,4 +521,5 @@
     <string name="verify_waiting">بانتظار التحقق</string>
     <string name="torrent_up_speed">الرفع</string>
     <string name="media_preview_unavailable">تعذّرت المعاينة لهذا الملف.</string>
+    <string name="media_preview_error" formatted="true">تعذّرت المعاينة (رمز الخطأ %1$d، %2$d).</string>
 </resources>

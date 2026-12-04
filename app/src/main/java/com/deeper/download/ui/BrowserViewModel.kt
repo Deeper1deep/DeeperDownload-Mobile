@@ -28,6 +28,7 @@ import com.deeper.download.core.restoredTabs
 import com.deeper.download.core.snapshotsOf
 import com.deeper.download.core.titleFileName
 import com.deeper.download.core.HistoryEntry
+import com.deeper.download.core.RequestHeaders
 import com.deeper.download.core.addVisit
 import com.deeper.download.core.BookmarkLibrary
 import com.deeper.download.core.BookmarkMergeStats
@@ -52,14 +53,17 @@ import com.deeper.download.core.renameFolder
 import com.deeper.download.deeperApp
 import com.deeper.download.engine.AnalysisException
 import com.deeper.download.engine.Candidate
+import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.HlsPlaylist
 import com.deeper.download.engine.Io
 import com.deeper.download.engine.LinkAnalyzer
 import com.deeper.download.engine.NewPipeYouTubeSource
 import com.deeper.download.engine.YouTubeUnavailableException
+import com.deeper.download.engine.executeCancellable
 import com.deeper.download.engine.fetchBounded
 import com.deeper.download.platform.BrowserMode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,8 +75,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.IOException
 
 /** One quality level of a stream, ready to show. [estimatedBytes] is -1 when unknown. */
 data class StreamVariant(
@@ -100,9 +106,15 @@ sealed interface MediaInfo {
         val fragmented: Boolean,
         /** True when every variant is a direct file (YouTube): the sheet hides its "saved as joined TS" note. */
         val directFiles: Boolean = false,
+        /** True when every variant needs a separate audio track (P1 parser signalling, D08): the sheet says so distinctly instead of showing only disabled rows. */
+        val needsSeparateAudio: Boolean = false,
+        /** How many subtitle playlists the master lists (P1 parser signalling, D08): the sheet marks subtitles as unsupported sidecars instead of silently dropping them. */
+        val subtitleCount: Int = 0,
     ) : MediaInfo
     data class StreamFailed(val reason: FailReason? = null) : MediaInfo
     data object StreamUnsupported : MediaInfo
+    /** The address is a DASH manifest (`.mpd`): routed to the stream path and reported distinctly (D11). DASH downloading is out of scope. */
+    data object DashUnsupported : MediaInfo
 }
 
 class BrowserViewModel(app: Application) : AndroidViewModel(app) {
@@ -166,6 +178,15 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
         created.onPageStarted = {
             if (tabId == _activeTabId.value) refreshRequestContext()
+        }
+        // D16: a redirect/JS landing after the page start leaves the snapshot pointing at the
+        // intermediate URL; refresh it when the finished URL is a different document.
+        created.onPageFinished = { finishedUrl ->
+            if (tabId == _activeTabId.value &&
+                pageFinishedNeedsRefresh(finishedUrl, deeper.requestContextProvider.current?.pageUrl)
+            ) {
+                refreshRequestContext()
+            }
         }
         created.onTitleChanged = {
             updateTab(tabId) { it.copy(title = created.title) }
@@ -274,6 +295,10 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         _tabs.value = restored.ifEmpty { listOf(BrowserTabState(id = newTabId(), desktop = defaultDesktop())) }
         _activeTabId.value = _tabs.value[savedActive.coerceIn(0, _tabs.value.lastIndex)].id
         refreshRequestContext()
+        // D24 (browser half): the engine asks this hook once, on a 403/410, for a fresher URL
+        // for the same media. The hook itself only ever returns a same-host+path address (the
+        // engine re-checks that too) or null.
+        deeper.engine.refreshUrlHook = { item -> refreshDownloadUrl(item) }
         // The one writer for the browser store: saves run one at a time, in
         // order, and always write the latest state (the same pattern the
         // download engine uses for its own store).
@@ -501,6 +526,9 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun reasonOf(e: Exception): FailReason = when (e) {
+        // An oversized playlist is its own failure (D15): the sheet must not report it as
+        // "not a playlist" or a network error.
+        is PlaylistTooLargeException -> FailReason(FailReason.Kind.PLAYLIST_TOO_LARGE)
         // An unavailable YouTube video (age-restricted, private, sign-in)
         // is not a generic probe failure: it gets its own kind so the
         // sheet can show the same "unavailable" meaning as Add-Link
@@ -568,24 +596,15 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    private suspend fun fetchText(url: String): String {
-        // Captured on the main dispatcher, before switching to I/O: the
-        // context carries the page URL and live UA as a tag, and the
-        // interceptor derives the headers per hop. No frozen header map.
-        val snapshot = context()
-        return withContext(Io.dispatcher) {
-            val request = Request.Builder().url(url)
-                .tag(RequestContext::class.java, snapshot)
-                .build()
-            deeper.httpClient.newCall(request).execute().use { resp ->
-                if (!resp.isSuccessful) throw HttpFailure(resp.code)
-                resp.peekBody(2L * 1024 * 1024).string()
-            }
-        }
-    }
-
     private suspend fun resolveStream(media: DetectedMedia): MediaInfo {
-        val parsed = HlsPlaylist.parse(fetchText(media.url), media.url) ?: return MediaInfo.StreamFailed(FailReason.NOT_PLAYLIST)
+        // D15: the master fetch carries the page context; a variant fetch carries the master URL
+        // as its chain — the same per-playlist derivation the downloader uses — so the sheet and
+        // the download agree on Referer. The effective (post-redirect) URL is the parse base.
+        val snapshot = context()
+        val master = fetchPlaylistText(deeper.httpClient, snapshot, media.url, chainUrl = null)
+        val parsed = HlsPlaylist.parse(master.text, master.effectiveUrl)
+            ?: return if (SheetRouting.isDashManifest(master.text)) MediaInfo.DashUnsupported
+            else MediaInfo.StreamFailed(FailReason.NOT_PLAYLIST)
         return when (parsed) {
             is HlsPlaylist.Media -> {
                 if (!parsed.supported) MediaInfo.StreamUnsupported
@@ -600,7 +619,10 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 controller.hideMedia(parsed.variants.map { it.url } + parsed.audioUrls)
                 // All levels have the same length, so one of them tells us the duration.
                 val sample = parsed.variants.firstOrNull { !it.separateAudio } ?: parsed.variants.first()
-                val inner = runCatching { HlsPlaylist.parse(fetchText(sample.url), sample.url) as? HlsPlaylist.Media }.getOrNull()
+                val innerFetch = runCatching {
+                    fetchPlaylistText(deeper.httpClient, snapshot, sample.url, chainUrl = master.effectiveUrl)
+                }.getOrNull()
+                val inner = innerFetch?.let { HlsPlaylist.parse(it.text, it.effectiveUrl) as? HlsPlaylist.Media }
                 if (inner != null && !inner.supported) return MediaInfo.StreamUnsupported
                 val duration = inner?.durationSeconds ?: 0.0
                 MediaInfo.Stream(
@@ -609,13 +631,52 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     },
                     duration,
                     inner?.initSegmentUrl != null,
+                    needsSeparateAudio = parsed.needsSeparateAudio,
+                    subtitleCount = parsed.subtitleUrls.size,
                 )
             }
         }
     }
 
+    /**
+     * The engine's recapture hook (D24, browser half): a fresher signed URL for the same media,
+     * or null. First, the originating page, when it is still open in a tab: the page is scanned
+     * again and [findFresherUrl] picks a newly signed address for the same host+path. Failing
+     * that (tab closed, or an Add-Link download with no page), the link is analysed again with
+     * its page context, which can surface a redirect target or a re-resolved address. A
+     * different host+path is never returned: [findFresherUrl] only matches the same media key,
+     * and the engine re-checks before swapping. The scan runs on the main thread (WebView);
+     * the analysis runs on the caller's threads.
+     */
+    internal suspend fun refreshDownloadUrl(item: DownloadItem): String? {
+        val fromPage = withContext(Dispatchers.Main) {
+            val origin = controllers.values.firstOrNull { tabController ->
+                item.referer != null && sameDocumentUrl(tabController.url, item.referer)
+            } ?: return@withContext null
+            origin.scanNow()
+            delay(RESCAN_WAIT_MS)
+            findFresherUrl(item.url, origin.media.map { it.url })
+        }
+        if (fromPage != null) return fromPage
+        return runCatching {
+            val pageContext = RequestContext(
+                pageUrl = item.referer,
+                userAgent = deeper.requestContextProvider.current?.userAgent,
+                incognito = false,
+            )
+            val analysis = analyzer.analyze(item.url, pageContext)
+            findFresherUrl(item.url, analysis.candidates.map { it.url })
+        }.getOrNull()
+    }
+
     /** Adds a detected file, or one quality of a stream, to the downloads. Returns true when it was added. */
     fun download(media: DetectedMedia, variant: StreamVariant? = null): Boolean {
+        // D17: an incognito download uses the shared WebView cookie store (there is no per-tab
+        // store to separate — the sheet says so). Flush first, best-effort, so the cookies the
+        // page set are persisted before the download reads them.
+        if (activeTab()?.incognito == true) {
+            runCatching { CookieManager.getInstance().flush() }
+        }
         val page = controller.url.takeIf { it.startsWith("http") }
         val takenNames = deeper.engine.items.value.map { it.fileName }.toSet()
         return when (val info = _info.value[media.url]) {
@@ -709,3 +770,49 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         const val RESCAN_WAIT_MS = 1200L
     }
 }
+
+/** A playlist body larger than [PLAYLIST_MAX_BYTES]: an explicit failure (D15), never a silent truncation. */
+internal class PlaylistTooLargeException : IOException("Playlist exceeds the $PLAYLIST_MAX_BYTES-byte cap")
+
+/** A fetched playlist: its text plus the URL it was really fetched from (after redirects). */
+internal data class FetchedPlaylist(val text: String, val effectiveUrl: String)
+
+/** The largest playlist body the sheet reads: playlists are small text files; anything larger is not one. */
+internal const val PLAYLIST_MAX_BYTES = 4 * 1024 * 1024
+
+/**
+ * Fetches one playlist for the sheet (D15). The request is tagged with the same per-playlist chain
+ * derivation the downloader uses: [chainUrl] null fetches with the page context (a master), a
+ * non-null [chainUrl] fetches with that playlist URL as the chain (a variant). The body is read
+ * in full up to [PLAYLIST_MAX_BYTES] with an explicit [PlaylistTooLargeException] past it —
+ * never silently truncated — and the call is cancellable: cancelling the caller's coroutine
+ * cancels the network request ([executeCancellable]), so dismissing the sheet stops the fetch.
+ * The effective (post-redirect) URL is returned as the parse base.
+ */
+internal suspend fun fetchPlaylistText(
+    client: OkHttpClient,
+    snapshot: RequestContext,
+    url: String,
+    chainUrl: String?,
+    maxBytes: Int = PLAYLIST_MAX_BYTES,
+): FetchedPlaylist {
+    val context = if (chainUrl != null) snapshot.forSubrequest(chainUrl) else snapshot
+    val request = Request.Builder().url(url)
+        .tag(RequestContext::class.java, context)
+        .build()
+    return client.newCall(request).executeCancellable { resp ->
+        if (!resp.isSuccessful) throw HttpFailure(resp.code)
+        val body = resp.body ?: throw IOException("Empty response")
+        val bytes = RequestHeaders.readAtMost(body.byteStream(), maxBytes)
+            ?: throw PlaylistTooLargeException()
+        FetchedPlaylist(bytes.decodeToString(), resp.request.url.toString())
+    }
+}
+
+/** Whether a finished page URL differs from the context snapshot's page URL enough to refresh it (D16). Fragment-only differences do not refresh. */
+internal fun pageFinishedNeedsRefresh(finishedUrl: String, snapshotPageUrl: String?): Boolean =
+    finishedUrl.substringBefore('#') != snapshotPageUrl?.substringBefore('#')
+
+/** Whether two addresses name the same document: equal once fragments are stripped (D24 recapture tab matching). */
+internal fun sameDocumentUrl(a: String?, b: String?): Boolean =
+    a != null && b != null && a.substringBefore('#') == b.substringBefore('#')

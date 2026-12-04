@@ -36,6 +36,17 @@ class FailureMessagesTest {
     }
 
     @Test
+    fun thirdPartyCookiesBlockedIsRecordedOnlyFor401And403() {
+        // D18: the flag reaches the failure info only when the setting was on and the server
+        // refused the request; other codes and an off setting never carry it.
+        assertTrue(failureInfoFor("http:403", thirdPartyCookiesBlocked = true).thirdPartyCookiesBlocked)
+        assertTrue(failureInfoFor("http:401", thirdPartyCookiesBlocked = true).thirdPartyCookiesBlocked)
+        assertFalse(failureInfoFor("http:404", thirdPartyCookiesBlocked = true).thirdPartyCookiesBlocked)
+        assertFalse(failureInfoFor("http:403", thirdPartyCookiesBlocked = false).thirdPartyCookiesBlocked)
+        assertFalse(failureInfoFor("timeout", thirdPartyCookiesBlocked = true).thirdPartyCookiesBlocked)
+    }
+
+    @Test
     fun wifiOnlyWins() {
         assertEquals(FailureMessage.WIFI_ONLY_BLOCKED, failureInfoFor("network", wifiOnlyBlocked = true).message)
         assertEquals(FailureMessage.WIFI_ONLY_BLOCKED, failureInfoFor(null, wifiOnlyBlocked = true).message)

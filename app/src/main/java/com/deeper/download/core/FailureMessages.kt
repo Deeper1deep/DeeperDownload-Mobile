@@ -24,8 +24,13 @@ enum class FailureMessage {
     TIMEOUT_ERROR,
 }
 
-/** A [FailureMessage] plus the HTTP code when there is one (for the generic HTTP sentence). */
-data class FailureInfo(val message: FailureMessage, val httpCode: Int = 0)
+/**
+ * A [FailureMessage] plus the HTTP code when there is one (for the generic HTTP sentence).
+ * [thirdPartyCookiesBlocked] is true when the failure is a 403/401 recorded while third-party
+ * cookie blocking was on (D18): the UI appends the hint that the setting may be the cause.
+ * It is diagnostic metadata only — the message itself is unchanged.
+ */
+data class FailureInfo(val message: FailureMessage, val httpCode: Int = 0, val thirdPartyCookiesBlocked: Boolean = false)
 
 /**
  * Maps a download's machine-readable error code (see `DownloadItem`) to
@@ -50,7 +55,11 @@ data class FailureInfo(val message: FailureMessage, val httpCode: Int = 0)
  * recorded. (The setting is stored today; the engine wiring that will
  * pass this flag is the reviewer's follow-up.)
  */
-fun failureInfoFor(errorCode: String?, wifiOnlyBlocked: Boolean = false): FailureInfo {
+fun failureInfoFor(
+    errorCode: String?,
+    wifiOnlyBlocked: Boolean = false,
+    thirdPartyCookiesBlocked: Boolean = false,
+): FailureInfo {
     if (wifiOnlyBlocked) return FailureInfo(FailureMessage.WIFI_ONLY_BLOCKED)
     return when {
         errorCode == null -> FailureInfo(FailureMessage.UNKNOWN)
@@ -62,9 +71,12 @@ fun failureInfoFor(errorCode: String?, wifiOnlyBlocked: Boolean = false): Failur
         errorCode == "timeout" -> FailureInfo(FailureMessage.TIMEOUT_ERROR)
         errorCode.startsWith("http:") -> {
             val code = errorCode.removePrefix("http:").toIntOrNull() ?: 0
+            // D18: a 403/401 while third-party cookies are blocked carries the hint flag; the
+            // setting itself is never changed here.
+            val cookieHint = thirdPartyCookiesBlocked && (code == 401 || code == 403)
             when (code) {
-                401 -> FailureInfo(FailureMessage.SIGN_IN_REQUIRED, code)
-                403 -> FailureInfo(FailureMessage.HTTP_REFUSED, code)
+                401 -> FailureInfo(FailureMessage.SIGN_IN_REQUIRED, code, cookieHint)
+                403 -> FailureInfo(FailureMessage.HTTP_REFUSED, code, cookieHint)
                 410 -> FailureInfo(FailureMessage.LINK_EXPIRED, code)
                 404 -> FailureInfo(FailureMessage.NOT_FOUND, code)
                 429 -> FailureInfo(FailureMessage.RATE_LIMITED, code)
