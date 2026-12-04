@@ -59,12 +59,21 @@ class DeeperApp : Application() {
         diagnostics = com.deeper.download.platform.Diagnostics(this)
         diagnostics.installCrashHandler()
         notifier = Notifier(this)
+        // The real mobile User-Agent of the installed WebView provider; downloads and the browser share it.
+        runCatching { android.webkit.WebSettings.getDefaultUserAgent(this) }
+            .getOrNull()?.takeIf { it.isNotBlank() }?.let { Http.userAgent = it }
+        webUserAgent = Http.userAgent
         // One shared client: its network interceptor applies the browser's
         // request context per hop (Referer/Origin/UA) and the browser's
         // cookies per hop URL, HTTPS only — see RequestContextInterceptor.
         httpClient = Http.newClient(requestContextProvider, Http.WebViewCookieSource())
         protection = ProtectionManager(this, httpClient, appScope)
+        // Remote WebView debugging only in debuggable builds.
+        android.webkit.WebView.setWebContentsDebuggingEnabled(
+            applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0,
+        )
         protection.start()
+        com.deeper.download.browser.PrivateSession.sweepLeftovers()
         val partDir = File(getExternalFilesDir(null) ?: filesDir, "progress")
         engine = DownloadEngine(
             settings = settings,
@@ -76,14 +85,13 @@ class DeeperApp : Application() {
             startService = { DownloadService.start(this) },
             // Context is re-derived on every start/resume from the stored
             // referer plus the live UA snapshot, so a restart or a desktop
-            // toggle cannot replay a stale frozen header map. The engine
-            // has no tab information, so incognito is false here (the
-            // shared WebView cookie store behaves the same either way).
+            // toggle cannot replay a stale frozen header map. A download started
+            // in a private tab is marked private and gets no normal-profile cookies.
             contextFor = { item: DownloadItem ->
                 RequestContext(
                     pageUrl = item.referer,
                     userAgent = requestContextProvider.current?.userAgent ?: webUserAgent,
-                    incognito = false,
+                    incognito = item.isPrivate,
                 )
             },
             wake = ScheduleAlarm(this)::arm,
