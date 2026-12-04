@@ -66,8 +66,10 @@ sealed interface AddResult {
  * restart continues where it stopped, and copies finished downloads to `Download/Deeper/Torrents/`.
  *
  * - Downloads go to a private work folder, `<workRoot>/<infoHash>/`. After the last piece the torrent
- *   is taken out of the session, its files are exported by [TorrentExporter], and the work folder is
- *   deleted. Seeding is off: a finished torrent is never uploaded from.
+ *   keeps seeding from it until its share ratio reaches [TorrentProgress.SEED_RATIO]. Then it is taken
+ *   out of the session, its files are exported by [TorrentExporter], and the work folder is deleted.
+ *   While it seeds its phase stays DOWNLOADING (PAUSED when paused); [TorrentLive.seeding] and
+ *   [TorrentLive.ratio] tell it apart, and pause and remove work as usual.
  * - Every torrent is controlled by this class only (the library's own queueing is switched off for
  *   it), so "paused" always means paused by the user.
  * - Call [start] once when the app starts and [shutdown] when the process is about to end.
@@ -317,18 +319,19 @@ class TorrentEngine(
     }
 
     /**
-     * Removes a torrent from the list. Unfinished downloads lose their work folder. Files that were
-     * already exported to the Download folder are never touched. Does nothing while a torrent is
-     * being exported.
+     * Removes a torrent: stops it, drops its record and always deletes its saved `.torrent` copy and
+     * resume data. Only with [deleteFiles] is the downloaded content deleted too: the work folder
+     * and, for a finished torrent, the exported copy in the Download folder. Without it, files that
+     * were already exported are never touched. Does nothing while a torrent is being exported.
      */
-    fun remove(infoHash: String) {
+    fun remove(infoHash: String, deleteFiles: Boolean = false) {
         scope.launch(Dispatchers.IO) {
             val r = recordOf(infoHash) ?: return@launch
             if (r.phase == TorrentPhase.EXPORTING) return@launch
             wantRunning.remove(infoHash)
             wantTorrentFile.remove(infoHash)
             awaitingStart.remove(infoHash)
-            removeFromSession(infoHash, deleteFiles = true)
+            removeFromSession(infoHash, deleteFiles)
             synchronized(lock) {
                 records.remove(infoHash)
                 lastSaved.remove(infoHash)
@@ -338,7 +341,10 @@ class TorrentEngine(
                 smoothers.remove(infoHash)
                 store.save(records.values.toList())
             }
-            workDir(infoHash).deleteRecursively()
+            if (deleteFiles) {
+                workDir(infoHash).deleteRecursively()
+                runCatching { exporter.deleteExported(r) }
+            }
             store.deleteFiles(infoHash)
             publish()
         }
@@ -526,6 +532,8 @@ class TorrentEngine(
         downloadRate = st.downloadPayloadRate().toLong(),
         peers = st.numPeers(),
         seeds = st.numSeeds(),
+        uploadedBytes = st.allTimeUpload(),
+        downloadedBytes = st.allTimeDownload(),
     )
 
     private fun errorText(st: TorrentStatus): String {
