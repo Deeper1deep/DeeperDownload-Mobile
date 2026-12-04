@@ -85,16 +85,18 @@ class YouTubeCaptureFixTest {
 
     @Test
     fun unreliableBitratesAreOmittedNotFabricated() {
-        assertEquals(0, reliableBitrateBps(400))
-        assertEquals(0, reliableBitrateBps(999))
+        // Raw values below 1000 are the extractor table's kilobits, so 400 is 400 kbps.
+        assertEquals(400_000, reliableBitrateBps(400))
+        assertEquals(999_000, reliableBitrateBps(999))
         assertEquals(0, reliableBitrateBps(1))
+        assertEquals(0, reliableBitrateBps(7))
         assertEquals(8000, reliableBitrateBps(8000))
         assertEquals(-1, YouTubeFormats.estimatedBytes(400, 1610))
         assertEquals(-1, YouTubeFormats.estimatedBytes(0, 1610))
         // A stream with an unreliable bitrate still survives, with its
         // bitrate omitted — it is not rejected for that.
         val presentation = YouTubeFormats.presentation(
-            video(videoStreams = listOf(combined("https://x/360", 360, 400))),
+            video(videoStreams = listOf(combined("https://x/360", 360, 5))),
         )
         assertEquals(1, presentation.options.size)
         assertEquals("360p", presentation.options[0].label)
