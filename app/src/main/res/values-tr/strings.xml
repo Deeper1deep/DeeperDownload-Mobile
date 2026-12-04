@@ -535,4 +535,25 @@
     <string name="engine_yes">Evet</string>
     <string name="engine_no">Hayır</string>
     <string name="engine_unknown">Bilinmiyor</string>
+    <string name="error_dns">Sunucu adresine ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.</string>
+    <string name="error_http_refused">Sunucu isteği reddetti (kod %1$d) — bağlantının tarayıcı sayfasından yenilenmesi ya da oturum açılması gerekebilir</string>
+    <string name="error_sign_in_required">Bu dosya oturum açma gerektiriyor — tarayıcıda oturum açıp yeniden deneyin</string>
+    <string name="error_third_party_cookies_hint">Üçüncü taraf çerezlerinin engellenmesi nedeni olabilir — Ayarlar’dan kapatıp yeniden deneyin</string>
+    <string name="error_timeout">Sunucu bağlantısı zaman aşımına uğradı. Yeniden deneyin.</string>
+    <string name="error_tls">Sunucuya güvenli bağlantı kurulamadı. Tarihi, saati ve ağı kontrol edip yeniden deneyin.</string>
+    <string name="filename_corrected">Şu adla kaydedilecek: %1$s</string>
+    <string name="media_dash_unsupported">Bu bir DASH yayını ve indirilmesi henüz desteklenmiyor.</string>
+    <string name="media_empty_player">Video sayfa oynatıcısında oynatılıyor ve indirilecek doğrudan bir adresi yok.</string>
+    <string name="media_filename_edit">Dosya adını düzenle</string>
+    <string name="media_filename_hint">İndirmeden önce dosya adı</string>
+    <string name="media_incognito_shared_cookies">Gizli sekmeden yapılan indirmeler uygulamanın paylaşılan çerez deposunu kullanır.</string>
+    <string name="media_needs_separate_audio">Mevcut tüm kaliteler ayrı bir ses parçası gerektiriyor, bu yüzden henüz tam bir dosya olarak kaydedilemiyor.</string>
+    <string name="media_preview_error">Önizleme başarısız oldu (hata kodu %1$d, %2$d).</string>
+    <string name="media_reason_playlist_too_large">çalma listesi çok büyük</string>
+    <string name="media_subtitles_unsupported">Bu yayın altyazı içeriyor ve altyazılar henüz ayrı bir dosya olarak indirilmiyor.</string>
+    <string name="notif_failed_body">%1$s: %2$s</string>
+    <string name="rename_keeps_extension">.%1$s uzantısı korunacak</string>
+    <string name="rename_title">Dosyayı yeniden adlandır</string>
+    <string name="snack_rename_failed">Dosya yeniden adlandırılamadı</string>
+    <string name="snack_renamed">Yeniden adlandırıldı</string>
 </resources>
