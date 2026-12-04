@@ -5,7 +5,6 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.webkit.CookieManager
-import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyRow
@@ -135,6 +134,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
+import com.deeper.download.core.RequestHeaders
 import com.deeper.download.browser.BrowserController
 import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.ListStatus
@@ -1079,9 +1079,12 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
             when (media.kind) {
                 MediaKind.IMAGE -> {
                     var bitmap by remember(media.url) { mutableStateOf<Bitmap?>(null) }
+                    // WebView settings may only be read on the main thread, so read them before switching to IO.
+                    val agent = vm.controller.userAgent
+                    val pageUrl = vm.controller.url.takeIf { it.startsWith("http") }
                     LaunchedEffect(media.url) {
                         bitmap = withContext(Dispatchers.IO) {
-                            loadMediaBitmap(media.url, media.kind, vm.controller.userAgent, vm.controller.url.takeIf { it.startsWith("http") }, 1200)
+                            loadMediaBitmap(media.url, media.kind, agent, pageUrl, 1200)
                         }
                     }
                     val bmp = bitmap
@@ -1094,19 +1097,35 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
                     }
                 }
                 MediaKind.VIDEO, MediaKind.STREAM, MediaKind.AUDIO -> {
-                    AndroidView(
-                        modifier = Modifier.fillMaxWidth().height(240.dp).background(androidx.compose.ui.graphics.Color.Black),
-                        factory = { ctx ->
-                            VideoView(ctx).apply {
-                                val bar = MediaController(ctx)
-                                bar.setAnchorView(this)
-                                setMediaController(bar)
-                                setVideoURI(Uri.parse(media.url))
-                                setOnPreparedListener { it.start() }
-                            }
-                        },
-                        onRelease = { it.stopPlayback() },
+                    // Same page headers the app uses to fetch it, read here on the main thread.
+                    val playHeaders = RequestHeaders.build(
+                        vm.controller.url.takeIf { it.startsWith("http") },
+                        vm.controller.userAgent,
                     )
+                    var playFailed by remember(media.url) { mutableStateOf(false) }
+                    if (playFailed) {
+                        Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                stringResource(R.string.media_preview_unavailable),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = c.textSecondary,
+                            )
+                        }
+                    } else {
+                        AndroidView(
+                            modifier = Modifier.fillMaxWidth().height(240.dp).background(androidx.compose.ui.graphics.Color.Black),
+                            factory = { ctx ->
+                                VideoView(ctx).apply {
+                                    // A player error is shown as a note instead of the system dialog, and never closes the app.
+                                    setOnErrorListener { _, _, _ -> playFailed = true; true }
+                                    setOnPreparedListener { it.start() }
+                                    runCatching { setVideoURI(Uri.parse(media.url), playHeaders) }
+                                        .onFailure { playFailed = true }
+                                }
+                            },
+                            onRelease = { runCatching { it.stopPlayback() } },
+                        )
+                    }
                 }
                 MediaKind.FILE -> {
                     Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
