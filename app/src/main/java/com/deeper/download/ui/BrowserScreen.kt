@@ -976,9 +976,12 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
 private fun MediaThumbnail(media: DetectedMedia, vm: BrowserViewModel) {
     val c = Deeper.colors
     var bitmap by remember(media.url) { mutableStateOf<Bitmap?>(null) }
+    // WebView settings may only be read on the main thread, so read them before switching to IO.
+    val userAgent = vm.controller.userAgent
+    val referer = vm.controller.url.takeIf { it.startsWith("http") }
     LaunchedEffect(media.url) {
         bitmap = withContext(Dispatchers.IO) {
-            loadMediaBitmap(media.url, media.kind, vm.controller.userAgent, vm.controller.url.takeIf { it.startsWith("http") }, 240)
+            loadMediaBitmap(media.url, media.kind, userAgent, referer, 240)
         }
     }
     Box(
