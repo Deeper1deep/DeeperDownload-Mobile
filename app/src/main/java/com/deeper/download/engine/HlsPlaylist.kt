@@ -14,15 +14,16 @@ data class HlsVariant(
 ) {
     val isAudioOnly: Boolean get() = height == 0 && width == 0
 
-    /** `1080p`, `720p`... or the bitrate when the stream does not say its size. */
+    /** `1080p`, `720p`... or the bitrate when the stream does not say its size. A bitrate below 1000 bps is omitted, never rounded up to a fabricated `1 kbps`. */
     val label: String
         get() = when {
             height > 0 -> "${height}p"
-            else -> "${(bandwidth / 1000).coerceAtLeast(1)} kbps"
+            bandwidth >= 1000 -> "${bandwidth / 1000} kbps"
+            else -> ""
         }
 
     fun estimatedBytes(durationSeconds: Double): Long =
-        if (bandwidth > 0 && durationSeconds > 0) (bandwidth / 8.0 * durationSeconds).toLong() else -1
+        if (bandwidth >= 1000 && durationSeconds > 0) (bandwidth / 8.0 * durationSeconds).toLong() else -1
 }
 
 data class HlsSegment(val url: String, val durationSeconds: Double)

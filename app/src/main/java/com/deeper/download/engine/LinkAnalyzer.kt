@@ -136,10 +136,15 @@ class LinkAnalyzer(
      * quality. Picture-only streams are left out here — the add-link
      * sheet has no way to show a choice as unavailable, and a silent
      * video must never be added as if it were the whole video; the
-     * browser sheet lists them disabled instead. Live broadcasts are
-     * reported as stream-only: the engine has no live support. When
-     * extraction finds no direct stream at all, the HLS playlist is
-     * offered instead, so the existing HLS downloader can take it.
+     * browser sheet lists them disabled instead. An ongoing live
+     * broadcast is reported as stream-only: the engine has no live
+     * support. A finished replay (including a just-ended `POST_LIVE`
+     * stream) is not rejected for its live history: when extraction
+     * finds no direct video stream at all, the HLS playlist is offered
+     * as well, so the existing HLS downloader can take it — and when
+     * only sound-only streams exist, the HLS presentation is offered
+     * alongside them instead of leaving an audio-only download as the
+     * only "video" choice.
      */
     private suspend fun analyzeYouTube(url: String): Analysis {
         // The extractor is always given the canonical watch address, whatever
@@ -161,14 +166,15 @@ class LinkAnalyzer(
             throw AnalysisException(AnalysisException.Kind.NO_MEDIA, cause = e)
         }
         if (video.isLive) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
-        val options = YouTubeFormats.options(video).filterNot { it.isVideoOnly }
+        val presentation = YouTubeFormats.presentation(video)
+        val options = presentation.options.filterNot { it.isVideoOnly }
         val candidates = options
             .map { toYouTubeCandidate(it, video.title, canonicalUrl) }
             .distinctBy { it.url }
-        val hls = if (candidates.isEmpty() && !video.hlsUrl.isNullOrBlank()) {
+        val hls = if (YouTubeFormats.needsHlsPresentation(presentation)) {
             listOf(
                 Candidate(
-                    url = video.hlsUrl,
+                    url = presentation.hlsUrl!!,
                     fileName = titleFileName(video.title, null, "ts"),
                     mimeType = "video/mp2t",
                     sizeBytes = -1,

@@ -7,6 +7,9 @@ import com.deeper.download.core.RequestContextProvider
 import com.deeper.download.core.YouTubeFormats
 import com.deeper.download.core.YouTubeStreamOption
 import com.deeper.download.core.YoutubeUrls
+import com.deeper.download.core.audioBitrateBps
+import com.deeper.download.core.fpsOf
+import com.deeper.download.core.videoBitrateBps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
@@ -139,14 +142,30 @@ class NewPipeYouTubeSource(
         }
         val isLive = info.streamType == StreamType.LIVE_STREAM ||
             info.streamType == StreamType.AUDIO_LIVE_STREAM
-        return ExtractedYouTubeVideo(
+        // POST_LIVE_* means "just ended, not yet encoded": a finished
+        // replay, not an ongoing broadcast. It is recorded, never used
+        // to reject — a replay with streams and a duration downloads.
+        val isPostLive = info.streamType == StreamType.POST_LIVE_STREAM ||
+            info.streamType == StreamType.POST_LIVE_AUDIO_STREAM
+        val rawVideo = info.videoStreams
+        val rawAudio = info.audioStreams
+        val video = ExtractedYouTubeVideo(
             title = info.name.takeIf { it.isNotBlank() },
             durationSeconds = info.duration,
             isLive = isLive,
-            videoStreams = info.videoStreams.mapNotNull { videoOption(it) },
-            audioStreams = info.audioStreams.mapNotNull { audioOption(it) },
+            videoStreams = rawVideo.mapNotNull { videoOption(it) },
+            audioStreams = rawAudio.mapNotNull { audioOption(it) },
             hlsUrl = info.hlsUrl.takeIf { it.isNotBlank() },
+            isPostLive = isPostLive,
+            rawVideoStreams = rawVideo.size,
+            rawAudioStreams = rawAudio.size,
+            dashVideoStreams = rawVideo.count { it.deliveryMethod == DeliveryMethod.DASH },
+            dashAudioStreams = rawAudio.count { it.deliveryMethod == DeliveryMethod.DASH },
+            nonProgressiveVideoStreams = rawVideo.count { it.deliveryMethod != DeliveryMethod.PROGRESSIVE_HTTP && it.deliveryMethod != DeliveryMethod.DASH },
+            nonProgressiveAudioStreams = rawAudio.count { it.deliveryMethod != DeliveryMethod.PROGRESSIVE_HTTP && it.deliveryMethod != DeliveryMethod.DASH },
         )
+        logExtraction(video, rawBitratesBelow1000(rawVideo, rawAudio))
+        return video
     }
 
     /**
@@ -163,15 +182,22 @@ class NewPipeYouTubeSource(
             mimeType = format?.mimeType,
             extension = extensionFor(format, stream.format?.mimeType, isAudio = false),
             height = YouTubeFormats.heightOf(stream.resolution),
-            bitrate = stream.bitrate,
+            bitrate = videoBitrateBps(stream.bitrate),
             isVideoOnly = stream.isVideoOnly(),
+            fps = fpsOf(stream.fps),
         )
     }
 
     private fun audioOption(stream: AudioStream): YouTubeStreamOption? {
         if (!stream.isUrl() || stream.deliveryMethod != DeliveryMethod.PROGRESSIVE_HTTP) return null
         val format = stream.format
-        val bitrate = stream.averageBitrate.takeIf { it > 0 } ?: stream.bitrate
+        // The precise `bitrate` field (bits per second, from the player
+        // response) wins. `averageBitrate` is the ItagItem table value in
+        // kilobits per second (itag 251 → 160, 140 → 128) and must be
+        // normalised, never used raw: using it raw made every audio
+        // stream label itself `1 kbps` and its size estimate ~1000× too
+        // small. See audioBitrateBps.
+        val bitrate = audioBitrateBps(stream.bitrate, stream.averageBitrate)
         return YouTubeStreamOption(
             url = stream.content,
             mimeType = format?.mimeType,
@@ -180,6 +206,33 @@ class NewPipeYouTubeSource(
             bitrate = bitrate,
             isVideoOnly = false,
         )
+    }
+
+    /**
+     * The extraction diagnostic, in the one fixed format. Counts and
+     * bitrate-parsing facts only: no URL, cookie, header, token or
+     * signed parameter is ever logged. Guarded so the Android log stub
+     * in JVM unit tests cannot fail a caller that never extracts.
+     */
+    internal fun logExtraction(video: ExtractedYouTubeVideo, rawBitratesBelow1000: Int = 0) {
+        val presentation = YouTubeFormats.presentation(video)
+        runCatching {
+            android.util.Log.d(
+                "YouTubeExtractor",
+                "YouTubeExtractor: completed / videoStreamsReturned=${video.rawVideoStreams} / audioStreamsReturned=${video.rawAudioStreams} / progressive=${video.videoStreams.size + video.audioStreams.size} / dash=${video.dashVideoStreams + video.dashAudioStreams} / hls=${if (video.hlsUrl.isNullOrBlank()) 0 else 1} / rejectedCandidates=${presentation.rejectedCount} / validatedVideo=${presentation.validatedVideo} / validatedAudio=${presentation.validatedAudio} / mediaItemsAdded=${if (presentation.hasDownloadable || presentation.hlsUrl != null) 1 else 0} / bitrateNormalisedBelow1000=$rawBitratesBelow1000 / rejectedByCategory=${presentation.rejectedByCategory}",
+            )
+        }
+    }
+
+    /** Raw extractor bitrates below 1000: kilobits-scale table values that the mapping scales to bits per second. Counts only, never values with URLs. */
+    private fun rawBitratesBelow1000(rawVideo: List<VideoStream>, rawAudio: List<AudioStream>): Int {
+        var count = 0
+        for (stream in rawVideo) if (stream.bitrate in 1..999) count++
+        for (stream in rawAudio) {
+            val raw = if (stream.bitrate > 0) stream.bitrate else stream.averageBitrate
+            if (raw in 1..999) count++
+        }
+        return count
     }
 
     private fun extensionFor(format: MediaFormat?, mime: String?, isAudio: Boolean): String {
