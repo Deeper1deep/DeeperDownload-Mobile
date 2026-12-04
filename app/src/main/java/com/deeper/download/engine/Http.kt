@@ -90,7 +90,15 @@ internal suspend fun <T> Call.executeCancellable(block: (Response) -> T): T = co
         }
     }
     try {
-        withContext(Io.dispatcher) { call.execute().use(block) }
+        withContext(Io.dispatcher) {
+            try {
+                call.execute().use(block)
+            } catch (e: java.io.IOException) {
+                // Cancelling the call closes the socket mid-read: that is a cancellation, not a network failure.
+                if (call.isCanceled()) throw CancellationException("cancelled").also { it.initCause(e) }
+                throw e
+            }
+        }
     } finally {
         watcher.cancel()
     }
