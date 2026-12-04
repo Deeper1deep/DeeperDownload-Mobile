@@ -1,0 +1,150 @@
+package com.deeper.download.engine
+
+import com.deeper.download.core.ExtractedYouTubeVideo
+import com.deeper.download.core.YouTubeFormats
+import com.deeper.download.core.YouTubeStreamOption
+import okhttp3.OkHttpClient
+import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import org.schabi.newpipe.extractor.exceptions.GeographicRestrictionException
+import org.schabi.newpipe.extractor.exceptions.PaidContentException
+import org.schabi.newpipe.extractor.exceptions.PrivateContentException
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.extractor.stream.VideoStream
+
+/** A video YouTube will not hand over without signing in, or at all. */
+class YouTubeUnavailableException(val reason: Reason, cause: Throwable? = null) :
+    Exception("YouTube video unavailable: $reason", cause) {
+    enum class Reason { AGE_RESTRICTED, PRIVATE, PAID, GEO_BLOCKED, SIGN_IN_REQUIRED, NOT_FOUND }
+}
+
+/**
+ * Turns a YouTube link into [ExtractedYouTubeVideo]. A blocking network
+ * call: callers run it on the I/O threads. Throws [java.io.IOException]
+ * for network failures, [YouTubeUnavailableException] when the video
+ * cannot be watched anonymously, and
+ * [org.schabi.newpipe.extractor.exceptions.ExtractionException] when the
+ * page cannot be parsed (YouTube changed its layout, or the extractor is
+ * out of date).
+ */
+interface YouTubeStreamSource {
+    fun fetch(url: String): ExtractedYouTubeVideo
+}
+
+/** Initialises NewPipe's static state exactly once, on the app's HTTP client. */
+internal object NewPipeRuntime {
+    @Volatile
+    private var initialized = false
+
+    fun ensure(client: OkHttpClient) {
+        if (initialized) return
+        synchronized(this) {
+            if (!initialized) {
+                NewPipe.init(NewPipeDownloader(client))
+                initialized = true
+            }
+        }
+    }
+}
+
+/** The real source: NewPipe Extractor v0.27.1 over the app's OkHttp client. */
+class NewPipeYouTubeSource(private val client: OkHttpClient) : YouTubeStreamSource {
+
+    override fun fetch(url: String): ExtractedYouTubeVideo {
+        NewPipeRuntime.ensure(client)
+        val info = try {
+            StreamInfo.getInfo(ServiceList.YouTube, url)
+        } catch (e: AgeRestrictedContentException) {
+            throw YouTubeUnavailableException(YouTubeUnavailableException.Reason.AGE_RESTRICTED, e)
+        } catch (e: PrivateContentException) {
+            throw YouTubeUnavailableException(YouTubeUnavailableException.Reason.PRIVATE, e)
+        } catch (e: PaidContentException) {
+            throw YouTubeUnavailableException(YouTubeUnavailableException.Reason.PAID, e)
+        } catch (e: GeographicRestrictionException) {
+            throw YouTubeUnavailableException(YouTubeUnavailableException.Reason.GEO_BLOCKED, e)
+        } catch (e: SignInConfirmNotBotException) {
+            throw YouTubeUnavailableException(YouTubeUnavailableException.Reason.SIGN_IN_REQUIRED, e)
+        } catch (e: ReCaptchaException) {
+            throw YouTubeUnavailableException(YouTubeUnavailableException.Reason.SIGN_IN_REQUIRED, e)
+        } catch (e: ContentNotAvailableException) {
+            // After the specific subclasses above: anything else the
+            // extractor reports as unavailable (deleted, unlisted-but-gone).
+            throw YouTubeUnavailableException(YouTubeUnavailableException.Reason.NOT_FOUND, e)
+        }
+        val isLive = info.streamType == StreamType.LIVE_STREAM ||
+            info.streamType == StreamType.AUDIO_LIVE_STREAM
+        return ExtractedYouTubeVideo(
+            title = info.name.takeIf { it.isNotBlank() },
+            durationSeconds = info.duration,
+            isLive = isLive,
+            videoStreams = info.videoStreams.mapNotNull { videoOption(it) },
+            audioStreams = info.audioStreams.mapNotNull { audioOption(it) },
+            hlsUrl = info.hlsUrl.takeIf { it.isNotBlank() },
+        )
+    }
+
+    /**
+     * Only progressive (plain file) streams can go through the download
+     * engine. DASH entries are left out: the app parses DASH manifests but
+     * has no DASH downloader, and the extractor's DASH manifest address is
+     * not offered either.
+     */
+    private fun videoOption(stream: VideoStream): YouTubeStreamOption? {
+        if (!stream.isUrl() || stream.deliveryMethod != DeliveryMethod.PROGRESSIVE_HTTP) return null
+        val format = stream.format
+        return YouTubeStreamOption(
+            url = stream.content,
+            mimeType = format?.mimeType,
+            extension = extensionFor(format, stream.format?.mimeType, isAudio = false),
+            height = YouTubeFormats.heightOf(stream.resolution),
+            bitrate = stream.bitrate,
+            isVideoOnly = stream.isVideoOnly(),
+        )
+    }
+
+    private fun audioOption(stream: AudioStream): YouTubeStreamOption? {
+        if (!stream.isUrl() || stream.deliveryMethod != DeliveryMethod.PROGRESSIVE_HTTP) return null
+        val format = stream.format
+        val bitrate = stream.averageBitrate.takeIf { it > 0 } ?: stream.bitrate
+        return YouTubeStreamOption(
+            url = stream.content,
+            mimeType = format?.mimeType,
+            extension = extensionFor(format, format?.mimeType, isAudio = true),
+            height = 0,
+            bitrate = bitrate,
+            isVideoOnly = false,
+        )
+    }
+
+    private fun extensionFor(format: MediaFormat?, mime: String?, isAudio: Boolean): String {
+        when (format) {
+            MediaFormat.MPEG_4 -> return "mp4"
+            MediaFormat.WEBM -> return if (isAudio) "weba" else "webm"
+            MediaFormat.M4A -> return "m4a"
+            MediaFormat.OPUS -> return "opus"
+            MediaFormat.WEBMA, MediaFormat.WEBMA_OPUS -> return "weba"
+            MediaFormat.MP3 -> return "mp3"
+            MediaFormat.OGG -> return "ogg"
+            else -> Unit
+        }
+        return when (mime?.lowercase()?.substringBefore(';')?.trim()) {
+            "video/mp4" -> "mp4"
+            "video/webm" -> "webm"
+            "video/x-matroska" -> "mkv"
+            "audio/mp4" -> "m4a"
+            "audio/webm" -> "weba"
+            "audio/opus" -> "opus"
+            "audio/mpeg" -> "mp3"
+            "audio/ogg" -> "ogg"
+            else -> if (isAudio) "m4a" else "mp4"
+        }
+    }
+}
