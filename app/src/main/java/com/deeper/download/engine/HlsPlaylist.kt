@@ -14,15 +14,16 @@ data class HlsVariant(
 ) {
     val isAudioOnly: Boolean get() = height == 0 && width == 0
 
-    /** `1080p`, `720p`... or the bitrate when the stream does not say its size. */
+    /** `1080p`, `720p`... or the bitrate when the stream does not say its size. A bitrate below 1000 bps is omitted, never rounded up to a fabricated `1 kbps`. */
     val label: String
         get() = when {
             height > 0 -> "${height}p"
-            else -> "${(bandwidth / 1000).coerceAtLeast(1)} kbps"
+            bandwidth >= 1000 -> "${bandwidth / 1000} kbps"
+            else -> ""
         }
 
     fun estimatedBytes(durationSeconds: Double): Long =
-        if (bandwidth > 0 && durationSeconds > 0) (bandwidth / 8.0 * durationSeconds).toLong() else -1
+        if (bandwidth >= 1000 && durationSeconds > 0) (bandwidth / 8.0 * durationSeconds).toLong() else -1
 }
 
 data class HlsSegment(val url: String, val durationSeconds: Double)
@@ -33,7 +34,12 @@ sealed interface HlsPlaylist {
         val variants: List<HlsVariant>,
         /** Playlists of the separate audio tracks (EXT-X-MEDIA TYPE=AUDIO with a URI). */
         val audioUrls: List<String> = emptyList(),
-    ) : HlsPlaylist
+        /** Playlists of the subtitle tracks (EXT-X-MEDIA TYPE=SUBTITLES with a URI). Parsed, not downloaded: the app has no subtitle sidecar support yet (D08). */
+        val subtitleUrls: List<String> = emptyList(),
+    ) : HlsPlaylist {
+        /** True when every variant needs a separate audio track: no variant can be downloaded as a complete file (D08). */
+        val needsSeparateAudio: Boolean get() = variants.isNotEmpty() && variants.all { it.separateAudio }
+    }
 
     /** The actual pieces of one quality level. */
     data class Media(
@@ -50,10 +56,14 @@ sealed interface HlsPlaylist {
         val usesByteRanges: Boolean,
         /** More than one key in the same playlist is not supported. */
         val keyChanges: Boolean,
+        /** The IV in force for each segment, in segment order: a KEY line's IV, or null to derive it from the segment number (D07). */
+        val segmentIvs: List<String?> = emptyList(),
+        /** A later `#EXT-X-MAP` with a different init section (or one arriving after segments started) is not modelled (D07). */
+        val initChanges: Boolean = false,
     ) : HlsPlaylist {
         val durationSeconds: Double get() = segments.sumOf { it.durationSeconds }
         val supported: Boolean
-            get() = ended && !usesByteRanges && !keyChanges && encryption != Encryption.UNSUPPORTED && segments.isNotEmpty()
+            get() = ended && !usesByteRanges && !keyChanges && !initChanges && encryption != Encryption.UNSUPPORTED && segments.isNotEmpty()
     }
 
     enum class Encryption { NONE, AES_128, UNSUPPORTED }
@@ -91,7 +101,7 @@ sealed interface HlsPlaylist {
                     val a = attributes(line)
                     var j = i + 1
                     while (j < lines.size && lines[j].startsWith("#")) j++
-                    val uri = lines.getOrNull(j)?.let { resolveUrl(base, it) }
+                    val uri = lines.getOrNull(j)?.let { resolveUrl(base, it, inheritQuery = true) }
                     if (uri != null) {
                         val (w, h) = a["RESOLUTION"]?.split('x', 'X')?.let { parts ->
                             (parts.getOrNull(0)?.toIntOrNull() ?: 0) to (parts.getOrNull(1)?.toIntOrNull() ?: 0)
@@ -108,23 +118,30 @@ sealed interface HlsPlaylist {
                 .sortedWith(compareByDescending<HlsVariant> { it.height }.thenByDescending { it.bandwidth })
             val audioUrls = lines.filter { it.startsWith("#EXT-X-MEDIA") }.mapNotNull { line ->
                 val a = attributes(line)
-                if (a["TYPE"] == "AUDIO") a["URI"]?.takeIf { it.isNotEmpty() }?.let { resolveUrl(base, it) } else null
+                if (a["TYPE"] == "AUDIO") a["URI"]?.takeIf { it.isNotEmpty() }?.let { resolveUrl(base, it, inheritQuery = true) } else null
             }.distinct()
-            return Master(distinct, audioUrls)
+            val subtitleUrls = lines.filter { it.startsWith("#EXT-X-MEDIA") }.mapNotNull { line ->
+                val a = attributes(line)
+                if (a["TYPE"] == "SUBTITLES") a["URI"]?.takeIf { it.isNotEmpty() }?.let { resolveUrl(base, it, inheritQuery = true) } else null
+            }.distinct()
+            return Master(distinct, audioUrls, subtitleUrls)
         }
 
         private fun media(lines: List<String>, base: String): Media {
             val segments = ArrayList<HlsSegment>()
+            val segmentIvs = ArrayList<String?>()
             var pendingDuration = 0.0
             var init: String? = null
+            var initChanges = false
             var keyUrl: String? = null
-            var iv: String? = null
+            var currentIv: String? = null
             var encryption = Encryption.NONE
             var keyChanges = false
             var ended = false
             var byteRanges = false
             var sequence = 0L
             var keySeen = false
+            var keyMethod: String? = null
             for (line in lines) {
                 when {
                     line.startsWith("#EXTINF:") ->
@@ -136,38 +153,65 @@ sealed interface HlsPlaylist {
                     line.startsWith("#EXT-X-MAP") -> {
                         val a = attributes(line)
                         if (a.containsKey("BYTERANGE")) byteRanges = true
-                        if (init == null) init = a["URI"]?.let { resolveUrl(base, it) }
+                        val mapUri = a["URI"]?.let { resolveUrl(base, it, inheritQuery = true) }
+                        if (mapUri != null) {
+                            // A different init section later in the playlist, or
+                            // one arriving only after segments started, is a
+                            // change the downloader does not model: reject the
+                            // playlist rather than joining pieces with the
+                            // wrong init section (D07).
+                            if (init != null && mapUri != init) initChanges = true
+                            if (init == null && segments.isNotEmpty()) initChanges = true
+                            if (init == null) init = mapUri
+                        }
                     }
                     line.startsWith("#EXT-X-KEY") -> {
                         val a = attributes(line)
                         val method = a["METHOD"] ?: "NONE"
-                        val uri = a["URI"]?.let { resolveUrl(base, it) }
-                        if (keySeen && (uri != keyUrl || method != methodName(encryption))) keyChanges = true
-                        if (!keySeen) {
+                        val uri = a["URI"]?.let { resolveUrl(base, it, inheritQuery = true) }
+                        val keyFormat = a["KEYFORMAT"]
+                        if (keyFormat != null && keyFormat != "identity") {
+                            // Only the identity key format (raw 16-byte key
+                            // over HTTP) is supported; anything else (e.g. a
+                            // DRM key system) must be refused, not fetched.
+                            encryption = Encryption.UNSUPPORTED
                             keySeen = true
-                            keyUrl = uri
-                            iv = a["IV"]
-                            encryption = when (method) {
-                                "NONE" -> Encryption.NONE
-                                "AES-128" -> Encryption.AES_128
-                                else -> Encryption.UNSUPPORTED
+                        } else if (keySeen && (uri != keyUrl || method != keyMethod)) {
+                            keyChanges = true
+                        } else {
+                            if (!keySeen) {
+                                keySeen = true
+                                keyUrl = uri
+                                keyMethod = method
+                                encryption = when (method) {
+                                    "NONE" -> Encryption.NONE
+                                    "AES-128" -> Encryption.AES_128
+                                    else -> Encryption.UNSUPPORTED
+                                }
                             }
+                            // Same key, new IV: IV rotation. The new IV
+                            // governs the segments that follow it; earlier
+                            // segments keep theirs (D07). An absent IV
+                            // means "derive from the sequence number", so
+                            // it clears the in-force IV.
+                            currentIv = a["IV"]
                         }
                     }
                     !line.startsWith("#") -> {
-                        resolveUrl(base, line)?.let { segments += HlsSegment(it, pendingDuration) }
+                        resolveUrl(base, line, inheritQuery = true)?.let {
+                            segments += HlsSegment(it, pendingDuration)
+                            segmentIvs += currentIv
+                        }
                         pendingDuration = 0.0
                     }
                 }
             }
+            // The playlist-level IV is the first segment's IV (the one the
+            // original single-IV code kept); per-segment values govern in
+            // the downloader via segmentIvs.
+            val firstIv = segmentIvs.firstOrNull()
             if (encryption == Encryption.AES_128 && keyUrl == null) encryption = Encryption.UNSUPPORTED
-            return Media(segments, init, encryption, keyUrl, iv, sequence, ended, byteRanges, keyChanges)
-        }
-
-        private fun methodName(e: Encryption) = when (e) {
-            Encryption.NONE -> "NONE"
-            Encryption.AES_128 -> "AES-128"
-            Encryption.UNSUPPORTED -> "SAMPLE-AES"
+            return Media(segments, init, encryption, keyUrl, firstIv, sequence, ended, byteRanges, keyChanges, segmentIvs, initChanges)
         }
     }
 }

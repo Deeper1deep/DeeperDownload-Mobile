@@ -34,6 +34,11 @@ class DownloadService : Service() {
         val engine = (application as DeeperApp).engine
         promoteToForeground()
         if (intent?.action == ACTION_PAUSE_ALL) engine.pauseAll()
+        // D32: the failed notification's Retry action re-queues one item.
+        if (intent?.action == ACTION_RETRY_ONE) {
+            val id = intent.getLongExtra(EXTRA_DOWNLOAD_ID, -1L)
+            if (id >= 0) engine.retry(listOf(id))
+        }
         if (watcher == null) {
             acquireWakeLock()
             watcher = scope.launch {
@@ -92,6 +97,10 @@ class DownloadService : Service() {
 
     companion object {
         const val ACTION_PAUSE_ALL = "com.deeper.download.action.PAUSE_ALL"
+
+        /** Re-queues one failed download; the id travels in [EXTRA_DOWNLOAD_ID] (D32). */
+        const val ACTION_RETRY_ONE = "com.deeper.download.action.RETRY_ONE"
+        const val EXTRA_DOWNLOAD_ID = "com.deeper.download.extra.DOWNLOAD_ID"
         private const val WAKE_LOCK_TIMEOUT_MS = 6L * 60 * 60 * 1000
 
         /** Starts the service; if Android refuses a background start, downloads still run while the app is alive. */

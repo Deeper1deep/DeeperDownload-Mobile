@@ -3,6 +3,7 @@ package com.deeper.download.browser
 import com.deeper.download.core.FileNames
 import com.deeper.download.core.ImageSizes
 import com.deeper.download.core.PlaylistSiblings
+import com.deeper.download.core.YoutubeUrls
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -26,14 +27,15 @@ object MediaClassifier {
     private val VIDEO = setOf("mp4", "m4v", "webm", "mkv", "mov", "avi", "3gp", "flv")
     private val AUDIO = setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "weba")
     private val IMAGE = setOf("jpg", "jpeg", "png", "gif", "webp", "avif", "bmp")
-    private val STREAM = setOf("m3u8")
+    /** DASH manifests are streams, not segments (D11): the sheet routes them to `resolveStream`, which reports them as unsupported — DASH downloading is out of scope. */
+    private val STREAM = setOf("m3u8", "mpd")
     private val FILE = setOf(
         "zip", "rar", "7z", "tar", "gz", "apk", "pdf", "epub", "iso", "torrent",
         "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "txt",
     )
 
-    /** Pieces of a stream. They are never offered one by one. */
-    private val SEGMENT_EXT = setOf("ts", "m4s", "cmfv", "cmfa", "mpd")
+    /** Pieces of a stream. They are never offered one by one. (`mpd` is not here: a DASH manifest is a stream, see [STREAM].) */
+    private val SEGMENT_EXT = setOf("ts", "m4s", "cmfv", "cmfa")
     private val SEGMENT_NAME = Regex("""(^|[-_./])(seg|segment|chunk|frag|fragment)[-_]?\d+""", RegexOption.IGNORE_CASE)
 
     fun extensionOf(url: String): String =
@@ -74,13 +76,19 @@ object MediaClassifier {
 
     fun isImageAddress(url: String): Boolean = extensionOf(url) in IMAGE
 
-    /** Some video hosts put the type in the address: `...?mime=video%2Fmp4`. */
+    /**
+     * Some video hosts put the type in the address: `...?mime=video%2Fmp4`.
+     * The key match is case-insensitive (D12) and only the first matching
+     * pair is honoured, as before. No other query key is guessed from:
+     * an address with an opaque path and no extension stays unclassified
+     * until a probe reclassifies it from the response.
+     */
     private fun mimeParam(url: String): String? {
         val query = url.substringAfter('?', "").substringBefore('#')
         if (query.isEmpty()) return null
         for (pair in query.split('&')) {
             val key = pair.substringBefore('=')
-            if (key == "mime" || key == "mimetype") {
+            if (key.equals("mime", ignoreCase = true) || key.equals("mimetype", ignoreCase = true)) {
                 return runCatching { java.net.URLDecoder.decode(pair.substringAfter('=', ""), "UTF-8") }.getOrNull()
             }
         }
@@ -95,10 +103,16 @@ object PageScan {
     /** Smallest picture worth listing; smaller ones are icons and tracking dots. */
     const val MIN_IMAGE_SIDE = 200
 
-    /** Run inside the page. Returns a JSON string with a list of `{u, s, w, h}`; s is video, audio, img, link, cover or meta. */
+    /**
+     * Run inside the page. Returns a JSON string with a list of `{u, s, w, h}`; s is video, audio, img, link, cover or meta.
+     * Only attribute reads: the script never executes page-supplied code. A `blob:` playback address is never
+     * reported as a download address (D10) — it becomes a `blob` marker with an empty address instead, so the
+     * sheet can say the video plays in the page player rather than showing nothing at all. An `https:`
+     * `<source>` next to a blob `currentSrc` is still listed, as before.
+     */
     const val SCRIPT = """(function(){var r=[];
 function add(u,s,w,h){if(u&&/^https?:/i.test(u))r.push({u:u,s:s,w:w|0,h:h|0})}
-document.querySelectorAll('video').forEach(function(e){add(e.currentSrc||e.src,'video',e.videoWidth,e.videoHeight);
+document.querySelectorAll('video').forEach(function(e){var s=e.currentSrc||e.src;if(s&&/^blob:/i.test(s))r.push({u:'',s:'blob',w:0,h:0});else add(s,'video',e.videoWidth,e.videoHeight);
 e.querySelectorAll('source').forEach(function(x){add(x.src,'video',e.videoWidth,e.videoHeight)})});
 document.querySelectorAll('audio').forEach(function(e){add(e.currentSrc||e.src,'audio',0,0);
 e.querySelectorAll('source').forEach(function(x){add(x.src,'audio',0,0)})});
@@ -117,7 +131,13 @@ return JSON.stringify(r)})()"""
             (0 until arr.length()).mapNotNull { i ->
                 val o: JSONObject = arr.optJSONObject(i) ?: return@mapNotNull null
                 val u = o.optString("u")
-                if (u.isEmpty()) null else PageMedia(u, o.optString("s"), o.optInt("w"), o.optInt("h"))
+                // The `blob` marker carries no address by design (D10); it is kept so the collector can record
+                // that a page player is playing something with no direct address.
+                if (u.isEmpty()) {
+                    if (o.optString("s") == "blob") PageMedia("", "blob", 0, 0) else null
+                } else {
+                    PageMedia(u, o.optString("s"), o.optInt("w"), o.optInt("h"))
+                }
             }
         } catch (e: Exception) {
             emptyList()
@@ -128,15 +148,28 @@ return JSON.stringify(r)})()"""
 /** Chooses what to show from everything detected. Pure, so it is tested without a phone. */
 object MediaPicker {
     fun pick(items: List<DetectedMedia>): List<DetectedMedia> {
+        // A YouTube video entry is the page's own video: it is always the
+        // main entry and is never dropped in favour of a captured request
+        // or playlist address, whatever arrived first.
+        val youTube = items.firstOrNull {
+            YoutubeUrls.isYouTubeVideoUrl(it.url) && (it.kind == MediaKind.VIDEO || it.kind == MediaKind.STREAM)
+        }
         val videoLike = items.filter { (it.kind == MediaKind.STREAM || it.kind == MediaKind.VIDEO) && it.source != MediaSource.LINK }
         val shown: List<DetectedMedia> = if (videoLike.isNotEmpty()) {
             // The player's own video wins; a stream beats a plain file; otherwise the biggest picture.
-            val main = videoLike.withIndex().maxWith(
+            val main = youTube ?: videoLike.withIndex().maxWith(
                 compareBy<IndexedValue<DetectedMedia>> { (if (it.value.source == MediaSource.PLAYER) 2 else 0) + (if (it.value.kind == MediaKind.STREAM) 1 else 0) }
                     .thenBy { it.value.height }
                     .thenByDescending { it.index },
             ).value
-            listOf(main) + items.filter { it !== main && it.kind != MediaKind.IMAGE && (it.source == MediaSource.LINK || it.kind == MediaKind.FILE) }
+            // A REQUEST audio entry is its own row next to the main video (D38): a podcast episode or separate
+            // audio file the page also offers must not be picked away by the video. Images stay suppressed
+            // whenever a video/stream exists (pinned behaviour).
+            listOf(main) + items.filter {
+                it !== main && it.url != main.url && it.kind != MediaKind.IMAGE &&
+                    (it.source == MediaSource.LINK || it.kind == MediaKind.FILE ||
+                        (it.kind == MediaKind.AUDIO && it.source == MediaSource.REQUEST))
+            }
         } else {
             items.filter { it.kind != MediaKind.IMAGE }
         }
@@ -157,6 +190,14 @@ class MediaCollector(private val max: Int = 40) {
     private val found = LinkedHashMap<String, DetectedMedia>()
     private val hidden = HashSet<String>()
 
+    /**
+     * True when the page scan saw a `<video>` playing from a `blob:` address with no direct address
+     * to offer (D10). The sheet shows its distinct "playing in the page player" state for this
+     * instead of an empty list. Reset by [clear], together with the entries.
+     */
+    var hasBlobOnlyPlayer: Boolean = false
+        private set
+
     /** Everything found, minus what is hidden: by quality playlists read from a master, or by sitting next to a master. */
     val items: List<DetectedMedia>
         get() {
@@ -170,6 +211,7 @@ class MediaCollector(private val max: Int = 40) {
     fun clear() {
         found.clear()
         hidden.clear()
+        hasBlobOnlyPlayer = false
     }
 
     /** A request the page made. Returns true when the list changed. */
@@ -178,10 +220,26 @@ class MediaCollector(private val max: Int = 40) {
         return put(DetectedMedia(url, kind, labelFor(url, null)))
     }
 
+    /**
+     * An entry the app itself worked out (a YouTube video page, whose
+     * streams no request or page scan can see). Returns true when the list changed.
+     */
+    fun addDetected(media: DetectedMedia): Boolean = put(media)
+
     /** Things found inside the page. Returns true when the list changed. */
     fun addPage(items: List<PageMedia>, pageTitle: String?): Boolean {
         var changed = false
         for (m in items) {
+            // A `blob:` playback address (or the scan's `blob` marker) is never an entry: blob URLs
+            // must never reach a download attempt (D10). It only records that the page player is
+            // playing something with no direct address.
+            if (m.source == "blob" || m.url.startsWith("blob:", ignoreCase = true)) {
+                if (!hasBlobOnlyPlayer) {
+                    hasBlobOnlyPlayer = true
+                    changed = true
+                }
+                continue
+            }
             val detected = fromPage(m, pageTitle) ?: continue
             if (put(detected)) changed = true
         }
@@ -194,6 +252,8 @@ class MediaCollector(private val max: Int = 40) {
     }
 
     private fun fromPage(m: PageMedia, pageTitle: String?): DetectedMedia? {
+        // Defence in depth for D10: only http(s) addresses ever become entries, whatever a scan reports.
+        if (!m.url.startsWith("http://") && !m.url.startsWith("https://")) return null
         if (MediaClassifier.isSegment(m.url)) return null
         val fromAddress = MediaClassifier.fromRequest(m.url)
         return when (m.source) {
@@ -216,16 +276,36 @@ class MediaCollector(private val max: Int = 40) {
         val existing = found[key]
         if (existing != null) {
             val source = if (media.source.rank > existing.source.rank) media.source else existing.source
-            // Prefer the entry that knows its size.
-            if (existing.height == 0 && media.height > 0) {
-                found[key] = media.copy(label = existing.label, source = source)
-                return true
+            val kind = if (media.source.rank >= existing.source.rank) media.kind else existing.kind
+            // The label follows the title, not the first offer: the first
+            // offer of a YouTube page often arrives before the page title
+            // exists, labelled with the bare host (`m.youtube.com`). A
+            // later offer carrying a real title replaces that host label,
+            // so the row name, the filename editor and the saved file can
+            // agree on the title. A host label never replaces a real one.
+            val hostLabel = media.url.substringAfter("://").substringBefore('/')
+            val label = when {
+                existing.label == hostLabel && media.label != hostLabel -> media.label
+                else -> existing.label
             }
-            if (source != existing.source) {
-                found[key] = existing.copy(source = source)
-                return true
+            // Last-wins for the same file (D13): a page that re-issues the same path with a new
+            // signed token replaces the stale address, so the sheet resolves the fresh URL.
+            // The query-stripped key is only the display-dedup key, never the reason to keep
+            // an expired address. A replaced entry moves to the end: it was seen most recently.
+            val urlChanged = media.url != existing.url
+            val height = if (media.height > 0) media.height else existing.height
+            val width = if (media.width > 0) media.width else existing.width
+            if (!urlChanged && source == existing.source && kind == existing.kind &&
+                height == existing.height && width == existing.width && label == existing.label
+            ) {
+                return false
             }
-            return false
+            val merged = existing.copy(url = media.url, kind = kind, source = source, height = height, width = width, label = label)
+            if (urlChanged) {
+                found.remove(key)
+            }
+            found[key] = merged
+            return true
         }
         if (found.size >= max) return false
         found[key] = media
