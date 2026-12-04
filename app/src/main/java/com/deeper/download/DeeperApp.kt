@@ -18,6 +18,7 @@ import com.deeper.download.platform.DownloadService
 import com.deeper.download.platform.FileSaver
 import com.deeper.download.platform.NetworkMonitor
 import com.deeper.download.platform.Notifier
+import com.deeper.download.platform.ScheduleAlarm
 import com.deeper.download.platform.SettingsRepository
 import com.deeper.download.platform.ThemeMode
 import java.io.File
@@ -77,6 +78,7 @@ class DeeperApp : Application() {
             metaDir = partDir,
             startService = { DownloadService.start(this) },
             headersFor = { item: DownloadItem -> RequestHeaders.build(item.referer, webUserAgent) },
+            wake = ScheduleAlarm(this)::arm,
             client = httpClient,
         )
         // Torrents: the engine is cheap to build (the native library loads
