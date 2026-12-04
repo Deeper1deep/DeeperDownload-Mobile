@@ -506,4 +506,5 @@
     <string name="verify_running">جارٍ التحقق…</string>
     <string name="verify_waiting">بانتظار التحقق</string>
     <string name="torrent_up_speed">الرفع</string>
+    <string name="media_preview_unavailable">تعذّرت المعاينة لهذا الملف.</string>
 </resources>
