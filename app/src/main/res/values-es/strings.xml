@@ -505,4 +505,5 @@
     <string name="verify_running">Verificando…</string>
     <string name="verify_waiting">Esperando verificación</string>
     <string name="torrent_up_speed">Subida</string>
+    <string name="media_preview_unavailable">La vista previa no está disponible para este archivo.</string>
 </resources>
