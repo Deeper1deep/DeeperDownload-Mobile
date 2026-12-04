@@ -168,7 +168,7 @@ object YouTubeFormats {
             if (seenKeys.add(key)) deduped += option else reject(YouTubeRejectionReason.DUPLICATE)
         }
         val hasCombined = deduped.any { !it.isVideoOnly && !it.isAudioOnly }
-        val hls = validatedHlsUrl(video.hlsUrl, reject)
+        val hls = validatedHlsUrl(video.hlsUrl, ::reject)
         return YouTubePresentation(
             options = deduped,
             rejectedByCategory = rejected,
