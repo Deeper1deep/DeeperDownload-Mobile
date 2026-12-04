@@ -3,7 +3,9 @@ package com.deeper.download.platform
 import android.os.SystemClock
 import com.deeper.download.core.HOLD_REASON_WIFI_ONLY
 import com.deeper.download.core.RateLimiter
+import com.deeper.download.core.ScheduleVerdict
 import com.deeper.download.core.SpeedMeter
+import com.deeper.download.core.evaluateSchedule
 import com.deeper.download.core.renamedFileName
 import com.deeper.download.core.wifiHoldApplies
 import com.deeper.download.engine.Candidate
@@ -36,6 +38,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
+import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -53,6 +56,8 @@ class DownloadEngine(
     private val startService: () -> Unit,
     /** Extra request headers for a download (cookies, referer), read each time a download starts. */
     private val headersFor: (DownloadItem) -> Map<String, String> = { emptyMap() },
+    /** Arms the one scheduler wake-up at an epoch-millisecond time, replacing any earlier one; null cancels it. */
+    private val wake: (Long?) -> Unit = {},
     client: OkHttpClient = Http.newClient(),
 ) {
     private class StorageException(cause: Throwable) : IOException(cause)
@@ -63,6 +68,14 @@ class DownloadEngine(
 
     private val _items = MutableStateFlow<List<DownloadItem>>(emptyList())
     val items: StateFlow<List<DownloadItem>> = _items.asStateFlow()
+
+    private val _clockWaiting = MutableStateFlow(false)
+
+    /** True while queued downloads wait only for the schedule window to open. */
+    val clockWaiting: StateFlow<Boolean> = _clockWaiting.asStateFlow()
+
+    /** The wake-up currently armed through [wake]. Guarded by `this` (only [pump] touches it). */
+    private var wakeAt: Long? = null
 
     private val _speedHistory = MutableStateFlow<List<Long>>(emptyList())
 
@@ -201,6 +214,9 @@ class DownloadEngine(
         itemLimiters[id]?.bytesPerSecond = bytesPerSecond
     }
 
+    /** Re-runs the start decision, e.g. when the schedule's wake-up fires or the phone has booted. */
+    fun recheckSchedule() = pump()
+
     fun get(id: Long): DownloadItem? = _items.value.firstOrNull { it.id == id }
 
     /**
@@ -251,13 +267,30 @@ class DownloadEngine(
             }
             return
         }
-        val max = settings.settings.value.maxConcurrent
         val queued = _items.value.filter { it.status == DownloadStatus.QUEUED }.sortedBy { it.createdAt }
+        // The global schedule: outside its window queued items simply stay queued, and a wake-up is armed for the next start.
+        val verdict = if (queued.isEmpty()) ScheduleVerdict.Run else scheduleVerdict()
+        _clockWaiting.value = verdict is ScheduleVerdict.WaitForClock
+        val wakeTime = (verdict as? ScheduleVerdict.WaitForClock)?.at
+        if (wakeTime != wakeAt) {
+            wakeAt = wakeTime
+            wake(wakeTime)
+        }
+        if (verdict !is ScheduleVerdict.Run) return
+        val max = settings.settings.value.maxConcurrent
         for (item in queued) {
             if (max != 0 && jobs.size >= max) break
             if (jobs.containsKey(item.id)) continue
             launchJob(item)
         }
+    }
+
+    private fun scheduleVerdict(): ScheduleVerdict {
+        val s = settings.settings.value
+        val link = network.linkState.value
+        val now = System.currentTimeMillis()
+        val offsetMinutes = TimeZone.getDefault().getOffset(now) / 60_000
+        return evaluateSchedule(s.schedule, s.wifiOnly, now, offsetMinutes, onWifi = link.onWifi && !link.metered)
     }
 
     private fun launchJob(item: DownloadItem) {
