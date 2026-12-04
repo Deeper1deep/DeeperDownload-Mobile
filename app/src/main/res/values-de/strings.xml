@@ -535,4 +535,25 @@
     <string name="engine_yes">Ja</string>
     <string name="engine_no">Nein</string>
     <string name="engine_unknown">Unbekannt</string>
+    <string name="error_dns">Die Serveradresse konnte nicht erreicht werden. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="error_http_refused">Der Server hat die Anfrage abgelehnt (Code %1$d) – der Link muss eventuell auf der Browserseite aktualisiert werden oder du musst dich anmelden</string>
+    <string name="error_sign_in_required">Für diese Datei ist eine Anmeldung nötig – melde dich im Browser an und versuche es erneut</string>
+    <string name="error_third_party_cookies_hint">Das Blockieren von Drittanbieter-Cookies könnte die Ursache sein – deaktiviere es in den Einstellungen und versuche es erneut</string>
+    <string name="error_timeout">Zeitüberschreitung bei der Verbindung zum Server. Versuche es erneut.</string>
+    <string name="error_tls">Keine sichere Verbindung zum Server möglich. Prüfe Datum, Uhrzeit und Netzwerk und versuche es erneut.</string>
+    <string name="filename_corrected">Wird gespeichert als: %1$s</string>
+    <string name="media_dash_unsupported">Dies ist ein DASH-Stream, dessen Download noch nicht unterstützt wird.</string>
+    <string name="media_empty_player">Das Video wird im Player der Seite abgespielt und hat keine direkte Download-Adresse.</string>
+    <string name="media_filename_edit">Dateinamen bearbeiten</string>
+    <string name="media_filename_hint">Dateiname vor dem Download</string>
+    <string name="media_incognito_shared_cookies">Downloads aus einem Inkognito-Tab verwenden den gemeinsamen Cookie-Speicher der App.</string>
+    <string name="media_needs_separate_audio">Jede verfügbare Qualität benötigt eine separate Audiospur und kann daher noch nicht als vollständige Datei gespeichert werden.</string>
+    <string name="media_preview_error">Vorschau fehlgeschlagen (Fehlercode %1$d, %2$d).</string>
+    <string name="media_reason_playlist_too_large">Playlist zu groß</string>
+    <string name="media_subtitles_unsupported">Dieser Stream enthält Untertitel, die noch nicht als separate Datei heruntergeladen werden.</string>
+    <string name="notif_failed_body">%1$s: %2$s</string>
+    <string name="rename_keeps_extension">Die Endung .%1$s wird beibehalten</string>
+    <string name="rename_title">Datei umbenennen</string>
+    <string name="snack_rename_failed">Die Datei konnte nicht umbenannt werden</string>
+    <string name="snack_renamed">Umbenannt</string>
 </resources>
