@@ -168,7 +168,8 @@ class RequestContextInterceptor(
             tag: RequestContext,
             hopUrl: String,
         ): String? {
-            val webView = runCatching { cookieSource?.cookiesFor(hopUrl) }.getOrNull()
+            // A private-tab request never gets the normal profile's cookies.
+            val webView = if (tag.incognito) null else runCatching { cookieSource?.cookiesFor(hopUrl) }.getOrNull()
             val scoped = runCatching { tag.scopedCookies?.cookiesFor(hopUrl) }.getOrNull()
             return mergeCookieHeaders(webView, scoped)
         }
