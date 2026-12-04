@@ -8,18 +8,40 @@ import org.junit.Test
 class BrowserControllerLogicTest {
     @Test
     fun pageDocumentKeyIgnoresFragmentsOnly() {
-        // D14: a fragment change is the same document; a query change is a different one.
+        // D14: a fragment change is the same document. For a YouTube
+        // watch page the document is the video itself: consent and
+        // tracking redirects re-issue the same video under different
+        // queries, and treating each hop as a new document wipes the
+        // extracted entry before the sheet sees it. A different video
+        // id is still a different document, and non-YouTube pages keep
+        // the previous rule (a query change is a different document).
         assertEquals(
-            "https://www.youtube.com/watch?v=A",
+            "youtube:A",
             pageDocumentKey("https://www.youtube.com/watch?v=A#t=10"),
         )
         assertEquals(
-            "https://www.youtube.com/watch?v=A",
+            "youtube:A",
             pageDocumentKey("https://www.youtube.com/watch?v=A"),
         )
         assertEquals(
-            "https://www.youtube.com/watch?v=B",
+            "youtube:A",
+            pageDocumentKey("https://m.youtube.com/watch?v=A&si=abc&pp=xyz"),
+        )
+        assertEquals(
+            "youtube:B",
             pageDocumentKey("https://www.youtube.com/watch?v=B"),
+        )
+        assertEquals(
+            "https://example.com/page?x=1",
+            pageDocumentKey("https://example.com/page?x=1"),
+        )
+        assertEquals(
+            "https://example.com/page?x=2",
+            pageDocumentKey("https://example.com/page?x=2"),
+        )
+        assertEquals(
+            "https://example.com/page?x=1",
+            pageDocumentKey("https://example.com/page?x=1#frag"),
         )
     }
 
