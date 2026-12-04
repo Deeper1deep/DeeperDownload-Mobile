@@ -508,4 +508,25 @@
     <string name="verify_waiting">En attente de vérification</string>
     <string name="torrent_up_speed">Envoi</string>
     <string name="media_preview_unavailable">L\'aperçu n\'est pas disponible pour ce fichier.</string>
+    <string name="error_dns">Impossible d’accéder à l’adresse du serveur. Vérifiez votre connexion, puis réessayez.</string>
+    <string name="error_http_refused">Le serveur a refusé la requête (code %1$d) : le lien doit peut-être être actualisé depuis la page du navigateur, ou vous devez vous connecter</string>
+    <string name="error_sign_in_required">Ce fichier nécessite une connexion : connectez-vous dans le navigateur, puis réessayez</string>
+    <string name="error_third_party_cookies_hint">Le blocage des cookies tiers peut en être la cause : essayez de le désactiver dans les paramètres, puis réessayez</string>
+    <string name="error_timeout">La connexion au serveur a expiré. Réessayez.</string>
+    <string name="error_tls">Impossible d’établir une connexion sécurisée avec le serveur. Vérifiez la date, l’heure et le réseau, puis réessayez.</string>
+    <string name="filename_corrected">Sera enregistré sous : %1$s</string>
+    <string name="media_dash_unsupported">Ceci est un flux DASH, dont le téléchargement n’est pas encore pris en charge.</string>
+    <string name="media_empty_player">La vidéo est lue dans le lecteur de la page et n’a pas d’adresse directe à télécharger.</string>
+    <string name="media_filename_edit">Modifier le nom du fichier</string>
+    <string name="media_filename_hint">Nom du fichier avant le téléchargement</string>
+    <string name="media_incognito_shared_cookies">Les téléchargements depuis un onglet privé utilisent le stockage de cookies partagé de l’application.</string>
+    <string name="media_needs_separate_audio">Chaque qualité disponible nécessite une piste audio séparée et ne peut donc pas encore être enregistrée comme un fichier complet.</string>
+    <string name="media_preview_error">Échec de l’aperçu (code d’erreur %1$d, %2$d).</string>
+    <string name="media_reason_playlist_too_large">playlist trop volumineuse</string>
+    <string name="media_subtitles_unsupported">Ce flux comprend des sous-titres, qui ne sont pas encore téléchargés comme un fichier séparé.</string>
+    <string name="notif_failed_body">%1$s: %2$s</string>
+    <string name="rename_keeps_extension">L’extension .%1$s sera conservée</string>
+    <string name="rename_title">Renommer le fichier</string>
+    <string name="snack_rename_failed">Impossible de renommer le fichier</string>
+    <string name="snack_renamed">Renommé</string>
 </resources>
