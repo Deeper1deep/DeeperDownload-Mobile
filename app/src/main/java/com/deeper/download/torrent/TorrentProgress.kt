@@ -37,8 +37,18 @@ data class TorrentLive(
     val downloadRate: Long,
     val peers: Int,
     val seeds: Int,
+    /** Payload bytes sent to peers in total. The library keeps it in the resume data, so it survives a restart. */
+    val uploadedBytes: Long = 0,
+    /** Payload bytes received from peers in total. Kept across restarts like [uploadedBytes]. */
+    val downloadedBytes: Long = 0,
 ) {
     val remainingBytes: Long get() = (wantedBytes - wantedDoneBytes).coerceAtLeast(0)
+
+    /** True while the download is complete and the torrent is running, so it is uploading to others. */
+    val seeding: Boolean get() = state.isDownloadComplete && !paused && !hasError
+
+    /** Uploaded divided by downloaded, see [TorrentProgress.shareRatio]. */
+    val ratio: Double get() = TorrentProgress.shareRatio(uploadedBytes, downloadedBytes, wantedBytes)
 }
 
 /** Pure rules that turn library readings into what the app stores and shows. */
@@ -49,17 +59,24 @@ object TorrentProgress {
     /** Progress is written to disk at most this often while only the byte count changes. */
     const val SAVE_INTERVAL_MS = 5_000L
 
+    /** A finished torrent keeps seeding until uploaded / downloaded reaches this, then it is exported. */
+    const val SEED_RATIO = 1.0
+
     /**
      * The phase a record should be in after [live] was read.
      *
      * EXPORTING and COMPLETED are never left by a reading: only the exporter moves a record on
-     * from them. A finished download wins over "paused", so a torrent that is already complete
-     * is still exported.
+     * from them. A finished download keeps its phase (DOWNLOADING, or PAUSED when it is paused)
+     * while it seeds, and moves to EXPORTING once its [shareRatio] reaches [SEED_RATIO]. Seeding
+     * is read from [TorrentLive.seeding] and [TorrentLive.ratio].
      */
     fun phaseFor(current: TorrentPhase, live: TorrentLive): TorrentPhase {
         if (current == TorrentPhase.COMPLETED || current == TorrentPhase.EXPORTING) return current
         if (live.hasError) return TorrentPhase.ERROR
-        if (live.state.isDownloadComplete) return TorrentPhase.EXPORTING
+        if (live.state.isDownloadComplete) {
+            if (live.ratio >= SEED_RATIO) return TorrentPhase.EXPORTING
+            return if (live.paused) current else TorrentPhase.DOWNLOADING
+        }
         if (live.paused) return TorrentPhase.PAUSED
         return when (live.state) {
             EngineState.DOWNLOADING_METADATA -> TorrentPhase.FETCHING_METADATA
@@ -68,6 +85,17 @@ object TorrentProgress {
             EngineState.DOWNLOADING -> TorrentPhase.DOWNLOADING
             else -> current
         }
+    }
+
+    /**
+     * Uploaded divided by downloaded. When nothing was downloaded (the files were already complete
+     * or the counters were lost) the torrent's size stands in for it, so the ratio is never infinite.
+     * Zero when neither is known.
+     */
+    fun shareRatio(uploadedBytes: Long, downloadedBytes: Long, totalBytes: Long): Double {
+        val base = if (downloadedBytes > 0) downloadedBytes else totalBytes
+        if (base <= 0) return 0.0
+        return uploadedBytes.coerceAtLeast(0).toDouble() / base
     }
 
     /** Seconds left, 0 when nothing is left, or null when it cannot be told (no speed, or absurdly long). */
