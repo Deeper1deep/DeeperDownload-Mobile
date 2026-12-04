@@ -17,8 +17,46 @@ data class DownloadEvent(val time: Long, val code: String, val arg: String? = nu
         const val COMPLETED = "completed"
         const val WIFI_HOLD = "wifi_hold"
         const val SAVE_FOLDER_FALLBACK = "save_folder_fallback"
+        /** The engine swapped in a refreshed URL after a 403/410 and retried once (D24). */
+        const val REFRESHED = "refreshed"
     }
 }
+
+/**
+ * Why a download failed, in diagnostic form (D23): which stage of the
+ * fetch failed and on which host. Only the host is kept — never the full
+ * URL (it may carry signed query params), never a cookie value, never a
+ * token. Transient: it lives on the in-memory item only and is never
+ * written to [DownloadStore].
+ */
+data class DownloadDiagnostics(
+    /** Which fetch failed: `master`, `variant`, `key`, `init`, `segment`, `probe`, `chunk`, or `file`. */
+    val stage: String?,
+    /** The host that answered (or failed), without scheme, path, or query. */
+    val host: String?,
+    val httpCode: Int? = null,
+    /** True when the URL was refreshed once after a 403/410 before this failure was recorded. */
+    val refreshed: Boolean = false,
+    /**
+     * True when this 403/401 failure was recorded while third-party-cookie blocking was on (D18):
+     * the CDN auth cookie may never have been stored. A fact about the setting at failure time
+     * only — never a cookie value, never the URL.
+     */
+    val thirdPartyCookiesBlocked: Boolean = false,
+) {
+    /** The redaction-safe one-line form for the diagnostics log: host and stage only. */
+    fun describe(): String = listOfNotNull(
+        stage?.let { "stage=$it" },
+        host?.let { "host=$it" },
+        httpCode?.let { "code=$it" },
+        if (refreshed) "refreshed" else null,
+        if (thirdPartyCookiesBlocked) "third-party-cookies-blocked" else null,
+    ).joinToString(" ")
+}
+
+/** The host of [url], or null when it is not a parseable URL. Used only to fill [DownloadDiagnostics.host]. */
+internal fun hostOfUrl(url: String?): String? =
+    runCatching { java.net.URI(url).host }.getOrNull()?.takeIf { it.isNotEmpty() }
 
 data class DownloadItem(
     val id: Long,
@@ -55,6 +93,8 @@ data class DownloadItem(
     val activeConnections: Int = 0,
     /** Why a setting holds this download back (e.g. `wifi_only` while waiting for Wi-Fi), or null. */
     val holdReason: String? = null,
+    /** Diagnostic metadata about the last failure (stage + host only). Transient: never saved to disk. */
+    val diagnostics: DownloadDiagnostics? = null,
 ) {
     val progress: Float
         get() = if (totalBytes > 0) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f

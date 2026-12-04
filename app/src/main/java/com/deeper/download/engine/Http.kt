@@ -1,6 +1,9 @@
 package com.deeper.download.engine
 
+import android.webkit.CookieManager
+import com.deeper.download.core.CookieSource
 import com.deeper.download.core.RateLimiter
+import com.deeper.download.core.RequestContextProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -30,10 +33,35 @@ object Http {
         "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
 
     /**
+     * The browser's cookies, read from the WebView store for one URL at a
+     * time. `CookieManager` applies domain/path/expiry/`Secure` scoping
+     * itself; a failure yields no cookies rather than a crash, as before.
+     * The value is only ever handed to the interceptor, which sets it as
+     * that hop's `Cookie` header over HTTPS — it is never logged or stored.
+     */
+    class WebViewCookieSource : CookieSource {
+        override fun cookiesFor(url: String): String? =
+            runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
+    }
+
+    /**
      * HTTP/1.1 on purpose: with HTTP/2 every parallel request would share one TCP connection,
      * which defeats downloading one file over several connections.
+     *
+     * Request context (Referer/Origin/cookies) is applied by
+     * [RequestContextInterceptor] as a network interceptor, so it runs per
+     * redirect hop; User-Agent alone is also applied once per call by an
+     * application interceptor below, before OkHttp's BridgeInterceptor
+     * can fill in its own default. Callers with no [provider]/[cookieSource] (unit tests,
+     * and any code that has no browser session) get the fixed User-Agent
+     * fallback only and no cookies — production must pass both, via
+     * `DeeperApp`, so downloads never silently fall back to a client
+     * without the browser session.
      */
-    fun newClient(): OkHttpClient = OkHttpClient.Builder()
+    fun newClient(
+        provider: RequestContextProvider? = null,
+        cookieSource: CookieSource? = null,
+    ): OkHttpClient = OkHttpClient.Builder()
         .protocols(listOf(Protocol.HTTP_1_1))
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -42,15 +70,9 @@ object Http {
         .followRedirects(true)
         .followSslRedirects(true)
         .addInterceptor { chain ->
-            val request = chain.request()
-            chain.proceed(
-                if (request.header("User-Agent") == null) {
-                    request.newBuilder().header("User-Agent", USER_AGENT).build()
-                } else {
-                    request
-                },
-            )
+            chain.proceed(RequestContextInterceptor.applyUserAgent(chain.request(), provider?.current))
         }
+        .addNetworkInterceptor(RequestContextInterceptor(provider, cookieSource))
         .build()
 }
 
@@ -68,7 +90,15 @@ internal suspend fun <T> Call.executeCancellable(block: (Response) -> T): T = co
         }
     }
     try {
-        withContext(Io.dispatcher) { call.execute().use(block) }
+        withContext(Io.dispatcher) {
+            try {
+                call.execute().use(block)
+            } catch (e: java.io.IOException) {
+                // Cancelling the call closes the socket mid-read: that is a cancellation, not a network failure.
+                if (call.isCanceled()) throw CancellationException("cancelled").also { it.initCause(e) }
+                throw e
+            }
+        }
     } finally {
         watcher.cancel()
     }

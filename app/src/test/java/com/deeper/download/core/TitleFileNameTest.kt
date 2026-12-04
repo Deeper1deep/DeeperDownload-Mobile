@@ -52,4 +52,10 @@ class TitleFileNameTest {
         assertEquals("Title", titleFileName("Title", null, ""))
         assertEquals("Title.mp4", titleFileName("Title", null, ".mp4"))
     }
+
+    @Test
+    fun reservedDeviceTitleIsPrefixed() {
+        assertEquals("_CON.mp4", titleFileName("CON", null, "mp4"))
+        assertEquals("_CON 720p.mp4", titleFileName("CON", null, "mp4", qualifier = "720p"))
+    }
 }
