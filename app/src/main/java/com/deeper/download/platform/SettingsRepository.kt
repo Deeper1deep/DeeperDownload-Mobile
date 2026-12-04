@@ -3,7 +3,11 @@ package com.deeper.download.platform
 import android.content.Context
 import com.deeper.download.core.ChunkPlan
 import com.deeper.download.core.DEFAULT_ACCENT_ID
+import com.deeper.download.core.DownloadSchedule
+import com.deeper.download.core.ScheduleDay
 import com.deeper.download.core.isAccentId
+import com.deeper.download.core.scheduleDaysFromMask
+import com.deeper.download.core.scheduleDaysToMask
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +42,11 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     /** True once the system notification-permission prompt has been shown. */
     val notificationAsked: Boolean = false,
+    /**
+     * The global download schedule, or null for none (downloads may always start). Its own wifiOnly
+     * flag is not stored or used: the engine applies the app-wide [wifiOnly] setting instead.
+     */
+    val schedule: DownloadSchedule? = null,
 )
 
 /** Small key-value store for user choices. Nothing here ever leaves the device. */
@@ -65,7 +74,18 @@ class SettingsRepository(context: Context) {
         saveFolderUri = prefs.getString(K_SAVE_FOLDER, null) ?: "",
         onboardingDone = prefs.getBoolean(K_ONBOARDING_DONE, false),
         notificationAsked = prefs.getBoolean(K_NOTIFICATION_ASKED, false),
+        schedule = readSchedule(),
     )
+
+    private fun readSchedule(): DownloadSchedule? {
+        val start = prefs.getInt(K_SCHEDULE_START, -1)
+        if (start !in 0..1439) return null
+        return DownloadSchedule(
+            startMinutesOfDay = start,
+            endMinutesOfDay = prefs.getInt(K_SCHEDULE_END, -1).takeIf { it in 0..1439 },
+            days = scheduleDaysFromMask(prefs.getInt(K_SCHEDULE_DAYS, scheduleDaysToMask(ScheduleDay.entries.toSet()))),
+        )
+    }
 
     fun update(transform: (AppSettings) -> AppSettings) {
         val next = transform(state.value)
@@ -85,6 +105,9 @@ class SettingsRepository(context: Context) {
             .putString(K_SAVE_FOLDER, next.saveFolderUri)
             .putBoolean(K_ONBOARDING_DONE, next.onboardingDone)
             .putBoolean(K_NOTIFICATION_ASKED, next.notificationAsked)
+            .putInt(K_SCHEDULE_START, next.schedule?.startMinutesOfDay ?: -1)
+            .putInt(K_SCHEDULE_END, next.schedule?.endMinutesOfDay ?: -1)
+            .putInt(K_SCHEDULE_DAYS, scheduleDaysToMask(next.schedule?.days ?: ScheduleDay.entries.toSet()))
             .apply()
         state.value = next
     }
@@ -110,5 +133,8 @@ class SettingsRepository(context: Context) {
         private const val K_SAVE_FOLDER = "save_folder_uri"
         private const val K_ONBOARDING_DONE = "onboarding_done"
         private const val K_NOTIFICATION_ASKED = "notification_asked"
+        private const val K_SCHEDULE_START = "schedule_start"
+        private const val K_SCHEDULE_END = "schedule_end"
+        private const val K_SCHEDULE_DAYS = "schedule_days"
     }
 }
