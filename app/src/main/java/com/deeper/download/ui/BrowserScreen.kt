@@ -990,7 +990,9 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
                         }
                     }
                 }
-                Note(stringResource(R.string.media_stream_note), error = false)
+                // Direct files (YouTube) are saved as one file, not joined
+                // segments, so the TS note below does not apply to them.
+                if (!info.directFiles) Note(stringResource(R.string.media_stream_note), error = false)
             }
             else -> Unit
         }
