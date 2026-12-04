@@ -84,6 +84,11 @@
     <string name="error_http_404">The file is no longer on the server (404)</string>
     <string name="error_rate_limited">The server is busy or limiting requests (429). We tried several times — try again in a moment.</string>
     <string name="error_server_error" formatted="true">The server is having trouble (%1$d). We tried several times — try again later.</string>
+    <string name="error_sign_in_required">This file needs sign-in — sign in in the browser, then try again</string>
+    <string name="error_http_refused" formatted="true">The server refused the request (code %1$d) — the link may need to be refreshed from the browser page, or you may need to sign in</string>
+    <string name="error_tls">Could not connect securely to the server. Check the date, time and network, then try again.</string>
+    <string name="error_dns">Could not reach the server address. Check your connection, then try again.</string>
+    <string name="error_timeout">The connection to the server timed out. Try again.</string>
     <string name="error_network">The connection dropped. Check your network and retry.</string>
     <string name="error_storage">Not enough space or the file couldn’t be written. Free some space and retry.</string>
     <string name="error_unknown">Something unexpected stopped this download.</string>

@@ -2,7 +2,6 @@ package com.deeper.download.ui
 
 import com.deeper.download.core.RequestContext
 import com.deeper.download.engine.RequestContextInterceptor
-import com.deeper.download.engine.ScopedCookieStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -34,7 +33,10 @@ class BrowserViewModelTest {
         client =
             OkHttpClient
                 .Builder()
-                .addInterceptor(RequestContextInterceptor(ScopedCookieStore()))
+                // No provider snapshot or cookie source: the tag alone drives
+                // Referer/UA, as in the pure per-hop tests (the interceptor
+                // takes a provider and a cookie source, not a cookie store).
+                .addInterceptor(RequestContextInterceptor(null, null))
                 .build()
     }
 
