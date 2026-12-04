@@ -58,8 +58,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -441,11 +441,12 @@ private fun MediaSheet(info: PageMediaInfo, host: String?, vm: DownloadsViewMode
     val c = Deeper.colors
     val downloadable = info.items.filter { it.kind != MediaKind.STREAM }
     val streams = info.items.filter { it.kind == MediaKind.STREAM }
-    val probes by produceState<Map<String, MediaProbe>>(emptyMap(), downloadable) {
-        downloadable.forEach { m -> launch { value = value + (m.url to vm.probeMedia(m.url)) } }
+    val probes = remember(downloadable) { mutableStateMapOf<String, MediaProbe>() }
+    LaunchedEffect(downloadable) {
+        downloadable.forEach { m -> launch { probes[m.url] = vm.probeMedia(m.url) } }
     }
     var selected by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(probes) {
+    LaunchedEffect(probes.size) {
         if (selected == null) selected = downloadable.firstOrNull { probes[it.url] is MediaProbe.Ok }?.url
     }
     val chosen = (probes[selected] as? MediaProbe.Ok)?.candidate
