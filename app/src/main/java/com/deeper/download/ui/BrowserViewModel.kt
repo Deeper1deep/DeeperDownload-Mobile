@@ -11,8 +11,11 @@ import com.deeper.download.browser.MediaKind
 import com.deeper.download.core.BrowserTabState
 import com.deeper.download.core.Bookmark
 import com.deeper.download.core.FailReason
+import com.deeper.download.core.FileNames
 import com.deeper.download.core.HttpFailure
 import com.deeper.download.core.RequestHeaders
+import com.deeper.download.core.YouTubeFormats
+import com.deeper.download.core.YoutubeUrls
 import com.deeper.download.core.activeTabIndex
 import com.deeper.download.core.findFresherUrl
 import com.deeper.download.core.clampTextZoom
@@ -50,6 +53,7 @@ import com.deeper.download.engine.Candidate
 import com.deeper.download.engine.HlsPlaylist
 import com.deeper.download.engine.Io
 import com.deeper.download.engine.LinkAnalyzer
+import com.deeper.download.engine.NewPipeYouTubeSource
 import com.deeper.download.platform.BrowserMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -75,6 +79,10 @@ data class StreamVariant(
     /** Picture height and announced bitrate, kept so the sheet can label the quality with the shared rules in core. */
     val height: Int = 0,
     val bandwidth: Long = 0,
+    /** True when the address is a plain file (a YouTube stream), not an HLS playlist: it downloads as one file, not joined segments. */
+    val isDirectFile: Boolean = false,
+    /** The file's content type, for direct files only. */
+    val mimeType: String? = null,
 )
 
 /** What the app has learned about one detected item. */
@@ -82,7 +90,13 @@ sealed interface MediaInfo {
     data object Loading : MediaInfo
     data class Failed(val reason: FailReason? = null) : MediaInfo
     data class File(val candidate: Candidate) : MediaInfo
-    data class Stream(val variants: List<StreamVariant>, val durationSeconds: Double, val fragmented: Boolean) : MediaInfo
+    data class Stream(
+        val variants: List<StreamVariant>,
+        val durationSeconds: Double,
+        val fragmented: Boolean,
+        /** True when every variant is a direct file (YouTube): the sheet hides its "saved as joined TS" note. */
+        val directFiles: Boolean = false,
+    ) : MediaInfo
     data class StreamFailed(val reason: FailReason? = null) : MediaInfo
     data object StreamUnsupported : MediaInfo
 }
@@ -91,6 +105,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val deeper = app.deeperApp
     val protection = deeper.protection
     private val analyzer = LinkAnalyzer(deeper.httpClient)
+    private val youTube = NewPipeYouTubeSource(deeper.httpClient)
 
     private val _downloadLinks = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
@@ -409,7 +424,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun resolveSafely(media: DetectedMedia): MediaInfo = try {
-        if (media.kind == MediaKind.STREAM) resolveStream(media) else resolveFile(media)
+        if (YoutubeUrls.isYouTubeVideoUrl(media.url)) resolveYouTube(media)
+        else if (media.kind == MediaKind.STREAM) resolveStream(media) else resolveFile(media)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -452,6 +468,45 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun resolveFile(media: DetectedMedia): MediaInfo =
         MediaInfo.File(analyzer.analyze(media.url, headers()).candidates.first())
+
+    /**
+     * A YouTube video page: the extractor turns the page address into
+     * stream choices, reusing the same format picker as the add-link
+     * flow. Combined and sound-only streams download as plain files;
+     * picture-only streams are listed disabled (the sheet's existing
+     * separate-audio note) because the app has no merge yet. A live
+     * broadcast is unsupported, and an HLS playlist is offered only
+     * when no plain-file choice exists. Failures (age-restricted,
+     * private, sign-in) reach [resolveSafely] as exceptions and show
+     * as a failed row, like any other probe failure.
+     */
+    private suspend fun resolveYouTube(media: DetectedMedia): MediaInfo {
+        val video = withContext(Io.dispatcher) { youTube.fetch(media.url) }
+        if (video.isLive) return MediaInfo.StreamUnsupported
+        val options = YouTubeFormats.options(video)
+        val variants = options.map { option ->
+            StreamVariant(
+                url = option.url,
+                label = option.label,
+                estimatedBytes = option.estimatedBytes,
+                separateAudio = option.isVideoOnly,
+                height = option.height,
+                bandwidth = option.bitrate.toLong(),
+                isDirectFile = true,
+                mimeType = option.mimeType,
+            )
+        }.toMutableList()
+        if (variants.none { !it.separateAudio } && !video.hlsUrl.isNullOrBlank()) {
+            variants += StreamVariant(video.hlsUrl, "", -1, false)
+        }
+        if (variants.isEmpty()) return MediaInfo.Failed(FailReason(FailReason.Kind.OTHER))
+        return MediaInfo.Stream(
+            variants = variants,
+            durationSeconds = (video.durationSeconds.takeIf { it > 0 } ?: 0).toDouble(),
+            fragmented = false,
+            directFiles = variants.all { it.isDirectFile },
+        )
+    }
 
     private suspend fun fetchText(url: String): String = withContext(Io.dispatcher) {
         val request = Request.Builder().url(url).apply { headers().forEach { (k, v) -> header(k, v) } }.build()
@@ -514,6 +569,36 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             }
             is MediaInfo.Stream -> {
                 val chosen = variant ?: info.variants.firstOrNull() ?: return false
+                if (chosen.separateAudio) return false
+                if (chosen.isDirectFile) {
+                    // A YouTube stream: one plain file, saved under the page
+                    // title and its quality, with the page as Referer (the
+                    // engine adds the browser's cookies per address).
+                    val ext = FileNames.extensionForMime(chosen.mimeType)
+                        ?: if (chosen.mimeType?.contains("opus", ignoreCase = true) == true) "opus" else "mp4"
+                    val quality = chosen.label.ifBlank { qualityLabel(chosen.height, chosen.bandwidth) }
+                    deeper.engine.add(
+                        listOf(
+                            Candidate(
+                                url = chosen.url,
+                                fileName = titleFileName(
+                                    controller.title,
+                                    media.label,
+                                    ext,
+                                    qualifier = quality.ifBlank { null },
+                                    existingNames = takenNames,
+                                ),
+                                mimeType = chosen.mimeType,
+                                sizeBytes = chosen.estimatedBytes,
+                                announcesRanges = false,
+                                validator = null,
+                                isStream = false,
+                                referer = page,
+                            ),
+                        ),
+                    )
+                    return true
+                }
                 val quality = chosen.label.ifBlank { qualityLabel(chosen.height, chosen.bandwidth) }
                 val ext = if (info.fragmented) "mp4" else "ts"
                 deeper.engine.add(

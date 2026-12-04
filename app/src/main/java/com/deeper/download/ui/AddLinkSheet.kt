@@ -61,6 +61,8 @@ private fun analysisErrorText(failed: AddState.Failed): String = when (failed.ki
     AnalysisException.Kind.HTTP -> stringResource(R.string.analysis_http, failed.httpCode)
     AnalysisException.Kind.NO_MEDIA -> stringResource(R.string.analysis_no_media)
     AnalysisException.Kind.STREAM_ONLY -> stringResource(R.string.analysis_stream_only)
+    AnalysisException.Kind.UNAVAILABLE -> stringResource(R.string.analysis_unavailable)
+    AnalysisException.Kind.PLAYLIST -> stringResource(R.string.analysis_playlist)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

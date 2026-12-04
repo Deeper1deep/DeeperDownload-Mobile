@@ -115,6 +115,8 @@
     <string name="analysis_http" formatted="true">رفض الخادم الرابط (الرمز %1$d).</string>
     <string name="analysis_no_media">لم نجد ملفات قابلة للتنزيل في هذه الصفحة.</string>
     <string name="analysis_stream_only">هذه الصفحة تعرض بثًا مباشرًا فقط (m3u8/mpd) ولا يمكن تنزيله كملف واحد في هذه النسخة.</string>
+    <string name="analysis_unavailable">هذا الفيديو غير متاح للتنزيل دون تسجيل الدخول — قد يكون مقيّدًا بالعمر أو خاصًا أو مدفوعًا أو محظورًا في بلدك.</string>
+    <string name="analysis_playlist">قوائم تشغيل يوتيوب غير مدعومة بعد — الصق رابط فيديو واحد بدلًا منها.</string>
     <string name="cat_video">فيديو</string>
     <string name="cat_audio">صوت</string>
     <string name="cat_document">مستند</string>
