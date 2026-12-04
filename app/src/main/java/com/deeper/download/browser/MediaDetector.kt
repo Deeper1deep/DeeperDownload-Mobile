@@ -178,6 +178,12 @@ class MediaCollector(private val max: Int = 40) {
         return put(DetectedMedia(url, kind, labelFor(url, null)))
     }
 
+    /**
+     * An entry the app itself worked out (a YouTube video page, whose
+     * streams no request or page scan can see). Returns true when the list changed.
+     */
+    fun addDetected(media: DetectedMedia): Boolean = put(media)
+
     /** Things found inside the page. Returns true when the list changed. */
     fun addPage(items: List<PageMedia>, pageTitle: String?): Boolean {
         var changed = false

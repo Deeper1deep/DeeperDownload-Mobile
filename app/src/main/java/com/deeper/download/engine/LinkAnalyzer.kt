@@ -4,17 +4,23 @@ import com.deeper.download.core.FileCategories
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.FileNames
 import com.deeper.download.core.HtmlMedia
+import com.deeper.download.core.YouTubeDownloadOption
+import com.deeper.download.core.YouTubeFormats
+import com.deeper.download.core.YoutubeUrls
 import com.deeper.download.core.isValidLink
+import com.deeper.download.core.titleFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.charset.Charset
@@ -47,11 +53,21 @@ data class Analysis(
 
 class AnalysisException(val kind: Kind, val httpCode: Int = 0, cause: Throwable? = null) :
     Exception("${kind.name} $httpCode", cause) {
-    enum class Kind { INVALID_LINK, NETWORK, HTTP, NO_MEDIA, STREAM_ONLY }
+    /**
+     * [UNAVAILABLE] — the page exists but its video cannot be downloaded
+     * anonymously (age-restricted, private, paid, geo-blocked, or
+     * sign-in/bot-check). [PLAYLIST] — a YouTube playlist link, which the
+     * app does not expand yet.
+     */
+    enum class Kind { INVALID_LINK, NETWORK, HTTP, NO_MEDIA, STREAM_ONLY, UNAVAILABLE, PLAYLIST }
 }
 
 /** Looks at a link and works out which files can be downloaded from it. */
-class LinkAnalyzer(private val client: OkHttpClient) {
+class LinkAnalyzer(
+    private val client: OkHttpClient,
+    /** Replaced by a fake in tests; the default extracts YouTube links with NewPipe Extractor. */
+    private val youTube: YouTubeStreamSource = NewPipeYouTubeSource(client),
+) {
 
     private class Probe(
         val url: String,
@@ -69,6 +85,11 @@ class LinkAnalyzer(private val client: OkHttpClient) {
         if (!isValidLink(url) || url.toHttpUrlOrNull() == null) {
             throw AnalysisException(AnalysisException.Kind.INVALID_LINK)
         }
+        // YouTube watch pages carry no literal file links, so the generic
+        // HTML probe below can never find their streams. Extract them
+        // before probing anything.
+        if (YoutubeUrls.isYouTubeVideoUrl(url)) return analyzeYouTube(url)
+        if (YoutubeUrls.isPlaylistOnlyUrl(url)) throw AnalysisException(AnalysisException.Kind.PLAYLIST)
         val first = probe(url, readHtml = true, headers = headers)
         if (!first.isHtml) {
             if (isStream(first.mime, first.url)) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
@@ -91,6 +112,73 @@ class LinkAnalyzer(private val client: OkHttpClient) {
             throw AnalysisException(kind)
         }
         return Analysis(url, page.title, candidates, isPage = true)
+    }
+
+    /**
+     * A YouTube video: combined (picture + sound) streams first, then
+     * sound-only streams, each named after the video title and its
+     * quality. Picture-only streams are left out here — the add-link
+     * sheet has no way to show a choice as unavailable, and a silent
+     * video must never be added as if it were the whole video; the
+     * browser sheet lists them disabled instead. Live broadcasts are
+     * reported as stream-only: the engine has no live support. When
+     * extraction finds no direct stream at all, the HLS playlist is
+     * offered instead, so the existing HLS downloader can take it.
+     */
+    private suspend fun analyzeYouTube(url: String): Analysis {
+        val video = try {
+            withContext(Io.dispatcher) { youTube.fetch(url) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            throw AnalysisException(AnalysisException.Kind.NETWORK, cause = e)
+        } catch (e: YouTubeUnavailableException) {
+            throw AnalysisException(AnalysisException.Kind.UNAVAILABLE, cause = e)
+        } catch (e: ExtractionException) {
+            throw AnalysisException(AnalysisException.Kind.NO_MEDIA, cause = e)
+        }
+        if (video.isLive) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
+        val options = YouTubeFormats.options(video).filterNot { it.isVideoOnly }
+        val candidates = options
+            .map { toYouTubeCandidate(it, video.title, url) }
+            .distinctBy { it.url }
+        val hls = if (candidates.isEmpty() && !video.hlsUrl.isNullOrBlank()) {
+            listOf(
+                Candidate(
+                    url = video.hlsUrl,
+                    fileName = titleFileName(video.title, null, "ts"),
+                    mimeType = "video/mp2t",
+                    sizeBytes = -1,
+                    announcesRanges = false,
+                    validator = null,
+                    isStream = true,
+                    referer = url,
+                ),
+            )
+        } else {
+            emptyList()
+        }
+        val all = candidates + hls
+        if (all.isEmpty()) throw AnalysisException(AnalysisException.Kind.NO_MEDIA)
+        return Analysis(url, video.title, all, isPage = true)
+    }
+
+    private fun toYouTubeCandidate(
+        option: YouTubeDownloadOption,
+        title: String?,
+        pageUrl: String,
+    ): Candidate {
+        val name = titleFileName(title, null, option.extension, qualifier = option.label.ifBlank { null })
+        return Candidate(
+            url = option.url,
+            fileName = name,
+            mimeType = option.mimeType,
+            sizeBytes = option.estimatedBytes,
+            announcesRanges = false,
+            validator = null,
+            isStream = false,
+            referer = pageUrl,
+        )
     }
 
     private fun toCandidate(p: Probe, title: String?): Candidate {

@@ -22,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.deeper.download.core.FileNames
+import com.deeper.download.core.YoutubeUrls
 import com.deeper.download.core.desktopUserAgent
 import com.deeper.download.core.resolveAddressInput
 import com.deeper.download.engine.Http
@@ -283,6 +285,24 @@ class BrowserController(
         }
     }
 
+    /**
+     * A YouTube video page is its own media entry: its streams live in the
+     * player's JavaScript state, so neither the page's requests (ciphered
+     * `googlevideo` addresses, `blob:` playback) nor the page scan can see
+     * them. The view model resolves this entry through the extractor
+     * instead of probing the address. Offered on every page finish and
+     * history update, so in-page navigation to another video is caught
+     * too; the collector lists each address once.
+     */
+    private fun offerYouTubeMedia(link: String) {
+        if (!YoutubeUrls.isYouTubeVideoUrl(link)) return
+        val label = title.takeIf { it.isNotBlank() }?.let { FileNames.sanitize(it) }
+            ?: UrlInput.hostOf(link).orEmpty()
+        if (collector.addDetected(DetectedMedia(link, MediaKind.VIDEO, label, source = MediaSource.PLAYER))) {
+            refreshMedia()
+        }
+    }
+
     private fun typeOf(request: WebResourceRequest): ResourceType {
         val path = request.url.path.orEmpty().lowercase()
         return when (path.substringAfterLast('.', "")) {
@@ -355,6 +375,7 @@ class BrowserController(
             syncState(view)
             injectCosmetic(view)
             scanForMedia(view)
+            offerYouTubeMedia(link)
             // Players are often created a moment after the page loads.
             main.postDelayed({ if (view.url == link) scanForMedia(view) }, 2500)
             main.postDelayed({ if (view.url == link) scanForMedia(view) }, 6000)
@@ -363,6 +384,7 @@ class BrowserController(
         override fun doUpdateVisitedHistory(view: WebView, link: String, isReload: Boolean) {
             url = link
             syncState(view)
+            offerYouTubeMedia(link)
             onVisit?.invoke(link, isReload)
         }
 
