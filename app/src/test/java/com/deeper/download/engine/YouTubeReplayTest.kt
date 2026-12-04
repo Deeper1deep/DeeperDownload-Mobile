@@ -68,7 +68,7 @@ class YouTubeReplayTest {
         assertEquals(listOf("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), source.fetchedUrls)
         assertEquals("HUGE ANNOUNCEMENT.", result.title)
         assertEquals(
-            listOf("HUGE ANNOUNCEMENT. 720p.mp4", "HUGE ANNOUNCEMENT. 360p.mp4", "HUGE ANNOUNCEMENT. 160 kbps.m4a"),
+            listOf("HUGE ANNOUNCEMENT 720p.mp4", "HUGE ANNOUNCEMENT 360p.mp4", "HUGE ANNOUNCEMENT 160 kbps.m4a"),
             result.candidates.map { it.fileName },
         )
         // A combined stream exists, so no HLS candidate is added.
@@ -81,7 +81,7 @@ class YouTubeReplayTest {
         val (analyzer, _) = analyzerWith(replay(videoStreams = emptyList()))
         val result = analyzer.analyze("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
         val names = result.candidates.map { it.fileName }
-        assertTrue("audio candidate kept", names.contains("HUGE ANNOUNCEMENT. 160 kbps.m4a"))
+        assertTrue("audio candidate kept", names.contains("HUGE ANNOUNCEMENT 160 kbps.m4a"))
         val hls = result.candidates.single { it.isStream }
         assertEquals("https://example.test/master.m3u8", hls.url)
         assertEquals("HUGE ANNOUNCEMENT.ts", hls.fileName)
