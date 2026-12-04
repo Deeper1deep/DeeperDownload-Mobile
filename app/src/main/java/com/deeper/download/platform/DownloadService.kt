@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -37,9 +38,10 @@ class DownloadService : Service() {
             acquireWakeLock()
             watcher = scope.launch {
                 var lastShown = 0L
-                engine.items.collect { items ->
+                combine(engine.items, engine.clockWaiting) { items, clockWaiting -> items to clockWaiting }.collect { (items, clockWaiting) ->
+                    // Queued work that only waits for its schedule window is the alarm's job, not the service's.
                     val active = items.any {
-                        it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.SAVING
+                        (it.status == DownloadStatus.QUEUED && !clockWaiting) || it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.SAVING
                     }
                     if (!active) {
                         stopSelf()
