@@ -84,10 +84,10 @@ class RequestHeadersTest {
         assertEquals("https://video.example.com", headers["Origin"])
         assertFalse(headers.containsKey("Cookie"))
         // The blanket toHeaders() behaviour is unchanged (D22): it still carries the full
-        // chain Referer and no Origin, for OkHttp sites that rely on it.
+        // chain Referer; the per-hop interceptor strips or sets Origin as each hop requires.
         val blanket = context.toHeaders()
         assertEquals("https://video.example.com/watch/123", blanket["Referer"])
-        assertFalse(blanket.containsKey("Origin"))
+        assertEquals("https://video.example.com", blanket["Origin"])
     }
 
     @Test
