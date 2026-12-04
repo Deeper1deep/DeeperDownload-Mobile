@@ -41,6 +41,17 @@ class DownloadStoreTest {
     }
 
     @Test
+    fun privateFlagSurvivesSavingAndOldFilesDefaultToNotPrivate() {
+        val file = tmp.root.resolve("d.json")
+        val store = DownloadStore(file)
+        store.save(listOf(item.copy(isPrivate = true)))
+        assertTrue(store.load().single().isPrivate)
+        store.save(listOf(item))
+        file.writeText(file.readText().replace(",\"isPrivate\":false", "").replace("\"isPrivate\":false,", ""))
+        assertEquals(false, store.load().single().isPrivate)
+    }
+
+    @Test
     fun missingOptionalFieldsComeBackAsNull() {
         val store = DownloadStore(tmp.root.resolve("d.json"))
         store.save(listOf(item.copy(mimeType = null, validator = null, resumable = null, events = emptyList())))
