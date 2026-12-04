@@ -29,8 +29,20 @@ object Io {
 }
 
 object Http {
-    const val USER_AGENT =
-        "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+    /**
+     * The mobile User-Agent of the device's own WebView provider, set once at start-up (see DeeperApp).
+     * Until then, and only if the provider cannot be read, a neutral agent without any browser version is used,
+     * so the app never claims to be a Chromium release it is not.
+     */
+    /** Internal marker (never sent to a server): the request must not receive the normal profile's cookies. */
+    const val NO_COOKIES_HEADER = "X-Deeper-No-Cookies"
+
+    @Volatile
+    var userAgent: String =
+        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36"
+
+    /** The fallback User-Agent: the WebView provider's own, once known. */
+    val USER_AGENT: String get() = userAgent
 
     /**
      * The browser's cookies, read from the WebView store for one URL at a
