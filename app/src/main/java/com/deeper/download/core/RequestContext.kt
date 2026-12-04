@@ -103,7 +103,7 @@ object ExtractorContext {
     val current: RequestContext? get() = holder.get()
 
     /** Runs [block] with [context] as this thread's extractor context, clearing it afterwards even on failure. */
-    inline fun <T> runWith(context: RequestContext, block: () -> T): T {
+    fun <T> runWith(context: RequestContext, block: () -> T): T {
         val previous = holder.get()
         holder.set(context)
         try {
