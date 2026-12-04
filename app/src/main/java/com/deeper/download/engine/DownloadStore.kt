@@ -45,6 +45,7 @@ class DownloadStore(private val file: File) {
             .put("speedLimitBps", i.speedLimitBps)
             .put("createdAt", i.createdAt)
             .put("isStream", i.isStream)
+            .put("isPrivate", i.isPrivate)
         i.mimeType?.let { o.put("mimeType", it) }
         i.errorCode?.let { o.put("errorCode", it) }
         i.validator?.let { o.put("validator", it) }
@@ -86,6 +87,7 @@ class DownloadStore(private val file: File) {
             speedLimitBps = o.optLong("speedLimitBps", 0),
             createdAt = o.getLong("createdAt"),
             isStream = o.optBoolean("isStream", false),
+            isPrivate = o.optBoolean("isPrivate", false),
             referer = o.optString("referer").takeIf { it.isNotEmpty() },
             targetRef = o.optString("targetRef").takeIf { it.isNotEmpty() },
             savedUri = o.optString("savedUri").takeIf { it.isNotEmpty() },

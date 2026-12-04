@@ -13,6 +13,12 @@ Current state is on branch `phase-3-browser` (phase 2 is merged to `main`; phase
 - **HLS** — playlist parser and downloader: quality (variant) choice, segments joined into one file, AES-128 decryption, resume per segment.
 - Screens for Downloads, Browser, and Settings; design system with 8 languages and light/dark/system themes. Unit tests cover the engine, HLS, the filter engine, and media detection, and an emulator workflow in the repo walks the main flow, including browser detection and MP4 + HLS downloads.
 
+## In progress: WebView engine modernization (branch `feature/webview-engine-modernization`, not merged)
+
+Code written but **not yet compiled or tested on CI or a device**: AndroidX WebKit 1.18.0 dependency, provider detection and
+Settings engine page, real user agent, profile-based private tabs, renderer-crash recovery, explicit security policy.
+See `docs/BROWSER_ENGINE.md` for what is and is not done.
+
 ## Found on device
 
 - The user installed the app on a phone: the browser start screen had no visible search bar. (The fix is in code; see the browser line above.)

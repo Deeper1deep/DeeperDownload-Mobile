@@ -33,6 +33,8 @@ data class Candidate(
     val isStream: Boolean = false,
     /** Page the file was found on; some servers only answer requests that say where they came from. */
     val referer: String? = null,
+    /** Found in a private tab: downloaded without any cookies from the normal profile. */
+    val isPrivate: Boolean = false,
 ) {
     val category: FileCategory get() = FileCategories.of(fileName, mimeType)
 }
