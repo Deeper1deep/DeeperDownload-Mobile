@@ -7,7 +7,11 @@ import com.deeper.download.core.RequestContext
 import com.deeper.download.core.ScheduleVerdict
 import com.deeper.download.core.SpeedMeter
 import com.deeper.download.core.evaluateSchedule
+import com.deeper.download.core.cleanFileName
+import com.deeper.download.core.prepareEditedName
 import com.deeper.download.core.renamedFileName
+import com.deeper.download.core.sanitizedCandidateName
+import com.deeper.download.core.uniqueFileName
 import com.deeper.download.core.wifiHoldApplies
 import com.deeper.download.engine.Candidate
 import com.deeper.download.engine.DownloadDiagnostics
@@ -108,6 +112,9 @@ class DownloadEngine(
     private val globalLimiter = RateLimiter(0)
     private val dirty = Channel<Unit>(Channel.CONFLATED)
     private val saveLock = Any()
+
+    /** Serializes the destination-stage name check + target creation in [openTarget] (D30). */
+    private val destinationLock = Any()
     private val lastId = AtomicLong(0)
 
     init {
@@ -115,6 +122,13 @@ class DownloadEngine(
         val restored = store.load().map(::restore)
         lastId.set(restored.maxOfOrNull { it.id } ?: 0)
         _items.value = restored
+
+        // D32: a previous run may have died mid-download, leaving resume
+        // data and half-written files with no live item. Clean them up
+        // once, best-effort, without ever failing engine start.
+        scope.launch {
+            withContext(Io.dispatcher) { cleanupOrphans(restored) }
+        }
 
         scope.launch {
             for (signal in dirty) {
@@ -140,34 +154,46 @@ class DownloadEngine(
 
     // ---- Public controls ----
 
-    /** Adds files to the queue and returns their ids. */
+    /**
+     * Adds files to the queue and returns their ids. Every incoming name
+     * goes through the shared naming rule (D28): a single-candidate
+     * override is sanitized and given the candidate's correct extension,
+     * and every candidate name is sanitized defensively, so Add-Link,
+     * batch import, and future callers cannot bypass the rules. Name
+     * allocation is serialized: concurrent adds of the same name get
+     * distinct names (D30).
+     */
     fun add(candidates: List<Candidate>, nameOverride: String? = null): List<Long> {
         val now = System.currentTimeMillis()
         val s = settings.settings.value
-        val created = ArrayList<DownloadItem>()
-        val taken = HashSet(_items.value.map { it.fileName.lowercase() })
-        for (c in candidates) {
-            val name = uniqueName((nameOverride?.takeIf { candidates.size == 1 && it.isNotBlank() } ?: c.fileName), taken)
-            taken += name.lowercase()
-            created += DownloadItem(
-                id = nextId(),
-                url = c.url,
-                fileName = name,
-                mimeType = c.mimeType,
-                category = c.category,
-                totalBytes = c.sizeBytes,
-                downloadedBytes = 0,
-                status = DownloadStatus.QUEUED,
-                validator = c.validator,
-                connections = s.connections,
-                createdAt = now,
-                isStream = c.isStream,
-                referer = c.referer,
-                events = listOf(DownloadEvent(now, DownloadEvent.ADDED)),
-            )
+        val created: List<DownloadItem>
+        synchronized(this) {
+            val taken = HashSet(_items.value.map { it.fileName })
+            val list = ArrayList<DownloadItem>()
+            for (c in candidates) {
+                val name = addFileName(c.fileName, nameOverride.takeIf { candidates.size == 1 }, taken)
+                taken += name
+                list += DownloadItem(
+                    id = nextId(),
+                    url = c.url,
+                    fileName = name,
+                    mimeType = c.mimeType,
+                    category = c.category,
+                    totalBytes = c.sizeBytes,
+                    downloadedBytes = 0,
+                    status = DownloadStatus.QUEUED,
+                    validator = c.validator,
+                    connections = s.connections,
+                    createdAt = now,
+                    isStream = c.isStream,
+                    referer = c.referer,
+                    events = listOf(DownloadEvent(now, DownloadEvent.ADDED)),
+                )
+            }
+            created = list
+            _items.update { it + created }
+            markDirty()
         }
-        _items.update { it + created }
-        markDirty()
         pump()
         return created.map { it.id }
     }
@@ -175,7 +201,10 @@ class DownloadEngine(
     fun pause(ids: Collection<Long>) {
         ids.forEach { id ->
             update(id) {
-                if (it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.WAITING_NETWORK) {
+                // SAVING is pausable too (D32): the job is cancelled
+                // below, and a resume re-runs the transfer, which
+                // re-verifies an assembled file or re-downloads.
+                if (it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.WAITING_NETWORK || it.status == DownloadStatus.SAVING) {
                     it.copy(status = DownloadStatus.PAUSED, speedBps = 0, activeConnections = 0, holdReason = null).withEvent(DownloadEvent.PAUSED)
                 } else {
                     it
@@ -201,9 +230,15 @@ class DownloadEngine(
 
     fun retry(ids: Collection<Long>) = resume(ids)
 
-    fun pauseAll() = pause(_items.value.filter { it.status != DownloadStatus.COMPLETED && it.status != DownloadStatus.FAILED && it.status != DownloadStatus.PAUSED && it.status != DownloadStatus.SAVING }.map { it.id })
+    /**
+     * Pauses everything pausable (D32): every status except completed,
+     * failed, and already-paused — including SAVING, which [pause]
+     * now handles. Resuming is the mirror: [resumeAll] covers paused
+     * *and* failed items, exactly like [retry].
+     */
+    fun pauseAll() = pause(idsToPauseAll(_items.value))
 
-    fun resumeAll() = resume(_items.value.filter { it.status == DownloadStatus.PAUSED }.map { it.id })
+    fun resumeAll() = resume(idsToResumeAll(_items.value))
 
     /** Stops the downloads, forgets them and deletes their partial data. The finished file is only deleted when asked. */
     fun remove(ids: Set<Long>, deleteFile: Boolean) {
@@ -505,7 +540,19 @@ class DownloadEngine(
                 }
             }
             val s = settings.settings.value
-            val created = saver.create(item.fileName, item.mimeType, item.category, s.folderPerType, s.saveFolderUri)
+            // D30: the effective name in the destination is decided and
+            // the target is created under one lock, so concurrent
+            // downloads of the same name serialize here and the stored
+            // name is the name the file actually gets. The effective
+            // name is written back to the item before the download
+            // proceeds, so a later restart sees the same name.
+            val created = synchronized(destinationLock) {
+                val effective = saver.effectiveName(item.fileName, item.category, s.folderPerType, s.saveFolderUri)
+                if (effective != item.fileName) {
+                    update(id) { it.copy(fileName = effective) }
+                }
+                saver.create(effective, item.mimeType, item.category, s.folderPerType, s.saveFolderUri)
+            }
             val fallbackReason = saver.consumeFallbackReason()
             update(id) {
                 val base = it.copy(targetRef = created.ref, savedPath = created.displayPath)
@@ -537,7 +584,7 @@ class DownloadEngine(
             // any network traffic rather than failing part-way. Unknown
             // space (MediaStore/SAF volumes) skips the check, never blocks.
             if (start.totalBytes > 0) {
-                val free = runCatching { withContext(Io.dispatcher) { saver.freeSpaceBytes() } }.getOrNull() ?: -1
+                val free = runCatching { withContext(Io.dispatcher) { saver.freeSpaceBytes(settings.settings.value.saveFolderUri) } }.getOrNull() ?: -1
                 if (free >= 0 && free < start.totalBytes + FREE_SPACE_MARGIN_BYTES) {
                     fail(id, "storage")
                     return
@@ -580,6 +627,11 @@ class DownloadEngine(
                     ),
                     report,
                 )
+                // D29: when the bytes prove a different container than
+                // the name claims, correct the name (and the target)
+                // before finish, best-effort — a refused rename keeps
+                // the old name rather than failing the download.
+                correctHlsExtension(id, result.observedExtension)
                 update(id) {
                     it.copy(totalBytes = result.totalBytes, downloadedBytes = result.totalBytes, resumable = true, speedBps = 0, activeConnections = 0)
                 }
@@ -654,6 +706,46 @@ class DownloadEngine(
         return probe.total == item.totalBytes && probe.validator == item.validator
     }
 
+    /**
+     * Corrects an HLS item's name when the observed container disagrees
+     * with it (D29): the target is renamed in place and the item follows,
+     * before `finish` runs. Any failure keeps the old name.
+     */
+    private suspend fun correctHlsExtension(id: Long, observedExtension: String?) {
+        val observed = observedExtension ?: return
+        val current = get(id) ?: return
+        if (extensionOfFileName(current.fileName).equals(observed, ignoreCase = true)) return
+        val others = _items.value.filter { it.id != id }.map { it.fileName }.toSet()
+        val corrected = uniqueFileName(
+            prepareEditedName(current.fileName, observed, others, fallbackName = current.fileName),
+            others,
+            ignoreCase = true,
+        )
+        if (corrected == current.fileName) return
+        val ref = current.targetRef ?: return
+        val newRef = runCatching { withContext(Io.dispatcher) { saver.renameTarget(ref, corrected) } }.getOrNull() ?: return
+        update(id) { it.copy(fileName = corrected, targetRef = newRef) }
+        persistNow()
+    }
+
+    /** Start-up cleanup (D32): orphaned resume data and half-written files from a previous run. Runs on an I/O thread; never throws. */
+    private fun cleanupOrphans(items: List<DownloadItem>) {
+        val liveIds = items.map { it.id }.toSet()
+        runCatching {
+            val files = metaDir.listFiles()?.toList().orEmpty()
+            val orphanNames = orphanMetaFiles(files.map { it.name }, liveIds)
+            val now = System.currentTimeMillis()
+            files.filter { file ->
+                file.name in orphanNames ||
+                    (file.name.endsWith(".meta.tmp") && now - file.lastModified() > ORPHAN_TMP_AGE_MS)
+            }.forEach { file -> runCatching { file.delete() } }
+        }
+        val keepRefs = items.mapNotNull { it.targetRef }.toSet()
+        val keepNames = items.map { it.fileName }.toSet()
+        runCatching { saver.deleteStalePendingEntries(keepRefs) }
+        runCatching { saver.deleteOrphanedParts(keepNames, keepRefs) }
+    }
+
     private fun fail(id: Long, code: String, diagnostics: DownloadDiagnostics? = null) {
         update(id) {
             it.copy(status = DownloadStatus.FAILED, errorCode = code, speedBps = 0, activeConnections = 0, diagnostics = diagnostics)
@@ -701,15 +793,6 @@ class DownloadEngine(
         else -> item.copy(speedBps = 0, activeConnections = 0)
     }
 
-    private fun uniqueName(wanted: String, taken: Set<String>): String {
-        if (wanted.lowercase() !in taken) return wanted
-        val dot = wanted.lastIndexOf('.').takeIf { it > 0 }
-        val stem = if (dot != null) wanted.substring(0, dot) else wanted
-        val ext = if (dot != null) wanted.substring(dot) else ""
-        var n = 1
-        while ("$stem ($n)$ext".lowercase() in taken) n++
-        return "$stem ($n)$ext"
-    }
 
     private suspend fun sampleSpeed(running: Boolean) {
         if (!running) {
@@ -733,6 +816,9 @@ class DownloadEngine(
         private const val SAVE_INTERVAL_MS = 2000L
         /** Headroom the free-space preflight requires beyond the download's own size (D26). */
         const val FREE_SPACE_MARGIN_BYTES = 1_048_576L
+
+        /** A `.meta.tmp` file younger than this may belong to a download that just started; only older ones are orphans (D32). */
+        const val ORPHAN_TMP_AGE_MS = 60_000L
     }
 }
 
@@ -781,3 +867,56 @@ internal fun tlsDnsTimeoutCode(e: IOException): String? {
     }
     return null
 }
+
+/** The extension-like suffix of a file name (1–5 letters/digits after the last dot), or "" when there is none. */
+internal fun extensionOfFileName(name: String): String {
+    val dot = name.lastIndexOf('.')
+    if (dot <= 0) return ""
+    val suffix = name.substring(dot + 1)
+    return if (suffix.length in 1..5 && suffix.all { it.isLetterOrDigit() }) suffix else ""
+}
+
+/**
+ * The stored name for one `add` (D28): the candidate name sanitized by
+ * the one rule, with a single-candidate override sanitized and given
+ * the candidate's correct extension (or the override's own extension
+ * when the candidate has none), uniquified case-insensitively against
+ * [taken] — the names already stored plus names allocated earlier in
+ * the same `add` call, so concurrent same-name adds stay distinct.
+ */
+internal fun addFileName(candidateName: String, nameOverride: String?, taken: Set<String>): String {
+    val fallback = sanitizedCandidateName(candidateName)
+    val override = nameOverride?.takeIf { it.isNotBlank() }
+        ?: return uniqueFileName(fallback, taken, ignoreCase = true)
+    val candidateExt = extensionOfFileName(fallback)
+    val typedExt = extensionOfFileName(cleanFileName(override))
+    val correctExt = candidateExt.ifEmpty { typedExt }
+    val prepared = prepareEditedName(override, correctExt, taken, fallbackName = fallback)
+    return uniqueFileName(prepared, taken, ignoreCase = true)
+}
+
+/** Ids [DownloadEngine.pauseAll] pauses (D32): everything except completed, failed, and already-paused. */
+internal fun idsToPauseAll(items: List<DownloadItem>): List<Long> =
+    items.filter {
+        it.status != DownloadStatus.COMPLETED &&
+            it.status != DownloadStatus.FAILED &&
+            it.status != DownloadStatus.PAUSED
+    }.map { it.id }
+
+/** Ids [DownloadEngine.resumeAll] resumes (D32): paused *and* failed, exactly like retry. */
+internal fun idsToResumeAll(items: List<DownloadItem>): List<Long> =
+    items.filter { it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.FAILED }.map { it.id }
+
+/**
+ * Resume-data file names with no live download behind them (D32): a
+ * `$id.meta` whose id is not in [liveIds], or a malformed name that
+ * cannot be an id at all. `.meta.tmp` files are handled separately by
+ * the caller (age-gated), so they are not listed here.
+ */
+internal fun orphanMetaFiles(fileNames: List<String>, liveIds: Set<Long>): List<String> =
+    fileNames.filter { name ->
+        name.endsWith(".meta") && run {
+            val id = name.removeSuffix(".meta").toLongOrNull()
+            id == null || id !in liveIds
+        }
+    }

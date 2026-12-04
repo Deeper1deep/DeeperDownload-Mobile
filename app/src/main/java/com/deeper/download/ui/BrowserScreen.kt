@@ -86,6 +86,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -970,7 +971,7 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
             }
             when (info) {
                 null, MediaInfo.Loading -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = c.primary)
-                is MediaInfo.File -> Button(onClick = { if (vm.download(media)) onAdded() }) { Text(stringResource(R.string.media_download)) }
+                is MediaInfo.File -> Button(onClick = { if (vm.download(media, nameOverride = vm.nameDraft(fileNameDraftKey(media.url, null)))) onAdded() }) { Text(stringResource(R.string.media_download)) }
                 is MediaInfo.Failed, is MediaInfo.StreamFailed -> TextButton(onClick = { vm.retry(media) }) { Text(stringResource(R.string.action_retry)) }
                 else -> Unit
             }
@@ -978,6 +979,14 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
         when (info) {
             is MediaInfo.Failed -> Note(withReason(stringResource(R.string.media_probe_failed), info.reason), error = true)
             is MediaInfo.StreamFailed -> Note(withReason(stringResource(R.string.media_stream_failed), info.reason), error = true)
+            is MediaInfo.File -> {
+                var showEditor by remember(media.url) { mutableStateOf(false) }
+                if (showEditor) {
+                    FilenameEditor(media, null, vm, onAdded)
+                } else {
+                    TextButton(onClick = { showEditor = true }) { Text(stringResource(R.string.media_filename_edit)) }
+                }
+            }
             MediaInfo.StreamUnsupported -> Note(stringResource(R.string.media_stream_unsupported), error = true)
             MediaInfo.DashUnsupported -> Note(stringResource(R.string.media_dash_unsupported), error = true)
             is MediaInfo.Stream -> {
@@ -991,33 +1000,105 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
                     Text(stringResource(R.string.media_choose_quality), style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
                 }
                 info.variants.forEach { v ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 6.dp)
-                            .clickable(enabled = !v.separateAudio) { if (vm.download(media, v)) onAdded() },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                qualityLabel(v.height, v.bandwidth).ifBlank { v.label }.ifBlank { kindLabel(media.kind) },
-                                style = MaterialTheme.typography.titleMedium.merge(NumberStyle),
-                                color = c.textPrimary,
-                            )
-                            qualitySizeText(v.estimatedBytes)?.let { size ->
-                                Text("≈ $size", style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textSecondary)
-                            }
-                            if (v.separateAudio) Note(stringResource(R.string.media_separate_audio), error = false)
-                        }
-                        OutlinedButton(onClick = { if (vm.download(media, v)) onAdded() }, enabled = !v.separateAudio) {
-                            Text(stringResource(R.string.media_download))
-                        }
-                    }
+                    VariantRow(media, v, vm, onAdded)
                 }
                 // Direct files (YouTube) are saved as one file, not joined
                 // segments, so the TS note below does not apply to them.
                 if (!info.directFiles) Note(stringResource(R.string.media_stream_note), error = false)
             }
             else -> Unit
+        }
+    }
+}
+
+/** One quality row of a stream, with its own expandable filename editor (P3). The editor's draft lives in the ViewModel, keyed by media + variant URL. */
+@Composable
+private fun VariantRow(media: DetectedMedia, variant: StreamVariant, vm: BrowserViewModel, onAdded: () -> Unit) {
+    val c = Deeper.colors
+    var showEditor by remember(media.url, variant.url) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 6.dp)
+                .clickable(enabled = !variant.separateAudio) {
+                    if (vm.download(media, variant, vm.nameDraft(fileNameDraftKey(media.url, variant.url)))) onAdded()
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    qualityLabel(variant.height, variant.bandwidth).ifBlank { variant.label }.ifBlank { kindLabel(media.kind) },
+                    style = MaterialTheme.typography.titleMedium.merge(NumberStyle),
+                    color = c.textPrimary,
+                )
+                qualitySizeText(variant.estimatedBytes)?.let { size ->
+                    Text("≈ $size", style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textSecondary)
+                }
+                if (variant.separateAudio) Note(stringResource(R.string.media_separate_audio), error = false)
+            }
+            OutlinedButton(
+                onClick = {
+                    if (vm.download(media, variant, vm.nameDraft(fileNameDraftKey(media.url, variant.url)))) onAdded()
+                },
+                enabled = !variant.separateAudio,
+            ) {
+                Text(stringResource(R.string.media_download))
+            }
+        }
+        if (!variant.separateAudio) {
+            if (showEditor) {
+                FilenameEditor(media, variant, vm, onAdded)
+            } else {
+                TextButton(onClick = { showEditor = true }) { Text(stringResource(R.string.media_filename_edit)) }
+            }
+        }
+    }
+}
+
+/**
+ * The pre-download filename editor (P3): pre-filled with the name the
+ * download would use, editable, with the corrected name shown back when
+ * sanitization or the extension rule changes it. The draft is stored in
+ * the ViewModel keyed by media + variant URL, so closing the sheet or a
+ * re-resolution never discards a typed name; the download buttons pass
+ * the draft into `vm.download`, and only then is the download queued.
+ * The extension is preserved/corrected by the shared naming rule, never
+ * by this UI. Light and dark use the same design-system colors as the
+ * rest of the sheet.
+ */
+@Composable
+private fun FilenameEditor(
+    media: DetectedMedia,
+    variant: StreamVariant?,
+    vm: BrowserViewModel,
+    onAdded: () -> Unit,
+    showDownloadButton: Boolean = true,
+) {
+    val c = Deeper.colors
+    val drafts by vm.nameDrafts.collectAsStateWithLifecycle()
+    val key = fileNameDraftKey(media.url, variant?.url)
+    val defaultName = vm.defaultFileName(media, variant) ?: return
+    val text = drafts[key] ?: defaultName
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { vm.setNameDraft(key, it) },
+            label = { Text(stringResource(R.string.media_filename_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        val corrected = if (text.isNotBlank()) vm.correctedNameFor(media, variant, text) else null
+        if (corrected != null && corrected != text.trim()) {
+            Text(
+                stringResource(R.string.filename_corrected, corrected),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.textSecondary,
+            )
+        }
+        if (showDownloadButton) {
+            Button(onClick = { if (vm.download(media, variant, vm.nameDraft(key))) onAdded() }) {
+                Text(stringResource(R.string.media_download))
+            }
         }
     }
 }
@@ -1165,6 +1246,7 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
         onDismissRequest = onDismiss,
         title = { Text(media.label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (media.kind) {
                 MediaKind.IMAGE -> {
                     var bitmap by remember(media.url) { mutableStateOf<Bitmap?>(null) }
@@ -1241,14 +1323,21 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
                     }
                 }
             }
+                // P3: the confirm path edits the filename too, with the same
+                // draft the sheet rows use; the confirm button passes it in.
+                val dialogVariant = (info as? MediaInfo.Stream)?.variants?.firstOrNull()?.takeIf { !it.separateAudio }
+                if (info is MediaInfo.File || dialogVariant != null) {
+                    FilenameEditor(media, dialogVariant, vm, onAdded, showDownloadButton = false)
+                }
+            }
         },
         confirmButton = {
             when (info) {
-                is MediaInfo.File -> Button(onClick = { if (vm.download(media)) onAdded() }) { Text(stringResource(R.string.media_download)) }
+                is MediaInfo.File -> Button(onClick = { if (vm.download(media, nameOverride = vm.nameDraft(fileNameDraftKey(media.url, null)))) onAdded() }) { Text(stringResource(R.string.media_download)) }
                 is MediaInfo.Stream -> {
                     val best = info.variants.firstOrNull()
                     if (best != null) {
-                        Button(onClick = { if (vm.download(media, best)) onAdded() }) { Text(stringResource(R.string.media_download)) }
+                        Button(onClick = { if (vm.download(media, best, vm.nameDraft(fileNameDraftKey(media.url, best.url)))) onAdded() }) { Text(stringResource(R.string.media_download)) }
                     }
                 }
                 else -> Unit

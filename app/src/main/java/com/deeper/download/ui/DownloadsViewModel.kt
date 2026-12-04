@@ -152,6 +152,14 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun fileStillExists(item: DownloadItem): Boolean = engine.fileStillExists(item)
 
+    /**
+     * Renames a finished download (D31): the engine's rename, reusing
+     * the shared rename rules — no second rename implementation.
+     * Returns null on success, or a reason code (`not_finished`,
+     * `no_change`, `missing`, `storage`) the UI turns into a message.
+     */
+    suspend fun rename(id: Long, newName: String): String? = engine.rename(id, newName)
+
     // ---- Add-link flow ----
 
     private val _addState = MutableStateFlow<AddState>(AddState.Idle)

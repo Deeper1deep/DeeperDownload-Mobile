@@ -1,6 +1,7 @@
 package com.deeper.download.platform
 
 import android.Manifest
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
@@ -14,6 +15,7 @@ import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.deeper.download.core.FileCategory
+import com.deeper.download.core.uniqueFileName
 import com.deeper.download.core.SAVE_FOLDER_REASON_FAILED
 import com.deeper.download.core.SaveFolderPlan
 import com.deeper.download.core.saveFolderPlan
@@ -102,16 +104,151 @@ class FileSaver(private val context: Context) {
 
     /**
      * Usable bytes on the volume downloads are written to, or -1 when it
-     * cannot be known (D26 preflight). Best-effort only: MediaStore and
-     * user-chosen-folder volumes may sit on a different volume than the
-     * app's external files directory, so callers must skip the check on
-     * -1 rather than block the download. P3 finalises the per-backend
-     * query; this is the engine call site's minimal API.
+     * cannot be known (D26 preflight, finalised in P3): the primary
+     * shared-storage volume is measured directly; a user-chosen (SAF)
+     * folder sits on a volume this API cannot measure, so it returns -1
+     * and the caller skips the check rather than blocking the download.
+     * Best-effort only, as before.
      */
-    fun freeSpaceBytes(): Long = runCatching {
-        val dir = context.getExternalFilesDir(null) ?: context.filesDir
-        dir.usableSpace
-    }.getOrDefault(-1)
+    @Suppress("DEPRECATION")
+    fun freeSpaceBytes(saveFolderUri: String = ""): Long {
+        if (saveFolderUri.isNotBlank()) return -1
+        return runCatching {
+            val dir = Environment.getExternalStorageDirectory()
+                ?: context.getExternalFilesDir(null)
+                ?: context.filesDir
+            dir.usableSpace
+        }.getOrDefault(-1)
+    }
+
+    /**
+     * The name [fileName] would actually get in its destination (D30):
+     * the existing names in that destination are listed (MediaStore
+     * query, SAF child listing, or directory listing, per backend) and
+     * ` (1)`, ` (2)`, … is applied when the name is already taken there.
+     * Any backend that cannot list its destination returns [fileName]
+     * unchanged — the check is best-effort and never blocks a download.
+     * Callers must apply the returned name to the item before creating
+     * the target, so the stored name and the file on disk agree.
+     */
+    fun effectiveName(
+        fileName: String,
+        category: FileCategory,
+        perTypeFolder: Boolean,
+        saveFolderUri: String = "",
+    ): String {
+        val sub = if (perTypeFolder) "Deeper/${category.folderName}" else "Deeper"
+        val plan = saveFolderPlan(
+            storedUri = saveFolderUri,
+            hasWritePermission = hasWritePermission(saveFolderUri),
+            folderExists = folderExists(saveFolderUri),
+        )
+        val existing: Set<String> = when (plan) {
+            is SaveFolderPlan.ChosenFolder ->
+                safChildNames(plan.uri, if (perTypeFolder) category.folderName else null)
+            is SaveFolderPlan.FallbackToAppFolder -> appFolderNames(sub)
+            SaveFolderPlan.DefaultFolder ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) mediaStoreNames(sub) else legacyFolderNames(sub)
+        }
+        if (existing.isEmpty()) return fileName
+        return uniqueFileName(fileName, existing, ignoreCase = true)
+    }
+
+    /**
+     * Renames a download target that is still being written (D29): the
+     * pending MediaStore entry's display name, the SAF document, or the
+     * plain `.part` file. Returns the (possibly new) target reference
+     * the engine must store. Throws [IOException] when the rename is
+     * refused; callers keep the old name in that case.
+     */
+    fun renameTarget(ref: String, newName: String): String {
+        if (isContent(ref)) {
+            val uri = Uri.parse(ref)
+            if (uri.authority == MEDIA_AUTHORITY) {
+                val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, newName) }
+                if (context.contentResolver.update(uri, values, null, null) < 1) {
+                    throw IOException("Cannot rename the target")
+                }
+                return ref
+            }
+            val newUri = DocumentsContract.renameDocument(context.contentResolver, uri, newName)
+                ?: throw IOException("Cannot rename the target")
+            return newUri.toString()
+        }
+        val part = File(ref)
+        if (!part.exists()) throw IOException("Target file is gone")
+        val targetName = if (part.name.endsWith(PART_SUFFIX)) newName + PART_SUFFIX else newName
+        val to = File(part.parentFile, targetName)
+        if (to != part && !part.renameTo(to)) throw IOException("Cannot rename the target")
+        return to.absolutePath
+    }
+
+    /**
+     * Deletes stale pending MediaStore entries (D32): entries still
+     * marked pending whose expiry has passed and which no live download
+     * is writing to. Entries the system already expired are left to it;
+     * anything that cannot be queried is left alone. Best-effort only.
+     */
+    fun deleteStalePendingEntries(keepRefs: Set<String>) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        runCatching {
+            val nowSeconds = System.currentTimeMillis() / 1000
+            val projection = arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DATE_EXPIRES,
+            )
+            val stale = ArrayList<Uri>()
+            context.contentResolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                projection,
+                "${MediaStore.Downloads.IS_PENDING}=1",
+                null,
+                null,
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                val expCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_EXPIRES)
+                while (cursor.moveToNext()) {
+                    val expires = if (cursor.isNull(expCol)) null else cursor.getLong(expCol)
+                    if (expires != null && expires <= nowSeconds) {
+                        val uri = ContentUris.withAppendedId(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                            cursor.getLong(idCol),
+                        )
+                        if (uri.toString() !in keepRefs) stale += uri
+                    }
+                }
+            }
+            stale.forEach { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+        }
+    }
+
+    /**
+     * Deletes orphaned `.part` files (D32): half-written plain files in
+     * the app's own download folders whose finished name belongs to no
+     * live download and whose path no live download is writing to.
+     * MediaStore/SAF orphans are covered by [deleteStalePendingEntries];
+     * a user-chosen SAF folder cannot be enumerated here without its
+     * settings, so it is skipped. Best-effort only.
+     */
+    fun deleteOrphanedParts(keepFileNames: Set<String>, keepRefs: Set<String>) {
+        runCatching {
+            val roots = listOfNotNull(
+                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+                context.filesDir,
+            )
+            for (root in roots) {
+                val deeper = File(root, "Deeper")
+                if (!deeper.isDirectory) continue
+                deeper.walkTopDown().maxDepth(3).forEach { file ->
+                    if (!file.isFile || !file.name.endsWith(PART_SUFFIX)) return@forEach
+                    val baseName = file.name.removeSuffix(PART_SUFFIX)
+                    if (baseName !in keepFileNames && file.absolutePath !in keepRefs) {
+                        runCatching { file.delete() }
+                    }
+                }
+            }
+        }
+    }
 
     /** Makes a finished download visible to the user and to other apps. */
     fun finish(ref: String, fileName: String, mime: String?): Saved {
@@ -353,12 +490,105 @@ class FileSaver(private val context: Context) {
         return file
     }
 
+    // ---- Destination name listings (D30) ----
+
+    /** Display names already present in a MediaStore Downloads subfolder, or empty when the query fails. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun mediaStoreNames(sub: String): Set<String> = runCatching {
+        val path = "${Environment.DIRECTORY_DOWNLOADS}/$sub"
+        val names = HashSet<String>()
+        context.contentResolver.query(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.Downloads.DISPLAY_NAME),
+            "${MediaStore.Downloads.RELATIVE_PATH}=? OR ${MediaStore.Downloads.RELATIVE_PATH}=?",
+            arrayOf(path, "$path/"),
+            null,
+        )?.use { cursor ->
+            val col = cursor.getColumnIndexOrThrow(MediaStore.Downloads.DISPLAY_NAME)
+            while (cursor.moveToNext()) {
+                cursor.getString(col)?.takeIf { it.isNotEmpty() }?.let { names += it }
+            }
+        }
+        names.toSet()
+    }.getOrDefault(emptySet())
+
+    /** Display names of the children of a user-chosen (SAF) folder, or empty when it cannot be listed. */
+    private fun safChildNames(treeUriString: String, subFolder: String?): Set<String> = runCatching {
+        val resolver = context.contentResolver
+        val treeUri = Uri.parse(treeUriString)
+        var parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
+        if (subFolder != null) {
+            parent = findFolderOnly(treeUri, parent, subFolder) ?: return@runCatching emptySet<String>()
+        }
+        val parentId = DocumentsContract.getDocumentId(parent)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+        val names = HashSet<String>()
+        resolver.query(childrenUri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { cursor ->
+            while (cursor.moveToNext()) {
+                cursor.getString(0)?.takeIf { it.isNotEmpty() }?.let { names += it }
+            }
+        }
+        names.toSet()
+    }.getOrDefault(emptySet())
+
+    /** The child folder of [parent] named [name], without creating it (unlike [findOrCreateFolder]). */
+    private fun findFolderOnly(treeUri: Uri, parent: Uri, name: String): Uri? = runCatching {
+        val parentId = DocumentsContract.getDocumentId(parent)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+        )
+        context.contentResolver.query(childrenUri, columns, null, null, null)?.use { cursor ->
+            while (cursor.moveToNext()) {
+                if (cursor.getString(1) == name && cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    return@runCatching DocumentsContract.buildDocumentUriUsingTree(treeUri, cursor.getString(0))
+                }
+            }
+        }
+        null
+    }.getOrNull()
+
+    /** Names in the app's own download folder, including `.part` files counted under their finished name. */
+    private fun appFolderNames(sub: String): Set<String> {
+        val base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+        return plainFolderNames(File(base, sub))
+    }
+
+    /** Names in the legacy (Android 7–9) download folder, including `.part` files counted under their finished name. */
+    private fun legacyFolderNames(sub: String): Set<String> {
+        val allowed = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+        ) == PackageManager.PERMISSION_GRANTED
+        @Suppress("DEPRECATION")
+        val base = if (allowed) {
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        } else {
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+        }
+        return plainFolderNames(File(base, sub))
+    }
+
+    private fun plainFolderNames(dir: File): Set<String> {
+        if (!dir.isDirectory) return emptySet()
+        val names = HashSet<String>()
+        dir.listFiles()?.forEach { file ->
+            names += file.name
+            if (file.name.endsWith(PART_SUFFIX)) names += file.name.removeSuffix(PART_SUFFIX)
+        }
+        return names
+    }
+
     private fun isContent(ref: String) = ref.startsWith("content://")
 
     companion object {
         const val PART_SUFFIX = ".part"
         private const val MEDIA_AUTHORITY = "media"
-        private const val PENDING_KEEP_SECONDS = 365L * 24 * 3600
+
+        /** Pending MediaStore entries expire after a week (D32): a killed download must not litter the Downloads provider for a year. */
+        internal const val PENDING_KEEP_SECONDS = 7L * 24 * 3600
 
         fun guessMime(fileName: String): String? {
             val ext = fileName.substringAfterLast('.', "").lowercase()

@@ -279,6 +279,14 @@
     <string name="notif_done_title">Download complete</string>
     <string name="notif_failed_title">Download failed</string>
     <string name="notif_pause_all">Pause all</string>
+    <string name="notif_failed_body" formatted="true">%1$s: %2$s</string>
+    <string name="media_filename_edit">Edit file name</string>
+    <string name="media_filename_hint">File name before downloading</string>
+    <string name="filename_corrected" formatted="true">Will be saved as: %1$s</string>
+    <string name="rename_title">Rename file</string>
+    <string name="rename_keeps_extension" formatted="true">The .%1$s extension will be kept</string>
+    <string name="snack_renamed">Renamed</string>
+    <string name="snack_rename_failed">Could not rename the file</string>
     <string name="browser_address_hint">Search or type an address</string>
     <string name="browser_forward">Forward</string>
     <string name="browser_reload">Reload</string>

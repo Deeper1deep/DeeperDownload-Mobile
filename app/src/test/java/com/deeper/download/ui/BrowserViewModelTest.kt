@@ -146,4 +146,20 @@ class BrowserViewModelTest {
         assertFalse(sameDocumentUrl("https://a.example.com/p", "https://a.example.com/q"))
         assertFalse(sameDocumentUrl(null, "https://a.example.com/p"))
     }
+
+    @Test
+    fun fileNameDraftKeySeparatesMediaAndVariant() {
+        assertEquals(
+            "https://a.example.com/v.mp4|",
+            fileNameDraftKey("https://a.example.com/v.mp4", null),
+        )
+        assertEquals(
+            "https://a.example.com/v.mp4|https://cdn.example.com/720.m3u8",
+            fileNameDraftKey("https://a.example.com/v.mp4", "https://cdn.example.com/720.m3u8"),
+        )
+        assertFalse(
+            fileNameDraftKey("https://a.example.com/v.mp4", "https://cdn.example.com/720.m3u8") ==
+                fileNameDraftKey("https://a.example.com/v.mp4", "https://cdn.example.com/480.m3u8"),
+        )
+    }
 }

@@ -95,6 +95,19 @@ class DownloadStoreTest {
     }
 
     @Test
+    fun editedFileNameSurvivesSaveAndLoad() {
+        // A pre-download edit (P3) is stored as the item's fileName, so
+        // it must round-trip through the store unchanged, Unicode and
+        // duplicate suffix included.
+        val edited = item.copy(fileName = "My Edited Name (1).mp4")
+        val store = DownloadStore(tmp.root.resolve("d.json"))
+        store.save(listOf(edited))
+        val loaded = store.load().single()
+        assertEquals("My Edited Name (1).mp4", loaded.fileName)
+        assertEquals(edited.copy(speedBps = 0, activeConnections = 0), loaded)
+    }
+
+    @Test
     fun historyIsCapped() {
         var i = item.copy(events = emptyList())
         repeat(100) { i = i.withEvent(DownloadEvent.RETRY, now = it.toLong()) }

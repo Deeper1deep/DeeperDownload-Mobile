@@ -16,6 +16,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -71,6 +72,10 @@ class HlsDownloaderTest {
                                 "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720\nindex.m3u8\n",
                         )
                         path == "/key.bin" -> MockResponse().setBody(Buffer().write(key))
+                        // An fMP4 init section: size + `ftyp` at offset 4 (D29 sniffing).
+                        path == "/init.mp4" -> MockResponse().setBody(
+                            Buffer().write(byteArrayOf(0, 0, 0, 24, 'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte(), 'i'.code.toByte(), 's'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte())),
+                        )
                         path == "/nested.m3u8" -> MockResponse().setBody(
                             "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=640x360\ninner.m3u8\n",
                         )
@@ -244,5 +249,34 @@ class HlsDownloaderTest {
         downloader.download(params(path = "/nested.m3u8", preferredVariantUrl = preferred)) { _, _, _ -> }
         assertArrayEquals("LOW".toByteArray(), part.readBytes())
         assertFalse("the high nested variant must not be fetched", requested.contains("/high2.m3u8"))
+    }
+
+    @Test
+    fun sniffHlsContainerReadsOnlyTheFirstBytes() {
+        assertEquals(
+            "mp4",
+            HlsDownloader.sniffHlsContainer(
+                byteArrayOf(0, 0, 0, 24, 'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte()),
+            ),
+        )
+        assertEquals("ts", HlsDownloader.sniffHlsContainer(byteArrayOf(0x47, 0, 1, 2)))
+        assertNull(HlsDownloader.sniffHlsContainer(byteArrayOf(1, 2, 3)))
+        assertNull(HlsDownloader.sniffHlsContainer(byteArrayOf()))
+        assertNull(HlsDownloader.sniffHlsContainer(byteArrayOf(0, 0, 0)))
+    }
+
+    @Test
+    fun observedExtensionIsTsWhenSegmentsStartWithTheSyncByte() = runBlocking {
+        served = pieces.mapIndexed { i, p -> if (i == 0) p.copyOf().also { it[0] = 0x47 } else p }
+        val result = downloader.download(params()) { _, _, _ -> }
+        assertEquals("ts", result.observedExtension)
+        assertEquals(joined(pieces).size.toLong(), result.totalBytes)
+    }
+
+    @Test
+    fun observedExtensionIsMp4WhenTheInitSectionCarriesFtyp() = runBlocking {
+        playlist = mediaPlaylist(extra = "#EXT-X-MAP:URI=\"init.mp4\"\n")
+        val result = downloader.download(params()) { _, _, _ -> }
+        assertEquals("mp4", result.observedExtension)
     }
 }

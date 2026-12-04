@@ -61,7 +61,17 @@ class HlsDownloader(private val client: OkHttpClient) {
         val preferredVariantUrl: String? = null,
     )
 
-    data class Result(val totalBytes: Long)
+    /**
+     * The download's size plus the container actually observed in the
+     * bytes (D29): `mp4` when an init section or first segment carries
+     * an fMP4 `ftyp` box, `ts` when it starts with the MPEG-TS sync
+     * byte, null when neither signal was seen (e.g. a resumed download
+     * whose first bytes were written by an earlier run). The engine
+     * corrects the item name before finish when this disagrees with
+     * the name chosen from the playlist/MIME alone; MIME is never
+     * trusted over this signal.
+     */
+    data class Result(val totalBytes: Long, val observedExtension: String? = null)
 
     private class Committed(val next: Int, val offset: Long)
 
@@ -77,6 +87,9 @@ class HlsDownloader(private val client: OkHttpClient) {
         val segments = playlist.segments
         val key = loadKey(q, playlist, playlistUrl)
 
+        // The container actually seen in the bytes (D29): the init
+        // section first, else the first segment written in this run.
+        var observedExtension: String? = null
         val target = q.target()
         try {
             var next = 0
@@ -94,6 +107,7 @@ class HlsDownloader(private val client: OkHttpClient) {
                 playlist.initSegmentUrl?.let { initUrl ->
                     val fetched = fetchWithRetry(q, initUrl, playlistUrl, STAGE_INIT)
                     val bytes = fetched.bytes
+                    if (observedExtension == null) observedExtension = sniffHlsContainer(bytes)
                     target.write(bytes, bytes.size, offset)
                     offset += bytes.size
                 }
@@ -114,6 +128,7 @@ class HlsDownloader(private val client: OkHttpClient) {
                             started++
                         }
                         val bytes = inFlight.removeFirst().await()
+                        if (observedExtension == null) observedExtension = sniffHlsContainer(bytes)
                         throttle(q.limiters, bytes.size, job)
                         target.write(bytes, bytes.size, offset)
                         offset += bytes.size
@@ -146,7 +161,7 @@ class HlsDownloader(private val client: OkHttpClient) {
             }
             q.meta.delete()
             onProgress(offset, offset, 0)
-            return Result(offset)
+            return Result(offset, observedExtension)
         } finally {
             runCatching { target.close() }
         }
@@ -373,6 +388,25 @@ class HlsDownloader(private val client: OkHttpClient) {
         internal const val STAGE_KEY = "key"
         internal const val STAGE_INIT = "init"
         internal const val STAGE_SEGMENT = "segment"
+
+        /**
+         * The container a segment's first bytes prove (D29, minimal safe
+         * sniffing): an fMP4 `ftyp` box at offset 4 means fragmented MP4,
+         * a leading `0x47` sync byte means MPEG-TS. Anything else returns
+         * null — the caller keeps the playlist-derived extension rather
+         * than guessing. Only the first bytes are read; the whole segment
+         * is never inspected for this.
+         */
+        internal fun sniffHlsContainer(bytes: ByteArray): String? {
+            if (bytes.size >= 8 &&
+                bytes[4] == 'f'.code.toByte() && bytes[5] == 't'.code.toByte() &&
+                bytes[6] == 'y'.code.toByte() && bytes[7] == 'p'.code.toByte()
+            ) {
+                return "mp4"
+            }
+            if (bytes.isNotEmpty() && bytes[0] == 0x47.toByte()) return "ts"
+            return null
+        }
 
         /**
          * The vector for a piece: the IV in force for that segment (IV

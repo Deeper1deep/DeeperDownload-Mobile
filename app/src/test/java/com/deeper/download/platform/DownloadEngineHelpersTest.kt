@@ -1,5 +1,8 @@
 package com.deeper.download.platform
 
+import com.deeper.download.core.FileCategory
+import com.deeper.download.engine.DownloadItem
+import com.deeper.download.engine.DownloadStatus
 import com.deeper.download.engine.hostOfUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,5 +65,76 @@ class DownloadEngineHelpersTest {
         )
         assertNull(hostOfUrl("not a url"))
         assertNull(hostOfUrl(null))
+    }
+
+    // ---- P3: naming, pause/resume-all, cleanup ----
+
+    @Test
+    fun addFileNameSanitizesTheOverrideAndKeepsTheCandidatesExtension() {
+        assertEquals("my video.mp4", addFileName("clip.mp4", "my: video.txt", emptySet()))
+        assertEquals("clip.mp4", addFileName("clip.mp4", null, emptySet()))
+        assertEquals("clip.mp4", addFileName("clip.mp4", "   ", emptySet()))
+        assertEquals("clip (1).mp4", addFileName("clip.mp4", "clip", setOf("clip.mp4")))
+        assertEquals("CLIP (1).mp4", addFileName("clip.mp4", "CLIP", setOf("clip.mp4")))
+        assertEquals("notes.txt", addFileName("notes", "notes.txt", emptySet()))
+        assertEquals("download.mp4", addFileName("///.mp4", null, emptySet()))
+    }
+
+    @Test
+    fun addFileNameAllocatesDistinctNamesForConcurrentSameNameAdds() {
+        // Sequential allocation against the growing taken set is what
+        // the serialized add() does for concurrent callers (D30).
+        val taken = HashSet<String>()
+        val first = addFileName("video.mp4", null, taken)
+        taken += first
+        val second = addFileName("video.mp4", null, taken)
+        taken += second
+        val third = addFileName("video.mp4", "video", taken)
+        assertEquals(listOf("video.mp4", "video (1).mp4", "video (2).mp4"), listOf(first, second, third))
+    }
+
+    private fun item(id: Long, status: DownloadStatus) = DownloadItem(
+        id = id,
+        url = "https://example.com/$id",
+        fileName = "$id.mp4",
+        mimeType = null,
+        category = FileCategory.OTHER,
+        totalBytes = -1,
+        downloadedBytes = 0,
+        status = status,
+        connections = 1,
+        createdAt = 0,
+    )
+
+    @Test
+    fun pauseAllCoversSavingAndResumeAllCoversFailed() {
+        val items = listOf(
+            item(1, DownloadStatus.QUEUED),
+            item(2, DownloadStatus.DOWNLOADING),
+            item(3, DownloadStatus.SAVING),
+            item(4, DownloadStatus.WAITING_NETWORK),
+            item(5, DownloadStatus.PAUSED),
+            item(6, DownloadStatus.FAILED),
+            item(7, DownloadStatus.COMPLETED),
+        )
+        assertEquals(listOf(1L, 2L, 3L, 4L), idsToPauseAll(items))
+        assertEquals(listOf(5L, 6L), idsToResumeAll(items))
+    }
+
+    @Test
+    fun orphanMetaFilesAreOnlyThoseWithNoLiveItem() {
+        assertEquals(
+            listOf("2.meta", "abc.meta"),
+            orphanMetaFiles(listOf("1.meta", "2.meta", "abc.meta", "3.meta.tmp", "notes.txt"), setOf(1L)),
+        )
+        assertEquals(emptyList<String>(), orphanMetaFiles(listOf("1.meta"), setOf(1L)))
+    }
+
+    @Test
+    fun pendingEntriesExpireAfterAWeek() {
+        assertTrue(
+            "killed downloads must not litter the Downloads provider for a year (D32)",
+            FileSaver.PENDING_KEEP_SECONDS <= 7L * 24 * 3600,
+        )
     }
 }

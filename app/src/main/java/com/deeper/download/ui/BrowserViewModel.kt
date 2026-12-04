@@ -24,9 +24,11 @@ import com.deeper.download.core.clampTextZoom
 import com.deeper.download.core.closeBrowserTab
 import com.deeper.download.core.openBrowserTab
 import com.deeper.download.core.qualityLabel
+import com.deeper.download.core.prepareEditedName
+import com.deeper.download.core.resolvedDownloadName
+import com.deeper.download.core.urlFileName
 import com.deeper.download.core.restoredTabs
 import com.deeper.download.core.snapshotsOf
-import com.deeper.download.core.titleFileName
 import com.deeper.download.core.HistoryEntry
 import com.deeper.download.core.RequestHeaders
 import com.deeper.download.core.addVisit
@@ -62,6 +64,7 @@ import com.deeper.download.engine.YouTubeUnavailableException
 import com.deeper.download.engine.executeCancellable
 import com.deeper.download.engine.fetchBounded
 import com.deeper.download.platform.BrowserMode
+import com.deeper.download.platform.extensionOfFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -93,6 +96,8 @@ data class StreamVariant(
     val isDirectFile: Boolean = false,
     /** The file's content type, for direct files only. */
     val mimeType: String? = null,
+    /** The container extension the extractor announced (`mp4`, `m4a`, `opus`), for direct files only (D29): it wins over a MIME guess when the MIME is missing. */
+    val extension: String? = null,
 )
 
 /** What the app has learned about one detected item. */
@@ -582,6 +587,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 bandwidth = option.bitrate.toLong(),
                 isDirectFile = true,
                 mimeType = option.mimeType,
+                extension = option.extension,
             )
         }.toMutableList()
         if (variants.none { !it.separateAudio } && !video.hlsUrl.isNullOrBlank()) {
@@ -669,8 +675,79 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }.getOrNull()
     }
 
+    /** Draft filename edits, keyed by [fileNameDraftKey]: kept in the ViewModel so a re-resolution of the sheet does not discard a typed name. */
+    private val _nameDrafts = MutableStateFlow<Map<String, String>>(emptyMap())
+    val nameDrafts: StateFlow<Map<String, String>> = _nameDrafts.asStateFlow()
+
+    /** Sets the draft filename for one media/variant pair (an empty draft means "use the default name"). */
+    fun setNameDraft(key: String, value: String) {
+        _nameDrafts.update { it + (key to value) }
+    }
+
+    /** The draft filename for one media/variant pair, or null when the user has not edited it. */
+    fun nameDraft(key: String): String? = _nameDrafts.value[key]?.takeIf { it.isNotBlank() }
+
+    /**
+     * The filename [download] would use for this media/variant when no
+     * override is given: the name the sheet shows and the editor is
+     * pre-filled with. Null when the media has not resolved yet or the
+     * variant needs separate audio. The one place the default name is
+     * computed, so the sheet, the editor, and the download agree.
+     */
+    fun defaultFileName(media: DetectedMedia, variant: StreamVariant? = null): String? {
+        val takenNames = deeper.engine.items.value.map { it.fileName }.toSet()
+        return when (val info = _info.value[media.url]) {
+            is MediaInfo.File -> {
+                if (media.kind == MediaKind.VIDEO) {
+                    resolvedDownloadName(
+                        listOf(controller.title, media.label, urlFileName(media.url)),
+                        extensionOfFileName(info.candidate.fileName),
+                        existingNames = takenNames,
+                    )
+                } else {
+                    info.candidate.fileName
+                }
+            }
+            is MediaInfo.Stream -> {
+                val chosen = variant ?: info.variants.firstOrNull() ?: return null
+                if (chosen.separateAudio) return null
+                val quality = chosen.label.ifBlank { qualityLabel(chosen.height, chosen.bandwidth) }
+                val ext = if (chosen.isDirectFile) {
+                    // D29: the extractor's own extension wins over a MIME
+                    // guess when the MIME is missing (a WebM/Opus stream
+                    // must not be named .mp4).
+                    chosen.extension
+                        ?: FileNames.extensionForMime(chosen.mimeType)
+                        ?: if (chosen.mimeType?.contains("opus", ignoreCase = true) == true) "opus" else "mp4"
+                } else {
+                    if (info.fragmented) "mp4" else "ts"
+                }
+                resolvedDownloadName(
+                    listOf(controller.title, media.label, urlFileName(media.url)),
+                    ext,
+                    qualifier = quality.ifBlank { null },
+                    existingNames = takenNames,
+                )
+            }
+            else -> null
+        }
+    }
+
+    /** The name an edited value would actually be saved as (sanitized, extension corrected, uniquified), or null when unresolved. */
+    fun correctedNameFor(media: DetectedMedia, variant: StreamVariant? = null, typed: String): String? {
+        val defaultName = defaultFileName(media, variant) ?: return null
+        val takenNames = deeper.engine.items.value.map { it.fileName }.toSet()
+        return applyNameOverride(defaultName, typed, takenNames)
+    }
+
+    /** [defaultName] unchanged when there is no override, else the edited name through the shared naming rule. */
+    private fun applyNameOverride(defaultName: String, nameOverride: String?, takenNames: Set<String>): String {
+        val override = nameOverride?.takeIf { it.isNotBlank() } ?: return defaultName
+        return prepareEditedName(override, extensionOfFileName(defaultName), takenNames, fallbackName = defaultName)
+    }
+
     /** Adds a detected file, or one quality of a stream, to the downloads. Returns true when it was added. */
-    fun download(media: DetectedMedia, variant: StreamVariant? = null): Boolean {
+    fun download(media: DetectedMedia, variant: StreamVariant? = null, nameOverride: String? = null): Boolean {
         // D17: an incognito download uses the shared WebView cookie store (there is no per-tab
         // store to separate — the sheet says so). Flush first, best-effort, so the cookies the
         // page set are persisted before the download reads them.
@@ -683,16 +760,13 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             is MediaInfo.File -> {
                 // The page's video is saved under the page title, cleaned — not
                 // whatever name the CDN gave the file. Other files keep the
-                // name the analyzer resolved for them.
-                val candidate = if (media.kind == MediaKind.VIDEO) {
-                    val ext = info.candidate.fileName.substringAfterLast('.', "")
-                    info.candidate.copy(
-                        fileName = titleFileName(controller.title, media.label, ext, existingNames = takenNames),
-                        referer = page,
-                    )
-                } else {
-                    info.candidate.copy(referer = page)
-                }
+                // name the analyzer resolved for them. Either way the name
+                // comes from [defaultFileName], with an edit applied on top.
+                val defaultName = defaultFileName(media) ?: return false
+                val candidate = info.candidate.copy(
+                    fileName = applyNameOverride(defaultName, nameOverride, takenNames),
+                    referer = page,
+                )
                 deeper.engine.add(listOf(candidate))
                 true
             }
@@ -703,20 +777,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     // A YouTube stream: one plain file, saved under the page
                     // title and its quality, with the page as Referer (the
                     // engine adds the browser's cookies per address).
-                    val ext = FileNames.extensionForMime(chosen.mimeType)
-                        ?: if (chosen.mimeType?.contains("opus", ignoreCase = true) == true) "opus" else "mp4"
-                    val quality = chosen.label.ifBlank { qualityLabel(chosen.height, chosen.bandwidth) }
+                    val defaultName = defaultFileName(media, chosen) ?: return false
                     deeper.engine.add(
                         listOf(
                             Candidate(
                                 url = chosen.url,
-                                fileName = titleFileName(
-                                    controller.title,
-                                    media.label,
-                                    ext,
-                                    qualifier = quality.ifBlank { null },
-                                    existingNames = takenNames,
-                                ),
+                                fileName = applyNameOverride(defaultName, nameOverride, takenNames),
                                 mimeType = chosen.mimeType,
                                 sizeBytes = chosen.estimatedBytes,
                                 announcesRanges = false,
@@ -728,19 +794,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     )
                     return true
                 }
-                val quality = chosen.label.ifBlank { qualityLabel(chosen.height, chosen.bandwidth) }
-                val ext = if (info.fragmented) "mp4" else "ts"
+                val defaultName = defaultFileName(media, chosen) ?: return false
                 deeper.engine.add(
                     listOf(
                         Candidate(
                             url = chosen.url,
-                            fileName = titleFileName(
-                                controller.title,
-                                media.label,
-                                ext,
-                                qualifier = quality.ifBlank { null },
-                                existingNames = takenNames,
-                            ),
+                            fileName = applyNameOverride(defaultName, nameOverride, takenNames),
                             mimeType = if (info.fragmented) "video/mp4" else "video/mp2t",
                             sizeBytes = chosen.estimatedBytes,
                             announcesRanges = false,
@@ -812,6 +871,10 @@ internal suspend fun fetchPlaylistText(
 /** Whether a finished page URL differs from the context snapshot's page URL enough to refresh it (D16). Fragment-only differences do not refresh. */
 internal fun pageFinishedNeedsRefresh(finishedUrl: String, snapshotPageUrl: String?): Boolean =
     finishedUrl.substringBefore('#') != snapshotPageUrl?.substringBefore('#')
+
+/** The draft-filename key for one media/variant pair (P3): the media URL plus the variant URL, so a re-resolution does not discard a typed name. */
+internal fun fileNameDraftKey(mediaUrl: String, variantUrl: String?): String =
+    mediaUrl + "|" + (variantUrl ?: "")
 
 /** Whether two addresses name the same document: equal once fragments are stripped (D24 recapture tab matching). */
 internal fun sameDocumentUrl(a: String?, b: String?): Boolean =

@@ -285,6 +285,14 @@
     <string name="notif_done_title">اكتمل التنزيل</string>
     <string name="notif_failed_title">فشل التنزيل</string>
     <string name="notif_pause_all">إيقاف الكل</string>
+    <string name="notif_failed_body" formatted="true">%1$s: %2$s</string>
+    <string name="media_filename_edit">تعديل اسم الملف</string>
+    <string name="media_filename_hint">اسم الملف قبل التنزيل</string>
+    <string name="filename_corrected" formatted="true">سيُحفظ باسم: %1$s</string>
+    <string name="rename_title">إعادة تسمية الملف</string>
+    <string name="rename_keeps_extension" formatted="true">سيبقى الامتداد .%1$s كما هو</string>
+    <string name="snack_renamed">تمت إعادة التسمية</string>
+    <string name="snack_rename_failed">تعذّرت إعادة التسمية</string>
     <string name="browser_address_hint">ابحث أو اكتب عنوانًا</string>
     <string name="browser_forward">للأمام</string>
     <string name="browser_reload">إعادة التحميل</string>
