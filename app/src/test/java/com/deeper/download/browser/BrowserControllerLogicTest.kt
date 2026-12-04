@@ -16,20 +16,20 @@ class BrowserControllerLogicTest {
         // id is still a different document, and non-YouTube pages keep
         // the previous rule (a query change is a different document).
         assertEquals(
-            "youtube:A",
-            pageDocumentKey("https://www.youtube.com/watch?v=A#t=10"),
+            "youtube:AAAAAAAAAAA",
+            pageDocumentKey("https://www.youtube.com/watch?v=AAAAAAAAAAA#t=10"),
         )
         assertEquals(
-            "youtube:A",
-            pageDocumentKey("https://www.youtube.com/watch?v=A"),
+            "youtube:AAAAAAAAAAA",
+            pageDocumentKey("https://www.youtube.com/watch?v=AAAAAAAAAAA"),
         )
         assertEquals(
-            "youtube:A",
-            pageDocumentKey("https://m.youtube.com/watch?v=A&si=abc&pp=xyz"),
+            "youtube:AAAAAAAAAAA",
+            pageDocumentKey("https://m.youtube.com/watch?v=AAAAAAAAAAA&si=abc&pp=xyz"),
         )
         assertEquals(
-            "youtube:B",
-            pageDocumentKey("https://www.youtube.com/watch?v=B"),
+            "youtube:BBBBBBBBBBB",
+            pageDocumentKey("https://www.youtube.com/watch?v=BBBBBBBBBBB"),
         )
         assertEquals(
             "https://example.com/page?x=1",
