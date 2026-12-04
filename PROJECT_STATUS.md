@@ -14,6 +14,12 @@ Current state is on branch `phase-3-browser` (phase 2 is merged to `main`; phase
 - **YouTube** — NewPipe Extractor v0.27.1 (see THIRD_PARTY_NOTICES.md): a pasted watch / Shorts / `youtu.be` link is extracted before the generic HTML probe and offers combined video+sound qualities plus sound-only streams, downloaded with the existing segmented downloader; on a YouTube page in the browser the video itself is listed as detected media with the same choices. Combined formats only — picture-only tracks are shown disabled, because there is still no merge (see "Audio merge" below). Not supported: live broadcasts, playlists, DASH, and videos that need signing in (age-restricted, private, paid, geo-blocked); those fail with a clear message instead of "no media found". Device checklist below.
 - Screens for Downloads, Browser, and Settings; design system with 8 languages and light/dark/system themes. Unit tests cover the engine, HLS, the filter engine, and media detection, and an emulator workflow in the repo walks the main flow, including browser detection and MP4 + HLS downloads.
 
+## In progress: WebView engine modernization (branch `feature/webview-engine-modernization`, not merged)
+
+Code written but **not yet compiled or tested on CI or a device**: AndroidX WebKit 1.18.0 dependency, provider detection and
+Settings engine page, real user agent, profile-based private tabs, renderer-crash recovery, explicit security policy.
+See `docs/BROWSER_ENGINE.md` for what is and is not done.
+
 ## Found on device
 
 - The user installed the app on a phone: the browser start screen had no visible search bar. (The fix is in code; see the browser line above.)
