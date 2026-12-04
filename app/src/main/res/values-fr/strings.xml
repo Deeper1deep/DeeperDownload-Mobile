@@ -114,6 +114,8 @@
     <string name="analysis_http" formatted="true">Le serveur a répondu par une erreur (code %1$d).</string>
     <string name="analysis_no_media">Aucun fichier téléchargeable n’a été trouvé sur cette page.</string>
     <string name="analysis_stream_only">Cette page ne propose qu’un flux (m3u8/mpd), que cette version ne peut pas enregistrer en un seul fichier.</string>
+    <string name="analysis_unavailable">Cette vidéo ne peut pas être téléchargée sans connexion. Elle peut être soumise à une limite d’âge, privée, payante ou bloquée dans votre pays.</string>
+    <string name="analysis_playlist">Les playlists YouTube ne sont pas encore prises en charge. Collez plutôt le lien d’une seule vidéo.</string>
     <string name="cat_video">Vidéo</string>
     <string name="cat_audio">Audio</string>
     <string name="cat_document">Document</string>

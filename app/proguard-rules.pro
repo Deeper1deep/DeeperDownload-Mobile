@@ -7,3 +7,13 @@
 
 # libtorrent4j: the native library calls into this JNI class by name, so it must not be renamed or removed.
 -keep class org.libtorrent4j.swig.libtorrent_jni {*;}
+
+# NewPipe Extractor (YouTube): the keep rules its README requires.
+-keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.classfile.ClassFileWriter
+-dontwarn org.mozilla.javascript.tools.**
+
+# Rhino (used by NewPipe Extractor) references desktop-JVM classes that Android does not have.
+-dontwarn java.beans.**
+-dontwarn javax.script.**
+-dontwarn jdk.dynalink.**

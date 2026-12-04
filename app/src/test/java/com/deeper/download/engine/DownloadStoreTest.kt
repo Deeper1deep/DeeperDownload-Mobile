@@ -60,6 +60,54 @@ class DownloadStoreTest {
     }
 
     @Test
+    fun corruptFileFallsBackToThePreviousGoodCopy() {
+        val file = tmp.root.resolve("d.json")
+        val store = DownloadStore(file)
+        store.save(listOf(item))
+        val second = item.copy(id = 8, fileName = "second.mp4")
+        store.save(listOf(second))
+        assertTrue("the first save is kept as the backup", tmp.root.resolve("d.json.bak").exists())
+        file.writeText("{ not json")
+        val loaded = DownloadStore(file).load()
+        assertEquals(listOf(item.copy(speedBps = 0, activeConnections = 0)), loaded)
+        assertTrue(tmp.root.resolve("d.json.bad").exists())
+    }
+
+    @Test
+    fun singleCorruptEntryIsSalvagedFromATruncatedFile() {
+        val file = tmp.root.resolve("d.json")
+        val good = org.json.JSONObject()
+            .put("id", 7)
+            .put("url", "https://example.com/a.mp4")
+            .put("fileName", "a.mp4")
+            .put("category", "VIDEO")
+            .put("totalBytes", 1000)
+            .put("downloadedBytes", 400)
+            .put("status", "PAUSED")
+            .put("connections", 16)
+            .put("createdAt", 123)
+        // The array is truncated mid-object: the first entry must still load.
+        file.writeText("[${good},{\"id\":42,\"url\":\"https://example.com/b.mp4\",\"fileName\":\"b")
+        val loaded = DownloadStore(file).load()
+        assertEquals(1, loaded.size)
+        assertEquals(7L, loaded.single().id)
+        assertEquals("a.mp4", loaded.single().fileName)
+    }
+
+    @Test
+    fun editedFileNameSurvivesSaveAndLoad() {
+        // A pre-download edit (P3) is stored as the item's fileName, so
+        // it must round-trip through the store unchanged, Unicode and
+        // duplicate suffix included.
+        val edited = item.copy(fileName = "My Edited Name (1).mp4")
+        val store = DownloadStore(tmp.root.resolve("d.json"))
+        store.save(listOf(edited))
+        val loaded = store.load().single()
+        assertEquals("My Edited Name (1).mp4", loaded.fileName)
+        assertEquals(edited.copy(speedBps = 0, activeConnections = 0), loaded)
+    }
+
+    @Test
     fun historyIsCapped() {
         var i = item.copy(events = emptyList())
         repeat(100) { i = i.withEvent(DownloadEvent.RETRY, now = it.toLong()) }

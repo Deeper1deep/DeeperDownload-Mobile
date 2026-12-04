@@ -48,6 +48,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.deeper.download.R
 import com.deeper.download.core.Format
 import com.deeper.download.core.extractFirstUrl
+import com.deeper.download.core.prepareEditedName
 import com.deeper.download.core.isValidMagnetLink
 import com.deeper.download.core.looksLikeMagnetLink
 import com.deeper.download.engine.AnalysisException
@@ -61,6 +62,8 @@ private fun analysisErrorText(failed: AddState.Failed): String = when (failed.ki
     AnalysisException.Kind.HTTP -> stringResource(R.string.analysis_http, failed.httpCode)
     AnalysisException.Kind.NO_MEDIA -> stringResource(R.string.analysis_no_media)
     AnalysisException.Kind.STREAM_ONLY -> stringResource(R.string.analysis_stream_only)
+    AnalysisException.Kind.UNAVAILABLE -> stringResource(R.string.analysis_unavailable)
+    AnalysisException.Kind.PLAYLIST -> stringResource(R.string.analysis_playlist)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -209,6 +212,25 @@ fun AddLinkSheet(
                     val candidates = s.analysis.candidates
                     var picked by remember(s) { mutableStateOf(setOf(0)) }
                     var nameText by remember(s) { mutableStateOf(candidates.firstOrNull()?.fileName.orEmpty()) }
+                    // P3: the typed name goes through the same shared
+                    // naming rule as the media sheet (sanitize + correct
+                    // extension + uniqueness); the corrected name is
+                    // shown back, and the engine re-applies the same
+                    // rule defensively. Single-candidate only, as before.
+                    val correctedName = if (candidates.size == 1) {
+                        val single = candidates.first()
+                        val dot = single.fileName.lastIndexOf('.')
+                        val ext = if (dot > 0) single.fileName.substring(dot + 1) else ""
+                        val correctExt = if (ext.length in 1..5 && ext.all { it.isLetterOrDigit() }) ext else ""
+                        prepareEditedName(
+                            nameText,
+                            correctExt,
+                            items.map { it.fileName }.toSet(),
+                            fallbackName = single.fileName,
+                        )
+                    } else {
+                        null
+                    }
                     Text(
                         stringResource(
                             when {
@@ -268,6 +290,13 @@ fun AddLinkSheet(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (correctedName != null && nameText.isNotBlank() && correctedName != nameText.trim()) {
+                            Text(
+                                stringResource(R.string.filename_corrected, correctedName),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.textSecondary,
+                            )
+                        }
                     }
                     val first = candidates.getOrNull(picked.minOrNull() ?: 0)
                     val folder = "Download/Deeper" + if (settings.folderPerType && first != null) "/${first.category.folderName}" else ""

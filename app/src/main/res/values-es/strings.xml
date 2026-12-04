@@ -114,6 +114,8 @@
     <string name="analysis_http" formatted="true">El servidor respondió con un error (código %1$d).</string>
     <string name="analysis_no_media">No se encontraron archivos descargables en esta página.</string>
     <string name="analysis_stream_only">Esta página solo ofrece una transmisión (m3u8/mpd) que esta versión no puede guardar como un solo archivo.</string>
+    <string name="analysis_unavailable">Este vídeo no se puede descargar sin iniciar sesión. Puede tener restricción de edad, ser privado, de pago o estar bloqueado en tu país.</string>
+    <string name="analysis_playlist">Las listas de reproducción de YouTube aún no son compatibles. Pega el enlace de un solo vídeo.</string>
     <string name="cat_video">Vídeo</string>
     <string name="cat_audio">Audio</string>
     <string name="cat_document">Documento</string>

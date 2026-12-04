@@ -75,6 +75,19 @@ class ProcessDeathRestoreTest {
     }
 
     @Test
+    fun editedNameSurvivesAProcessKill() {
+        // An edited name (P3) is the stored fileName: it must survive
+        // the kill/restart boundary exactly like progress and the
+        // saved location do.
+        val edited = midDownload().copy(fileName = "My Edited Name (1).mp4")
+        DownloadStore(storeFile()).save(listOf(edited))
+        val restored = DownloadStore(storeFile()).load().single()
+        assertEquals("My Edited Name (1).mp4", restored.fileName)
+        assertEquals("content://media/external/downloads/99", restored.targetRef)
+        assertEquals(edited.copy(speedBps = 0, activeConnections = 0), restored)
+    }
+
+    @Test
     fun completedItemKeepsItsSavedLocationAcrossARestart() {
         val done = midDownload().copy(
             id = 15,

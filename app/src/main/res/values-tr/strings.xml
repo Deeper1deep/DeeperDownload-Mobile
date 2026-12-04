@@ -114,6 +114,8 @@
     <string name="analysis_http" formatted="true">Sunucu hata döndürdü (kod %1$d).</string>
     <string name="analysis_no_media">Bu sayfada indirilebilir dosya bulunamadı.</string>
     <string name="analysis_stream_only">Bu sayfa yalnızca bir akış (m3u8/mpd) sunuyor; bu sürüm bunu tek dosya olarak kaydedemez.</string>
+    <string name="analysis_unavailable">Bu video oturum açmadan indirilemez. Yaş sınırlı, özel, ücretli veya ülkenizde engelli olabilir.</string>
+    <string name="analysis_playlist">YouTube oynatma listeleri henüz desteklenmiyor. Bunun yerine tek bir video bağlantısı yapıştırın.</string>
     <string name="cat_video">Video</string>
     <string name="cat_audio">Ses</string>
     <string name="cat_document">Belge</string>

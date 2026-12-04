@@ -114,6 +114,8 @@
     <string name="analysis_http" formatted="true">Der Server antwortete mit einem Fehler (Code %1$d).</string>
     <string name="analysis_no_media">Auf dieser Seite wurden keine herunterladbaren Dateien gefunden.</string>
     <string name="analysis_stream_only">Diese Seite bietet nur einen Stream (m3u8/mpd), den diese Version nicht als einzelne Datei speichern kann.</string>
+    <string name="analysis_unavailable">Dieses Video kann nicht ohne Anmeldung heruntergeladen werden. Es ist evtl. altersbeschränkt, privat, kostenpflichtig oder in deinem Land gesperrt.</string>
+    <string name="analysis_playlist">YouTube-Playlists werden noch nicht unterstützt. Füge stattdessen einen einzelnen Videolink ein.</string>
     <string name="cat_video">Video</string>
     <string name="cat_audio">Audio</string>
     <string name="cat_document">Dokument</string>

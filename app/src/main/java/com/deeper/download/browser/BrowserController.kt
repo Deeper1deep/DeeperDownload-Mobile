@@ -22,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.deeper.download.core.FileNames
+import com.deeper.download.core.YoutubeUrls
 import com.deeper.download.core.desktopUserAgent
 import com.deeper.download.core.resolveAddressInput
 import com.deeper.download.engine.Http
@@ -77,6 +79,22 @@ class BrowserController(
 
     /** Called for every entry added to the WebView's own history; the owner decides what to record. */
     var onVisit: ((url: String, isReload: Boolean) -> Unit)? = null
+
+    /** Called when a page starts loading (main thread), after [url] is set; the owner refreshes the browser request context from it. */
+    var onPageStarted: ((url: String) -> Unit)? = null
+
+    /** Called when a page finishes loading (main thread), after [url] is set; the owner refreshes the browser request context when the finished URL differs from the snapshot's page URL (D16). */
+    var onPageFinished: ((url: String) -> Unit)? = null
+
+    /**
+     * Whether the current page is playing media through its own player with no direct address
+     * (a `blob:`/MSE player, D10). The sheet shows its distinct empty-player state for this.
+     */
+    var unresolvedPlayer by mutableStateOf(false)
+        private set
+
+    /** The document key of the last main-frame load that cleared the collector (D14). */
+    private var lastClearedDocumentKey: String? = null
 
     /** Called when the current page's title arrives or changes. */
     var onTitleChanged: (() -> Unit)? = null
@@ -155,13 +173,18 @@ class BrowserController(
     // ---- Per-tab modes ----
 
     /**
-     * Desktop mode: a desktop user agent (built from the app's mobile one by
-     * the tested core helper) with the wide viewport the settings already
-     * enable. The caller reloads when it wants the change to take effect.
+     * Desktop mode: a desktop user agent (built from the WebView's current one by the tested
+     * core helper, D36) with the wide viewport the settings already enable. The caller reloads
+     * when it wants the change to take effect. The desktop UA is derived from the WebView's
+     * *current* `userAgentString` at toggle time, so it tracks WebView updates; the pure helper
+     * falls back to a fixed desktop agent only when the live UA is unreadable or
+     * unrecognisable. The UA is never changed mid-download: downloads capture it per request
+     * context.
      */
     fun applyDesktopMode(desktop: Boolean) {
+        val liveUserAgent = runCatching { webView.settings.userAgentString }.getOrNull()
         webView.settings.userAgentString =
-            if (desktop) desktopUserAgent(Http.USER_AGENT) else Http.USER_AGENT
+            if (desktop) desktopUserAgent(liveUserAgent) else Http.USER_AGENT
     }
 
     fun setTextZoom(percent: Int) {
@@ -243,6 +266,7 @@ class BrowserController(
 
     private fun refreshMedia() {
         media = collector.listed
+        unresolvedPlayer = collector.hasBlobOnlyPlayer
     }
 
     /** Hides the quality playlists of a stream that is already listed. */
@@ -255,6 +279,7 @@ class BrowserController(
     fun clearMedia() {
         collector.clear()
         media = emptyList()
+        unresolvedPlayer = false
     }
 
     /** The browser's own User-Agent, sent with requests the app makes for this page's media. */
@@ -283,6 +308,24 @@ class BrowserController(
         }
     }
 
+    /**
+     * A YouTube video page is its own media entry: its streams live in the
+     * player's JavaScript state, so neither the page's requests (ciphered
+     * `googlevideo` addresses, `blob:` playback) nor the page scan can see
+     * them. The view model resolves this entry through the extractor
+     * instead of probing the address. Offered on every page finish and
+     * history update, so in-page navigation to another video is caught
+     * too; the collector lists each address once.
+     */
+    private fun offerYouTubeMedia(link: String) {
+        if (!YoutubeUrls.isYouTubeVideoUrl(link)) return
+        val label = title.takeIf { it.isNotBlank() }?.let { FileNames.sanitize(it) }
+            ?: UrlInput.hostOf(link).orEmpty()
+        if (collector.addDetected(DetectedMedia(link, MediaKind.VIDEO, label, source = MediaSource.PLAYER))) {
+            refreshMedia()
+        }
+    }
+
     private fun typeOf(request: WebResourceRequest): ResourceType {
         val path = request.url.path.orEmpty().lowercase()
         return when (path.substringAfterLast('.', "")) {
@@ -305,15 +348,26 @@ class BrowserController(
     private inner class Client : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val link = request.url.toString()
-            if (MediaClassifier.fromRequest(link) != null) {
+            // Protection first (D37): a request from a blocked host is answered with nothing and
+            // is never classified as media, so a blocked ad/tracker address cannot reach the
+            // sheet. Classification only runs for allowed hosts, and only for GET requests — a
+            // POST-only address is not downloadable with a plain GET probe.
+            val blockedKind = if (!request.isForMainFrame) {
+                val host = pageHost
+                if (protection.isActiveFor(host)) protection.engine.check(link, host, typeOf(request)) else null
+            } else {
+                null
+            }
+            if (shouldClassifyMediaRequest(request.method, blockedKind != null) &&
+                MediaClassifier.fromRequest(link) != null
+            ) {
                 main.post { if (collector.addRequest(link)) refreshMedia() }
             }
-            if (request.isForMainFrame) return null
-            val host = pageHost
-            if (!protection.isActiveFor(host)) return null
-            val kind = protection.engine.check(link, host, typeOf(request)) ?: return null
-            protection.record(kind)
-            return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+            if (blockedKind != null) {
+                protection.record(blockedKind)
+                return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+            }
+            return null
         }
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -340,9 +394,21 @@ class BrowserController(
             pageHost = UrlInput.hostOf(link)
             loading = true
             failed = false
-            collector.clear()
-            media = emptyList()
+            // D14: redirects, reloads and consent hops fire this again for the same document.
+            // Only a genuinely different document wipes what was captured; a repeated start
+            // for the same address keeps it. The YouTube entry is re-offered here too, so the
+            // sheet can resolve through the extractor before the page finishes (idempotent:
+            // the collector lists each address once).
+            val key = pageDocumentKey(link)
+            if (key != lastClearedDocumentKey) {
+                lastClearedDocumentKey = key
+                collector.clear()
+                media = emptyList()
+                unresolvedPlayer = false
+            }
+            offerYouTubeMedia(link)
             syncState(view)
+            onPageStarted?.invoke(link)
         }
 
         override fun onPageCommitVisible(view: WebView, link: String) {
@@ -355,6 +421,10 @@ class BrowserController(
             syncState(view)
             injectCosmetic(view)
             scanForMedia(view)
+            offerYouTubeMedia(link)
+            // D16: the finished URL may differ from the started one (meta-refresh / JS redirect
+            // landing after onPageStarted); the owner refreshes the context snapshot from it.
+            onPageFinished?.invoke(link)
             // Players are often created a moment after the page loads.
             main.postDelayed({ if (view.url == link) scanForMedia(view) }, 2500)
             main.postDelayed({ if (view.url == link) scanForMedia(view) }, 6000)
@@ -363,6 +433,7 @@ class BrowserController(
         override fun doUpdateVisitedHistory(view: WebView, link: String, isReload: Boolean) {
             url = link
             syncState(view)
+            offerYouTubeMedia(link)
             onVisit?.invoke(link, isReload)
         }
 
@@ -447,3 +518,15 @@ class BrowserController(
         val MEDIA_EXT = setOf("mp4", "m4v", "webm", "mkv", "mov", "mp3", "m4a", "aac", "ogg", "opus", "wav", "flac")
     }
 }
+
+/**
+ * The document identity used to decide whether a page start wipes the media collector (D14):
+ * the whole address without its fragment. The query is part of the identity — `watch?v=A` and
+ * `watch?v=B` are different documents on the same path — while a fragment-only change and a
+ * repeated start for the same address are not.
+ */
+internal fun pageDocumentKey(url: String): String = url.trim().substringBefore('#')
+
+/** Whether a subresource request may be classified as media (D37): GET requests on allowed hosts only. */
+internal fun shouldClassifyMediaRequest(method: String?, blocked: Boolean): Boolean =
+    !blocked && method.equals("GET", ignoreCase = true)
