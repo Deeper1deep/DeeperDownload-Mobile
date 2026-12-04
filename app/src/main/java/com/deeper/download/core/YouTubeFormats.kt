@@ -317,15 +317,12 @@ fun fpsOf(rawFps: Int): Int = if (rawFps in 1..240) rawFps else 0
  * suffix the browser appends, so a filename built from the page title
  * carries the video title itself. Null when the title has nothing usable.
  */
+private val TITLE_SUFFIX = Regex("^(.*?)\\s*[-\u2013\u2014|]\\s*YouTube$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
 fun cleanYouTubePageTitle(title: String?): String? {
     val text = title?.trim().orEmpty()
     if (text.isEmpty()) return null
-    var cleaned = text
-    for (suffix in listOf(" - YouTube", " – YouTube", " — YouTube", " | YouTube")) {
-        if (cleaned.endsWith(suffix, ignoreCase = true)) {
-            cleaned = cleaned.dropLast(suffix.length).trim()
-            break
-        }
-    }
+    val match = TITLE_SUFFIX.matchEntire(text)
+    val cleaned = if (match != null) match.groupValues[1].trim() else text
     return cleaned.takeIf { it.isNotBlank() }
 }
