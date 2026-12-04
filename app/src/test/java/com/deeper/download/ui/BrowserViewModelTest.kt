@@ -75,8 +75,9 @@ class BrowserViewModelTest {
             assertTrue(variant.text.contains("seg.ts"))
         }
         val masterRequest = server.takeRequest(5, TimeUnit.SECONDS)!!
-        // The master fetch carries the page URL as its Referer chain.
-        assertEquals("https://video.example.com/watch/123", masterRequest.getHeader("Referer"))
+        // The master fetch carries the page as its Referer chain; the playlist server is a
+        // different origin from the page, so only the page origin is sent.
+        assertEquals("https://video.example.com", masterRequest.getHeader("Referer"))
         val variantRequest = server.takeRequest(5, TimeUnit.SECONDS)!!
         // The variant fetch carries the master playlist URL as its Referer chain.
         assertEquals(server.url("/master.m3u8").toString(), variantRequest.getHeader("Referer"))
