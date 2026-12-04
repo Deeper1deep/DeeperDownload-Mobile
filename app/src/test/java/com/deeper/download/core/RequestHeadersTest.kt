@@ -30,7 +30,7 @@ class RequestHeadersTest {
                 userAgent = "TestAgent/1",
                 targetUrl = "https://cdn.example.com/clip.mp4",
             )
-        assertEquals("https://video.example.com/", headers["Referer"])
+        assertEquals("https://video.example.com", headers["Referer"])
         assertEquals("https://video.example.com", headers["Origin"])
     }
 
@@ -43,7 +43,7 @@ class RequestHeadersTest {
                 targetUrl = "https://cdn.example.com/clip.mp4",
                 sendOrigin = false,
             )
-        assertEquals("https://video.example.com/", headers["Referer"])
+        assertEquals("https://video.example.com", headers["Referer"])
         assertFalse(headers.containsKey("Origin"))
     }
 
@@ -55,7 +55,7 @@ class RequestHeadersTest {
                 userAgent = "TestAgent/1",
                 targetUrl = "https://cdn.example.com/clip.mp4",
             )
-        assertEquals("https://video.example.com:8443/", headers["Referer"])
+        assertEquals("https://video.example.com:8443", headers["Referer"])
         assertEquals("https://video.example.com:8443", headers["Origin"])
     }
 
@@ -80,7 +80,7 @@ class RequestHeadersTest {
                 userAgent = "TestAgent/1",
             )
         val headers = context.previewHeaders("https://cdn.example.com/clip.mp4")
-        assertEquals("https://video.example.com/", headers["Referer"])
+        assertEquals("https://video.example.com", headers["Referer"])
         assertEquals("https://video.example.com", headers["Origin"])
         assertFalse(headers.containsKey("Cookie"))
         // The blanket toHeaders() behaviour is unchanged (D22): it still carries the full
