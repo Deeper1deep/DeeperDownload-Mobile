@@ -145,7 +145,7 @@ class RequestContextInterceptorTest {
         assertNull(result.header("Origin"))
         assertEquals("Extractor-UA", result.header("User-Agent"))
         assertEquals("kept", result.header("X-Custom"))
-        assertEquals("https://www.youtube.com", result.header("Referer"))
+        assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ", result.header("Referer"))
     }
 
     @Test

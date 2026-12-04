@@ -14,6 +14,14 @@ import okhttp3.Response
  * that hop's own URL — a frozen header map set once per download cannot do
  * that, and an application interceptor runs only once per call.
  *
+ * The one exception is `User-Agent`: it is hop-invariant, so it is also
+ * applied once per call by an application interceptor (see
+ * `applyUserAgent`, wired in `Http.newClient`), which runs before
+ * OkHttp's `BridgeInterceptor` — otherwise Bridge would fill in
+ * `okhttp/<version>` first and the network interceptor's
+ * only-when-absent UA logic would never fire on the wire. Referer,
+ * Origin, and Cookie stay network-only, per hop.
+ *
  * Per hop, from the [RequestContext] carried as the request's tag (falling
  * back to the [RequestContextProvider] snapshot only for the User-Agent):
  *
@@ -67,6 +75,20 @@ class RequestContextInterceptor(
     }
 
     companion object {
+        /** The UA `applyContext` and the application interceptor agree on: tag, then snapshot, then the fixed fallback. */
+        internal fun userAgentFor(tag: RequestContext?, snapshot: RequestContext?): String =
+            tag?.userAgent?.takeIf { it.isNotBlank() }
+                ?: snapshot?.userAgent?.takeIf { it.isNotBlank() }
+                ?: Http.USER_AGENT
+
+        /** Applies only the User-Agent decision to [request]: never replaces a UA the caller already set. */
+        internal fun applyUserAgent(request: Request, snapshot: RequestContext?): Request {
+            if (request.header("User-Agent") != null) return request
+            return request.newBuilder()
+                .header("User-Agent", userAgentFor(request.tag(RequestContext::class.java), snapshot))
+                .build()
+        }
+
         /**
          * The pure per-hop decision, factored out so tests can assert it for
          * `https` URLs (MockWebServer serves plain `http`, which the
@@ -79,13 +101,8 @@ class RequestContextInterceptor(
         ): Request {
             val hopUrl = request.url
             val tag = request.tag(RequestContext::class.java)
-            val builder = request.newBuilder()
-
-            val tagUserAgent = tag?.userAgent?.takeIf { it.isNotBlank() }
-            if (request.header("User-Agent") == null) {
-                val snapshotUserAgent = snapshot?.userAgent?.takeIf { it.isNotBlank() }
-                builder.header("User-Agent", tagUserAgent ?: snapshotUserAgent ?: Http.USER_AGENT)
-            }
+            val withUserAgent = applyUserAgent(request, snapshot)
+            val builder = withUserAgent.newBuilder()
 
             if (tag != null) {
                 val referer = tag.referer
@@ -113,7 +130,7 @@ class RequestContextInterceptor(
             } else if (tag != null) {
                 val cookie = runCatching { cookieSource?.cookiesFor(hopUrl.toString()) }.getOrNull()
                 if (cookie.isNullOrBlank()) builder.removeHeader("Cookie") else builder.header("Cookie", cookie)
-            } else if (request.header("Cookie") == null) {
+            } else if (withUserAgent.header("Cookie") == null) {
                 val cookie = runCatching { cookieSource?.cookiesFor(hopUrl.toString()) }.getOrNull()
                 if (!cookie.isNullOrBlank()) builder.header("Cookie", cookie)
             }

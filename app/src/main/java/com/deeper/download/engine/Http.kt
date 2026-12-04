@@ -48,9 +48,11 @@ object Http {
      * HTTP/1.1 on purpose: with HTTP/2 every parallel request would share one TCP connection,
      * which defeats downloading one file over several connections.
      *
-     * Request context (Referer/Origin/User-Agent/cookies) is applied by
+     * Request context (Referer/Origin/cookies) is applied by
      * [RequestContextInterceptor] as a network interceptor, so it runs per
-     * redirect hop. Callers with no [provider]/[cookieSource] (unit tests,
+     * redirect hop; User-Agent alone is also applied once per call by an
+     * application interceptor below, before OkHttp's BridgeInterceptor
+     * can fill in its own default. Callers with no [provider]/[cookieSource] (unit tests,
      * and any code that has no browser session) get the fixed User-Agent
      * fallback only and no cookies — production must pass both, via
      * `DeeperApp`, so downloads never silently fall back to a client
@@ -67,6 +69,9 @@ object Http {
         .connectionPool(ConnectionPool(40, 5, TimeUnit.MINUTES))
         .followRedirects(true)
         .followSslRedirects(true)
+        .addInterceptor { chain ->
+            chain.proceed(RequestContextInterceptor.applyUserAgent(chain.request(), provider?.current))
+        }
         .addNetworkInterceptor(RequestContextInterceptor(provider, cookieSource))
         .build()
 }
