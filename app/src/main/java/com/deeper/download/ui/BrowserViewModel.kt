@@ -1,7 +1,6 @@
 package com.deeper.download.ui
 
 import android.app.Application
-import android.webkit.CookieManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.deeper.download.browser.BrowserController
@@ -92,6 +91,29 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     val protection = deeper.protection
     private val analyzer = LinkAnalyzer(deeper.httpClient)
 
+    /** The running private session (one temporary WebView profile shared by all open private tabs). */
+    private val privateSession = com.deeper.download.browser.PrivateSession()
+
+    /** True when the installed WebView can keep private tabs truly separate from normal ones. */
+    val privateSupported: Boolean get() = com.deeper.download.platform.WebEngine.supportsPrivateProfiles()
+
+    /** Reads and probes made for a private tab use the private profile's cookies only, checked again on every redirect hop. */
+    private val privateHttp: okhttp3.OkHttpClient by lazy {
+        com.deeper.download.engine.Http.newClient().newBuilder().addNetworkInterceptor { chain ->
+            val request = chain.request()
+            val cookie = privateSession.cookieHeaderFor(request.url.toString())
+            chain.proceed(if (cookie == null) request else request.newBuilder().header("Cookie", cookie).build())
+        }.build()
+    }
+    private val privateAnalyzer: LinkAnalyzer by lazy { LinkAnalyzer(privateHttp) }
+
+    private fun activeIsPrivate(): Boolean = activeTab()?.incognito == true
+
+    /** Cookies for a request about the active tab's page, from that tab's own profile. */
+    fun cookiesFor(url: String): String? =
+        if (activeIsPrivate()) privateSession.cookieHeaderFor(url)
+        else runCatching { android.webkit.CookieManager.getInstance().getCookie(url) }.getOrNull()
+
     private val _downloadLinks = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
     /** Links the page itself asked to download (a tapped download link). */
@@ -124,7 +146,18 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun createController(tabId: String): BrowserController {
         val tab = _tabs.value.firstOrNull { it.id == tabId }
-        val created = BrowserController(getApplication(), protection) { _downloadLinks.tryEmit(it) }
+        val created = if (tab?.incognito == true) {
+            // Fail closed: a private tab is never created in the normal profile.
+            check(privateSupported) { "Private profiles are not supported by this WebView" }
+            val session = privateSession
+            BrowserController(
+                getApplication(), protection, { _downloadLinks.tryEmit(it) },
+                profileName = session.profileName(),
+                cookieManager = session.cookieManager() ?: error("No private cookie store"),
+            )
+        } else {
+            BrowserController(getApplication(), protection) { _downloadLinks.tryEmit(it) }
+        }
         if (tab?.incognito == true) created.applyIncognitoSettings()
         if (tab != null) {
             created.applyDesktopMode(tab.desktop)
@@ -161,6 +194,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Opens a tab and switches to it. Returns false when the tab limit is reached. */
     fun newTab(incognito: Boolean = false): Boolean {
+        // No private tab without real isolation (the screen tells the user why).
+        if (incognito && !privateSupported) return false
         val tab = BrowserTabState(
             id = newTabId(),
             incognito = incognito,
@@ -183,16 +218,14 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val closing = _tabs.value.firstOrNull { it.id == tabId } ?: return
         val (updated, newActive) = closeBrowserTab(_tabs.value, _activeTabId.value, tabId, newTabId())
         controllers.remove(tabId)?.let { closingController ->
-            if (closing.incognito) closingController.clearIncognitoTraces()
             closingController.destroy()
         }
         _tabs.value = updated
         _activeTabId.value = newActive
-        // The last incognito tab is gone: drop the session cookies it shared
-        // the app-wide store with (that store is the WebView platform's, and
-        // session cookies are the part an incognito session owns).
+        // The last private tab is gone: every private WebView is destroyed above, so the private profile
+        // (cookies, cache, storage, service workers) can be deleted. The normal profile is never touched.
         if (closing.incognito && updated.none { it.incognito }) {
-            CookieManager.getInstance().removeSessionCookies(null)
+            privateSession.end()
         }
         persistBrowserData()
     }
@@ -241,7 +274,6 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val restored = restoredTabs(snapshots) { newTabId() }
         _tabs.value = restored.ifEmpty { listOf(BrowserTabState(id = newTabId(), desktop = defaultDesktop())) }
         _activeTabId.value = _tabs.value[savedActive.coerceIn(0, _tabs.value.lastIndex)].id
-        deeper.webUserAgent = controller.userAgent
         // The one writer for the browser store: saves run one at a time, in
         // order, and always write the latest state (the same pattern the
         // download engine uses for its own store).
@@ -396,7 +428,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Referer, Origin and the WebView's User-Agent for requests about this page's media. Cookies are added per address by the HTTP client. */
     private fun headers(): Map<String, String> =
-        RequestHeaders.build(controller.url.takeIf { it.startsWith("http") }, deeper.webUserAgent ?: controller.userAgent)
+        RequestHeaders.build(controller.url.takeIf { it.startsWith("http") }, controller.userAgent)
 
     /** Starts looking at an item (size, name, qualities) once. */
     fun ensureInfo(media: DetectedMedia) {
@@ -451,11 +483,14 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun resolveFile(media: DetectedMedia): MediaInfo =
-        MediaInfo.File(analyzer.analyze(media.url, headers()).candidates.first())
+        MediaInfo.File(
+            (if (activeIsPrivate()) privateAnalyzer else analyzer).analyze(media.url, headers()).candidates.first()
+                .let { if (activeIsPrivate()) it.copy(isPrivate = true) else it },
+        )
 
     private suspend fun fetchText(url: String): String = withContext(Io.dispatcher) {
         val request = Request.Builder().url(url).apply { headers().forEach { (k, v) -> header(k, v) } }.build()
-        deeper.httpClient.newCall(request).execute().use { resp ->
+        (if (activeIsPrivate()) privateHttp else deeper.httpClient).newCall(request).execute().use { resp ->
             if (!resp.isSuccessful) throw HttpFailure(resp.code)
             resp.peekBody(2L * 1024 * 1024).string()
         }
@@ -533,6 +568,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                             validator = null,
                             isStream = true,
                             referer = page,
+                            isPrivate = activeIsPrivate(),
                         ),
                     ),
                 )
@@ -545,6 +581,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         controllers.values.forEach { it.destroy() }
         controllers.clear()
+        privateSession.end()
         super.onCleared()
     }
 
