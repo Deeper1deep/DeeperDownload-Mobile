@@ -22,6 +22,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.SwitchDefaults
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -86,27 +97,37 @@ private fun <T> ChoiceRow(options: List<T>, selected: T, label: @Composable (T) 
 /** A tappable Settings row that opens one of the privacy manager sheets. */
 @Composable
 private fun PrivacyRow(title: String, onClick: () -> Unit) {
-    val c = Deeper.colors
-    Row(
-        Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, modifier = Modifier.weight(1f))
-        Text("›", style = MaterialTheme.typography.titleMedium, color = c.textSecondary)
-    }
+    SettingRow(Icons.Rounded.Shield, title, onClick = onClick)
 }
 
 /** A Settings switch row for one of the stored privacy toggles. */
 @Composable
 private fun PrivacySwitch(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    SettingRow(Icons.Rounded.Block, title, trailing = { DeeperSwitch(checked, onCheckedChange) })
+}
+
+/** One plain statement about privacy, with a check mark. */
+@Composable
+private fun PrivacyLine(text: String) {
     val c = Deeper.colors
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = c.secondary, modifier = Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary, modifier = Modifier.padding(start = 16.dp))
     }
+}
+
+@Composable
+private fun deeperSwitchColors() = SwitchDefaults.colors(
+    checkedTrackColor = Deeper.colors.primary,
+    checkedThumbColor = Deeper.colors.onPrimary,
+    uncheckedTrackColor = Deeper.colors.surfaceVariant,
+    uncheckedThumbColor = Deeper.colors.textMuted,
+    uncheckedBorderColor = Deeper.colors.border,
+)
+
+@Composable
+fun DeeperSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Switch(checked = checked, onCheckedChange = onCheckedChange, colors = deeperSwitchColors())
 }
 
 @Composable
@@ -131,6 +152,8 @@ fun SettingsScreen() {
     val c = Deeper.colors
     var languageDialog by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var showClearData by remember { mutableStateOf(false) }
+    val browserVm: BrowserViewModel = viewModel()
     // Folder picker for the save-folder setting: the chosen tree URI is stored
     // as a string, and the persistable permission is taken so it survives
     // restarts. The engine does not read it yet (a later change wires that).
@@ -178,13 +201,11 @@ fun SettingsScreen() {
                             repo.update { it.copy(globalSpeedLimitBps = v) }
                         }
                     }
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.settings_folder_per_type), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
-                            Text(stringResource(R.string.settings_folder_per_type_hint), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-                        }
-                        Switch(checked = settings.folderPerType, onCheckedChange = { v -> repo.update { it.copy(folderPerType = v) } })
-                    }
+                    SettingRow(
+                        Icons.Rounded.FolderOpen, stringResource(R.string.settings_folder_per_type),
+                        subtitle = stringResource(R.string.settings_folder_per_type_hint),
+                        trailing = { DeeperSwitch(settings.folderPerType) { v -> repo.update { it.copy(folderPerType = v) } } },
+                    )
                     SettingBlock(stringResource(R.string.settings_save_location)) {
                         val folderLabel = when {
                             settings.saveFolderUri.isBlank() -> "Download/Deeper"
@@ -208,13 +229,11 @@ fun SettingsScreen() {
                             }
                         }
                     }
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.settings_wifi_only), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
-                            Text(stringResource(R.string.settings_wifi_only_hint), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-                        }
-                        Switch(checked = settings.wifiOnly, onCheckedChange = { v -> repo.update { it.copy(wifiOnly = v) } })
-                    }
+                    SettingRow(
+                        Icons.Rounded.Wifi, stringResource(R.string.settings_wifi_only),
+                        subtitle = stringResource(R.string.settings_wifi_only_hint),
+                        trailing = { DeeperSwitch(settings.wifiOnly) { v -> repo.update { it.copy(wifiOnly = v) } } },
+                    )
                 }
             }
 
@@ -242,17 +261,11 @@ fun SettingsScreen() {
                     SettingBlock(stringResource(R.string.settings_accent)) {
                         AccentRow(selected = settings.accentId, onSelect = { v -> repo.update { it.copy(accentId = v) } })
                     }
-                    Row(
-                        Modifier.fillMaxWidth().clickable { languageDialog = true }.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium, color = c.textPrimary, modifier = Modifier.weight(1f))
-                        Text(
-                            LANGUAGES.firstOrNull { it.first == currentTag }?.second ?: stringResource(R.string.language_system),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = c.primary,
-                        )
-                    }
+                    SettingRow(
+                        Icons.Rounded.Language, stringResource(R.string.settings_language),
+                        value = LANGUAGES.firstOrNull { it.first == currentTag }?.second ?: stringResource(R.string.language_system),
+                        onClick = { languageDialog = true },
+                    )
                 }
             }
 
@@ -276,10 +289,23 @@ fun SettingsScreen() {
                 }
             }
 
+            SectionTitle(stringResource(R.string.browser_clear_data))
+            Panel(Modifier.fillMaxWidth()) {
+                SettingRow(
+                    Icons.Rounded.Delete, stringResource(R.string.browser_clear_data),
+                    subtitle = stringResource(R.string.browser_clear_data_hint),
+                    onClick = { showClearData = true },
+                )
+            }
+
             SectionTitle(stringResource(R.string.settings_section_privacy))
             Panel(Modifier.fillMaxWidth()) {
                 Column {
                     Text(stringResource(R.string.privacy_body), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.padding(16.dp))
+                    PrivacyLine(stringResource(R.string.privacy_no_account))
+                    PrivacyLine(stringResource(R.string.privacy_no_ads))
+                    PrivacyLine(stringResource(R.string.privacy_no_telemetry))
+                    PrivacyLine(stringResource(R.string.privacy_local_first))
                     PrivacyRow(stringResource(R.string.privacy_filter_lists)) { showFilterLists = true }
                     PrivacyRow(stringResource(R.string.privacy_custom_rules)) { showCustomRules = true }
                     PrivacyRow(stringResource(R.string.protection_allowed_sites)) { showAllowedSites = true }
@@ -319,6 +345,23 @@ fun SettingsScreen() {
         }
     }
 
+    if (showClearData) {
+        AlertDialog(
+            onDismissRequest = { showClearData = false },
+            title = { Text(stringResource(R.string.clear_data_title)) },
+            text = { Text(stringResource(R.string.clear_data_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearData = false
+                    browserVm.clearHistory()
+                    android.webkit.CookieManager.getInstance().removeAllCookies(null)
+                    android.webkit.WebStorage.getInstance().deleteAllData()
+                    runCatching { browserVm.controller.webView.clearCache(true) }
+                }) { Text(stringResource(R.string.clear_data_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { showClearData = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
     if (showAbout) {
         AboutSheet(onDismiss = { showAbout = false })
     }
