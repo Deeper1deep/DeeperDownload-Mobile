@@ -136,6 +136,12 @@ fun withCorrectExtension(name: String, correctExtension: String): String {
  * A name with nothing usable becomes `"download"`.
  */
 fun sanitizedCandidateName(name: String): String {
+    // An extension-only name (".mp4") keeps its extension under the fallback name.
+    val rawName = name.replace(ILLEGAL_CHARS, "").trim()
+    if (rawName.startsWith(".")) {
+        val rest = rawName.trimStart('.')
+        if (rest.length in 1..5 && rest.all { it.isLetterOrDigit() }) return "$FALLBACK_FILE_NAME.${rest.lowercase(Locale.US)}"
+    }
     val cleaned = cleanFileName(name)
     if (cleaned.isEmpty()) return FALLBACK_FILE_NAME
     val ext = extensionSuffix(cleaned)
