@@ -214,7 +214,7 @@ class AuthenticatedHlsFixtureTest {
             // full page URL as Referer (same origin as the page).
             val masterOnOrigin =
                 originSeen.singleOrNull { it.path.orEmpty().startsWith("/master.m3u8") }
-                    ?: fail("no master request reached the origin")
+                    ?: throw AssertionError("no master request reached the origin")
             assertTrue(masterOnOrigin.getHeader("Cookie")?.contains("web=1") == true)
             assertEquals(pageUrl, masterOnOrigin.getHeader("Referer"))
 
@@ -224,7 +224,7 @@ class AuthenticatedHlsFixtureTest {
             // response, never sent with it.
             val masterOnCdn =
                 cdnSeen.singleOrNull { it.path.orEmpty().startsWith("/cdn/master.m3u8") }
-                    ?: fail("no master request reached the CDN")
+                    ?: throw AssertionError("no master request reached the CDN")
             assertTrue(masterOnCdn.path.orEmpty().contains("token=$token"))
             assertEquals("https://localhost:${origin.port}", masterOnCdn.getHeader("Referer"))
             assertTrue(masterOnCdn.getHeader("Cookie")?.contains("web=1") == true)
@@ -236,7 +236,7 @@ class AuthenticatedHlsFixtureTest {
             // download's capture winning the name collision.
             val variant =
                 cdnSeen.singleOrNull { it.path.orEmpty().startsWith("/cdn/v.m3u8") }
-                    ?: fail("no variant request reached the CDN")
+                    ?: throw AssertionError("no variant request reached the CDN")
             assertTrue(variant.path.orEmpty().contains("token=$token"))
             assertEquals(cdnMasterUrl(), variant.getHeader("Referer"))
             val variantCookie = variant.getHeader("Cookie").orEmpty()
@@ -250,7 +250,7 @@ class AuthenticatedHlsFixtureTest {
             for (name in listOf("s0.ts", "s1.ts")) {
                 val segment =
                     cdnSeen.singleOrNull { it.path.orEmpty().startsWith("/cdn/$name") }
-                        ?: fail("no request for $name")
+                        ?: throw AssertionError("no request for $name")
                 assertTrue(segment.path.orEmpty().contains("token=$token"))
                 assertEquals(cdnVariantUrl(), segment.getHeader("Referer"))
                 val cookie = segment.getHeader("Cookie").orEmpty()
@@ -280,7 +280,7 @@ class AuthenticatedHlsFixtureTest {
             assertArrayEquals(directBytes, directPart.readBytes())
             val directSegment =
                 cdnSeen.singleOrNull { it.path.orEmpty().startsWith("/cdn/d0.ts") }
-                    ?: fail("no direct segment request")
+                    ?: throw AssertionError("no direct segment request")
             val directCookie = directSegment.getHeader("Cookie").orEmpty()
             assertTrue("the browser cookie still applies", directCookie.contains("web=1"))
             assertFalse("another download's captured cookie must not leak", directCookie.contains("sess="))
