@@ -196,7 +196,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 cookieManager = session.cookieManager() ?: error("No private cookie store"),
             )
         } else {
-            BrowserController(getApplication(), protection) { _downloadLinks.tryEmit(it) }
+            BrowserController(getApplication(), protection, { _downloadLinks.tryEmit(it) })
         }
         if (tab?.incognito == true) created.applyIncognitoSettings()
         if (tab != null) {
