@@ -839,7 +839,7 @@ private fun StatusLine(item: DownloadItem) {
 }
 
 @Composable
-private fun DeleteDialog(items: List<DownloadItem>, onDismiss: () -> Unit, onConfirm: (deleteFile: Boolean) -> Unit) {
+internal fun DeleteDialog(items: List<DownloadItem>, onDismiss: () -> Unit, onConfirm: (deleteFile: Boolean) -> Unit) {
     val anyFinished = items.any { it.status == DownloadStatus.COMPLETED }
     var deleteFile by remember { mutableStateOf(false) }
     val title = when {
