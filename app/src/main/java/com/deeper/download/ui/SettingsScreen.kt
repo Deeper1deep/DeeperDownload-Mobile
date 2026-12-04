@@ -126,6 +126,7 @@ fun SettingsScreen() {
     val protection = context.deeperApp.protection
     val settings by repo.settings.collectAsStateWithLifecycle()
     var showFilterLists by remember { mutableStateOf(false) }
+    var showEngine by remember { mutableStateOf(false) }
     var showCustomRules by remember { mutableStateOf(false) }
     var showAllowedSites by remember { mutableStateOf(false) }
     val c = Deeper.colors
@@ -274,6 +275,7 @@ fun SettingsScreen() {
                         repo.update { it.copy(browserMode = v) }
                     }
                 }
+                PrivacyRow(stringResource(R.string.engine_title)) { showEngine = true }
             }
 
             SectionTitle(stringResource(R.string.settings_section_privacy))
@@ -321,6 +323,9 @@ fun SettingsScreen() {
 
     if (showAbout) {
         AboutSheet(onDismiss = { showAbout = false })
+    }
+    if (showEngine) {
+        BrowserEngineSheet(onDismiss = { showEngine = false })
     }
     if (showFilterLists) {
         FilterListsSheet(protection = protection, onDismiss = { showFilterLists = false })
