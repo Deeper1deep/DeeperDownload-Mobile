@@ -114,6 +114,8 @@
     <string name="analysis_http" formatted="true">Сервер вернул ошибку (код %1$d).</string>
     <string name="analysis_no_media">На этой странице нет файлов для загрузки.</string>
     <string name="analysis_stream_only">Страница предлагает только поток (m3u8/mpd), который эта версия не может сохранить одним файлом.</string>
+    <string name="analysis_unavailable">Это видео нельзя скачать без входа в аккаунт. Возможно, оно с возрастным ограничением, приватное, платное или недоступно в вашей стране.</string>
+    <string name="analysis_playlist">Плейлисты YouTube пока не поддерживаются. Вставьте ссылку на одно видео.</string>
     <string name="cat_video">Видео</string>
     <string name="cat_audio">Аудио</string>
     <string name="cat_document">Документ</string>
