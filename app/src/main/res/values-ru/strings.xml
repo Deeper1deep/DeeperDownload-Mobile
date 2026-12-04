@@ -535,4 +535,25 @@
     <string name="engine_yes">Да</string>
     <string name="engine_no">Нет</string>
     <string name="engine_unknown">Неизвестно</string>
+    <string name="error_dns">Не удалось открыть адрес сервера. Проверьте подключение и повторите попытку.</string>
+    <string name="error_http_refused">Сервер отклонил запрос (код %1$d) — возможно, ссылку нужно обновить на странице браузера или потребуется войти в аккаунт</string>
+    <string name="error_sign_in_required">Для этого файла нужен вход — войдите в браузере и повторите попытку</string>
+    <string name="error_third_party_cookies_hint">Возможная причина — блокировка сторонних файлов cookie: отключите её в настройках и повторите попытку</string>
+    <string name="error_timeout">Время ожидания подключения к серверу истекло. Повторите попытку.</string>
+    <string name="error_tls">Не удалось установить защищённое подключение к серверу. Проверьте дату, время и сеть, затем повторите попытку.</string>
+    <string name="filename_corrected">Будет сохранено как: %1$s</string>
+    <string name="media_dash_unsupported">Это поток DASH, скачивание которого пока не поддерживается.</string>
+    <string name="media_empty_player">Видео воспроизводится во встроенном плеере страницы, прямой ссылки для скачивания нет.</string>
+    <string name="media_filename_edit">Изменить имя файла</string>
+    <string name="media_filename_hint">Имя файла перед скачиванием</string>
+    <string name="media_incognito_shared_cookies">Скачивания из вкладки инкогнито используют общее хранилище cookie приложения.</string>
+    <string name="media_needs_separate_audio">Для всех доступных качеств нужна отдельная звуковая дорожка, поэтому сохранить файл целиком пока нельзя.</string>
+    <string name="media_preview_error">Не удалось выполнить предпросмотр (код ошибки %1$d, %2$d).</string>
+    <string name="media_reason_playlist_too_large">слишком большой плейлист</string>
+    <string name="media_subtitles_unsupported">Этот поток содержит субтитры, которые пока не скачиваются отдельным файлом.</string>
+    <string name="notif_failed_body">%1$s: %2$s</string>
+    <string name="rename_keeps_extension">Расширение .%1$s будет сохранено</string>
+    <string name="rename_title">Переименовать файл</string>
+    <string name="snack_rename_failed">Не удалось переименовать файл</string>
+    <string name="snack_renamed">Переименовано</string>
 </resources>
