@@ -1,6 +1,7 @@
 package com.deeper.download.torrent
 
 import android.Manifest
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
@@ -151,6 +152,36 @@ class TorrentExporter(private val context: Context) {
             "${Environment.DIRECTORY_DOWNLOADS}/${TorrentExportPlan.ROOT}/$folder"
         } else {
             File(legacy!!.dir, "${TorrentExportPlan.ROOT}/$folder").path
+        }
+    }
+
+    /**
+     * Deletes what [export] copied for [record], best effort. Blocking: call it from a background
+     * thread. Does nothing for a torrent that was never exported.
+     */
+    fun deleteExported(record: TorrentRecord) {
+        val exported = record.exportedPath ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val folder = "${Environment.DIRECTORY_DOWNLOADS}/${TorrentExportPlan.ROOT}/${TorrentExportPlan.folderName(record)}/"
+            val resolver = context.contentResolver
+            val uri = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val ids = ArrayList<Long>()
+            // LIKE treats '%' and '_' in a name as wildcards, so every row is checked again exactly.
+            resolver.query(
+                uri,
+                arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.RELATIVE_PATH),
+                "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?",
+                arrayOf("$folder%"),
+                null,
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    if (c.getString(1)?.startsWith(folder) == true) ids += c.getLong(0)
+                }
+            }
+            ids.forEach { resolver.delete(ContentUris.withAppendedId(uri, it), null, null) }
+        } else {
+            val dir = if (exported.startsWith("/")) File(exported) else File(legacyBase().dir, exported.removePrefix("${Environment.DIRECTORY_DOWNLOADS}/"))
+            if (dir.path.contains(TorrentExportPlan.ROOT)) dir.deleteRecursively()
         }
     }
 
