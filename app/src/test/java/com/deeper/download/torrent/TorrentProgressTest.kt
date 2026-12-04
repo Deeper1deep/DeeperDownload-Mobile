@@ -16,7 +16,9 @@ class TorrentProgressTest {
         wanted: Long = 1_000,
         done: Long = 400,
         rate: Long = 100,
-    ) = TorrentLive(state, paused, hasError, wanted, done, rate, peers = 3, seeds = 1)
+        uploaded: Long = 0,
+        downloaded: Long = 0,
+    ) = TorrentLive(state, paused, hasError, wanted, done, rate, peers = 3, seeds = 1, uploadedBytes = uploaded, downloadedBytes = downloaded)
 
     private fun record(phase: TorrentPhase = TorrentPhase.DOWNLOADING, done: Long = 0) =
         TorrentRecord("0123456789abcdef0123456789abcdef01234567", "N", phase = phase, totalBytes = 1_000, doneBytes = done)
@@ -53,13 +55,48 @@ class TorrentProgressTest {
 
     @Test
     fun finishedAndErrorWin() {
-        assertEquals(TorrentPhase.EXPORTING, TorrentProgress.phaseFor(TorrentPhase.DOWNLOADING, live(EngineState.FINISHED)))
-        assertEquals(TorrentPhase.EXPORTING, TorrentProgress.phaseFor(TorrentPhase.DOWNLOADING, live(EngineState.SEEDING)))
-        // A finished download wins over "paused": it is still exported.
-        assertEquals(TorrentPhase.EXPORTING, TorrentProgress.phaseFor(TorrentPhase.PAUSED, live(EngineState.SEEDING, paused = true)))
+        // A finished download that reached the seed ratio is exported.
+        assertEquals(TorrentPhase.EXPORTING, TorrentProgress.phaseFor(TorrentPhase.DOWNLOADING, live(EngineState.FINISHED, uploaded = 1_000, downloaded = 1_000)))
+        assertEquals(TorrentPhase.EXPORTING, TorrentProgress.phaseFor(TorrentPhase.DOWNLOADING, live(EngineState.SEEDING, uploaded = 2_000, downloaded = 1_000)))
+        // Reaching the ratio wins over "paused": it is still exported.
+        assertEquals(TorrentPhase.EXPORTING, TorrentProgress.phaseFor(TorrentPhase.PAUSED, live(EngineState.SEEDING, paused = true, uploaded = 1_000, downloaded = 1_000)))
         assertEquals(TorrentPhase.ERROR, TorrentProgress.phaseFor(TorrentPhase.DOWNLOADING, live(hasError = true)))
         // But an error does not beat a finished download's next step either: error is checked first.
-        assertEquals(TorrentPhase.ERROR, TorrentProgress.phaseFor(TorrentPhase.DOWNLOADING, live(EngineState.SEEDING, hasError = true)))
+        assertEquals(TorrentPhase.ERROR, TorrentProgress.phaseFor(TorrentPhase.DOWNLOADING, live(EngineState.SEEDING, hasError = true, uploaded = 1_000, downloaded = 1_000)))
+    }
+
+    @Test
+    fun finishedTorrentSeedsUntilTheRatioIsReached() {
+        // Complete, ratio not reached: keep running as DOWNLOADING, never EXPORTING.
+        assertEquals(TorrentPhase.DOWNLOADING, TorrentProgress.phaseFor(TorrentPhase.DOWNLOADING, live(EngineState.SEEDING, uploaded = 0, downloaded = 1_000)))
+        assertEquals(TorrentPhase.DOWNLOADING, TorrentProgress.phaseFor(TorrentPhase.CHECKING, live(EngineState.FINISHED, uploaded = 999, downloaded = 1_000)))
+        // Exactly the ratio ends seeding.
+        assertEquals(TorrentPhase.EXPORTING, TorrentProgress.phaseFor(TorrentPhase.DOWNLOADING, live(EngineState.SEEDING, uploaded = 1_000, downloaded = 1_000)))
+        // A paused seeding torrent stays paused until the user resumes it.
+        assertEquals(TorrentPhase.PAUSED, TorrentProgress.phaseFor(TorrentPhase.PAUSED, live(EngineState.SEEDING, paused = true, uploaded = 10, downloaded = 1_000)))
+        // A paused handle on a live record (just added to the session) leaves the phase alone.
+        assertEquals(TorrentPhase.CHECKING, TorrentProgress.phaseFor(TorrentPhase.CHECKING, live(EngineState.SEEDING, paused = true, uploaded = 10, downloaded = 1_000)))
+    }
+
+    @Test
+    fun seedingStateAndRatio() {
+        val l = live(EngineState.SEEDING, uploaded = 500, downloaded = 1_000)
+        assertTrue(l.seeding)
+        assertEquals(0.5, l.ratio, 1e-9)
+        assertTrue(live(EngineState.FINISHED).seeding)
+        assertFalse(live(EngineState.SEEDING, paused = true).seeding)
+        assertFalse(live(EngineState.SEEDING, hasError = true).seeding)
+        assertFalse(live(EngineState.DOWNLOADING).seeding)
+    }
+
+    @Test
+    fun shareRatioRules() {
+        assertEquals(0.5, TorrentProgress.shareRatio(500, 1_000, 9_999), 1e-9)
+        assertEquals(2.0, TorrentProgress.shareRatio(2_000, 1_000, 0), 1e-9)
+        // Nothing downloaded: the torrent's size stands in, so it is never infinite.
+        assertEquals(0.25, TorrentProgress.shareRatio(250, 0, 1_000), 1e-9)
+        assertEquals(0.0, TorrentProgress.shareRatio(100, 0, 0), 1e-9) // neither is known
+        assertEquals(0.0, TorrentProgress.shareRatio(-5, 1_000, 1_000), 1e-9) // negative counts as 0
     }
 
     @Test
