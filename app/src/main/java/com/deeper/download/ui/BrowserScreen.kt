@@ -1178,11 +1178,18 @@ private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.protection_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
-
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.protection_enabled), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = c.textPrimary)
-                Switch(checked = enabled, onCheckedChange = { protection.setEnabled(it) })
+                Icon(Icons.Rounded.Shield, contentDescription = null, tint = if (enabled) c.secondary else c.textMuted, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.protection_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+                    Text(
+                        stringResource(if (enabled) R.string.protection_on else R.string.protection_off),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (enabled) c.secondary else c.textSecondary,
+                    )
+                }
+                DeeperSwitch(enabled) { protection.setEnabled(it) }
             }
             if (host != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1190,11 +1197,10 @@ private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
                         Text(stringResource(R.string.protection_site_allowed), style = MaterialTheme.typography.bodyLarge, color = c.textPrimary)
                         Text(host, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                     }
-                    Switch(
-                        checked = protection.isSiteAllowed(host),
-                        enabled = enabled,
-                        onCheckedChange = { protection.setSiteAllowed(host, it) },
-                    )
+                    DeeperSwitch(protection.isSiteAllowed(host)) { protection.setSiteAllowed(host, it) }
+                }
+                if (protection.isSiteAllowed(host)) {
+                    Text(stringResource(R.string.protection_site_bypassed), style = MaterialTheme.typography.bodySmall, color = c.warning)
                 }
             }
 
