@@ -82,6 +82,8 @@ data class DownloadItem(
     /** True when [url] is an HLS playlist that is downloaded piece by piece. */
     val isStream: Boolean = false,
     val referer: String? = null,
+    /** Started from a private tab: sent without normal-profile cookies. */
+    val isPrivate: Boolean = false,
     /** Where the file is being written right now: a pending MediaStore entry or a file. Becomes [savedUri] when done. */
     val targetRef: String? = null,
     val savedUri: String? = null,
