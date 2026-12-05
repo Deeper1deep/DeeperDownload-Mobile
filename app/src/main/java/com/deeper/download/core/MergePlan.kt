@@ -35,7 +35,7 @@ data class MergePlan(
 
 private fun baseName(name: String): String = name.substringBeforeLast('.', name)
 
-private fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowercase()
+private fun trackExtension(name: String): String = name.substringAfterLast('.', "").lowercase()
 
 /**
  * The normalised video codec name (`h264`, `vp9`, `av1`, `h265`, …) for
@@ -68,10 +68,10 @@ fun audioCodecName(codec: String?, extension: String): String? {
 }
 
 private fun videoCodecOf(track: TrackFile): String? =
-    videoCodecName(track.videoCodec, extensionOf(track.name))
+    videoCodecName(track.videoCodec, trackExtension(track.name))
 
 private fun audioCodecOf(track: TrackFile): String? =
-    audioCodecName(track.audioCodec, extensionOf(track.name))
+    audioCodecName(track.audioCodec, trackExtension(track.name))
 
 private fun normalizeVideoCodec(codec: String): String {
     val c = codec.lowercase()
