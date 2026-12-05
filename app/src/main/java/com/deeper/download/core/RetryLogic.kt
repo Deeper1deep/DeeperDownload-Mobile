@@ -84,3 +84,11 @@ fun retryDelayMs(attempt: Int, retryAfterMs: Long?, random: Double): Long {
     val r = random.coerceIn(0.0, 0.999999)
     return half + (half * r).toLong() + (backoff - half * 2)
 }
+
+/**
+ * A 416 answer to a resume request means the partial file does not fit what the server has now
+ * (the file changed or shrank). Starting that download over once is right; doing it again would
+ * only loop. Nothing is restarted when there was nothing downloaded yet.
+ */
+fun shouldRestartOn416(httpStatus: Int, downloadedBytes: Long, alreadyRestarted: Boolean): Boolean =
+    httpStatus == 416 && downloadedBytes > 0 && !alreadyRestarted
