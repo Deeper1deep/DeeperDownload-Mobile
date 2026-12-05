@@ -9,6 +9,7 @@ import com.deeper.download.core.VolatileRequestContextProvider
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStore
 import com.deeper.download.engine.Http
+import com.deeper.download.engine.guardCredentials
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
