@@ -14,7 +14,6 @@ import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
-import android.net.http.SslError
 import androidx.webkit.WebSettingsCompat
 import android.view.ViewGroup
 import android.os.Build
