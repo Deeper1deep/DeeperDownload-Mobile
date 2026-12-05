@@ -22,6 +22,10 @@ enum class FailureMessage {
     DNS_ERROR,
     /** The server stopped answering in time (`timeout` code). */
     TIMEOUT_ERROR,
+    /** Merging a paired video+audio download failed (`merge` code): the tracks could not be combined into one file. */
+    MERGE_FAILED,
+    /** The stored quality is no longer offered (`quality_gone` code): a fresh extraction has no matching quality key. */
+    QUALITY_GONE,
 }
 
 /**
@@ -48,6 +52,7 @@ data class FailureInfo(val message: FailureMessage, val httpCode: Int = 0, val t
  * - other `http:N` → HTTP_ERROR with the code
  * - `stream` → STREAM_ERROR
  * - `tls` → TLS_ERROR, `dns` → DNS_ERROR, `timeout` → TIMEOUT_ERROR
+ * - `merge` → MERGE_FAILED, `quality_gone` → QUALITY_GONE
  * - anything else (including null and `incomplete`) → UNKNOWN
  *
  * [wifiOnlyBlocked] wins over every code: when the Wi-Fi-only setting is
@@ -69,6 +74,8 @@ fun failureInfoFor(
         errorCode == "tls" -> FailureInfo(FailureMessage.TLS_ERROR)
         errorCode == "dns" -> FailureInfo(FailureMessage.DNS_ERROR)
         errorCode == "timeout" -> FailureInfo(FailureMessage.TIMEOUT_ERROR)
+        errorCode == "merge" -> FailureInfo(FailureMessage.MERGE_FAILED)
+        errorCode == "quality_gone" -> FailureInfo(FailureMessage.QUALITY_GONE)
         errorCode.startsWith("http:") -> {
             val code = errorCode.removePrefix("http:").toIntOrNull() ?: 0
             // D18: a 403/401 while third-party cookies are blocked carries the hint flag; the
