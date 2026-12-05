@@ -587,4 +587,8 @@
     <string name="bx_blocked_total">Bisher blockiert: %1$d</string>
     <string name="bx_private_saved">Seiten in privaten Tabs erscheinen nicht im Verlauf; Cookies und Daten werden gelöscht, wenn alle privaten Tabs geschlossen sind.</string>
     <string name="bx_private_limits">Heruntergeladene Dateien bleiben erhalten; Websites, Anbieter und Netzwerk können deine Aktivität weiterhin sehen.</string>
+    <string name="media_more_formats">Weitere Formate (%1$d)</string>
+    <string name="media_advanced_sources">Erweiterte Quellen</string>
+    <string name="media_no_reencoding">Ohne Neukodierung</string>
+    <string name="media_recommended">Empfohlen</string>
 </resources>

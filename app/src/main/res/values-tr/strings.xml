@@ -587,4 +587,8 @@
     <string name="bx_blocked_total">Şimdiye kadar engellenen: %1$d</string>
     <string name="bx_private_saved">Gizli sekmelerdeki sayfalar geçmişe kaydedilmez; tüm gizli sekmeler kapanınca çerez ve veriler silinir.</string>
     <string name="bx_private_limits">İndirilen dosyalar cihazda kalır; siteler, internet sağlayıcınız ve ağınız etkinliğinizi görebilir.</string>
+    <string name="media_more_formats">Diğer biçimler (%1$d)</string>
+    <string name="media_advanced_sources">Gelişmiş kaynaklar</string>
+    <string name="media_no_reencoding">Yeniden kodlama yok</string>
+    <string name="media_recommended">Önerilen</string>
 </resources>

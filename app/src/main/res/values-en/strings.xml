@@ -587,4 +587,8 @@
     <string name="bx_blocked_total">Blocked so far: %1$d</string>
     <string name="bx_private_saved">Pages in private tabs are not kept in history, and their cookies and data are deleted when all private tabs are closed.</string>
     <string name="bx_private_limits">Downloaded files stay on the device, and websites, your internet provider and your network may still see your activity.</string>
+    <string name="media_more_formats">More formats (%1$d)</string>
+    <string name="media_advanced_sources">Advanced sources</string>
+    <string name="media_no_reencoding">No re-encoding</string>
+    <string name="media_recommended">Recommended</string>
 </resources>

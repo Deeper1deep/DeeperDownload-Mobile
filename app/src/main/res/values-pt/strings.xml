@@ -587,4 +587,8 @@
     <string name="bx_blocked_total">Bloqueados até agora: %1$d</string>
     <string name="bx_private_saved">As páginas privadas não ficam no histórico; os cookies e dados são apagados ao fechar todos os separadores privados.</string>
     <string name="bx_private_limits">Os ficheiros transferidos permanecem; os sites, o fornecedor e a rede ainda podem ver a sua atividade.</string>
+    <string name="media_more_formats">Mais formatos (%1$d)</string>
+    <string name="media_advanced_sources">Fontes avançadas</string>
+    <string name="media_no_reencoding">Sem recodificação</string>
+    <string name="media_recommended">Recomendado</string>
 </resources>

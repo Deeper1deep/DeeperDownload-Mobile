@@ -587,4 +587,8 @@
     <string name="bx_blocked_total">Bloqueados hasta ahora: %1$d</string>
     <string name="bx_private_saved">Las páginas privadas no se guardan en el historial; sus cookies y datos se borran al cerrar todas las pestañas privadas.</string>
     <string name="bx_private_limits">Los archivos descargados permanecen; los sitios, tu proveedor y tu red aún pueden ver tu actividad.</string>
+    <string name="media_more_formats">Más formatos (%1$d)</string>
+    <string name="media_advanced_sources">Fuentes avanzadas</string>
+    <string name="media_no_reencoding">Sin recodificación</string>
+    <string name="media_recommended">Recomendado</string>
 </resources>
