@@ -173,7 +173,9 @@ fun OkHttpClient.Builder.guardRedirects(): OkHttpClient.Builder {
             }
         val response = chain.proceed(outgoing)
         if (response.isRedirect) {
-            val target = response.header("Location")?.let { request.url.resolve(it)?.toString() }
+            val location = response.header("Location")
+            // HttpUrl.resolve returns null for non-web schemes; check the raw target so those are blocked too.
+            val target = location?.let { request.url.resolve(it)?.toString() ?: it }
             if (target != null) {
                 val verdict = RequestSecurity.checkRedirect(url, target)
                 if (verdict != RequestSecurity.RedirectVerdict.ALLOW) {
