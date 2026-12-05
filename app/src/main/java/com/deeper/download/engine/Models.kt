@@ -81,6 +81,10 @@ data class DownloadItem(
     val createdAt: Long,
     /** True when [url] is an HLS playlist that is downloaded piece by piece. */
     val isStream: Boolean = false,
+    /** Sound file joined to [url] (a picture-only file) when the download ends; null for ordinary downloads. */
+    val audioUrl: String? = null,
+    /** [url] is a video page: the real file is chosen when the download starts (playlist entries). */
+    val resolveLater: Boolean = false,
     val referer: String? = null,
     /** Started from a private tab: sent without normal-profile cookies. */
     val isPrivate: Boolean = false,

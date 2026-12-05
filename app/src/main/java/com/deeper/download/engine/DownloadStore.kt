@@ -108,11 +108,13 @@ class DownloadStore(private val file: File) {
             .put("createdAt", i.createdAt)
             .put("isStream", i.isStream)
             .put("isPrivate", i.isPrivate)
+            .put("resolveLater", i.resolveLater)
         i.mimeType?.let { o.put("mimeType", it) }
         i.errorCode?.let { o.put("errorCode", it) }
         i.validator?.let { o.put("validator", it) }
         i.resumable?.let { o.put("resumable", it) }
         i.referer?.let { o.put("referer", it) }
+        i.audioUrl?.let { o.put("audioUrl", it) }
         i.targetRef?.let { o.put("targetRef", it) }
         i.savedUri?.let { o.put("savedUri", it) }
         i.savedPath?.let { o.put("savedPath", it) }
@@ -150,6 +152,8 @@ class DownloadStore(private val file: File) {
             createdAt = o.getLong("createdAt"),
             isStream = o.optBoolean("isStream", false),
             isPrivate = o.optBoolean("isPrivate", false),
+            audioUrl = o.optString("audioUrl").takeIf { it.isNotEmpty() },
+            resolveLater = o.optBoolean("resolveLater", false),
             referer = o.optString("referer").takeIf { it.isNotEmpty() },
             targetRef = o.optString("targetRef").takeIf { it.isNotEmpty() },
             savedUri = o.optString("savedUri").takeIf { it.isNotEmpty() },

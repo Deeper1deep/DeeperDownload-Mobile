@@ -58,6 +58,7 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
     private val analyzer = LinkAnalyzer(
         app.deeperApp.httpClient,
         NewPipeYouTubeSource(app.deeperApp.httpClient, app.deeperApp.requestContextProvider),
+        videoSites = app.deeperApp.videoSites,
     )
 
     val items: StateFlow<List<DownloadItem>> = engine.items

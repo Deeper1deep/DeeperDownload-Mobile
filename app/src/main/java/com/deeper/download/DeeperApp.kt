@@ -42,6 +42,8 @@ class DeeperApp : Application() {
     lateinit var torrentEngine: com.deeper.download.torrent.TorrentEngine
         private set
     lateinit var httpClient: OkHttpClient
+    /** Reads video pages with yt-dlp (Python starts on first use). */
+    val videoSites: com.deeper.download.engine.VideoSiteSource by lazy { com.deeper.download.platform.YtDlpSource(this) }
         private set
     lateinit var protection: ProtectionManager
         private set
@@ -96,6 +98,14 @@ class DeeperApp : Application() {
             },
             wake = ScheduleAlarm(this)::arm,
             client = httpClient,
+            // Playlist entries are added as pages; their file is picked when they start.
+            resolvePage = { pageUrl ->
+                com.deeper.download.engine.LinkAnalyzer(
+                    httpClient,
+                    com.deeper.download.engine.NewPipeYouTubeSource(httpClient, requestContextProvider),
+                    videoSites = videoSites,
+                ).analyze(pageUrl, null).candidates.firstOrNull()
+            },
         )
         // Torrents: the engine is cheap to build (the native library loads
         // only inside start(), on its own thread, and a failure lands in

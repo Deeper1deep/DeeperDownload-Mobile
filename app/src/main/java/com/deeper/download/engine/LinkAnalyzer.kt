@@ -9,6 +9,7 @@ import com.deeper.download.core.YouTubeDownloadOption
 import com.deeper.download.core.YouTubeFormats
 import com.deeper.download.core.YoutubeUrls
 import com.deeper.download.core.isValidLink
+import com.deeper.download.core.pairVideoWithAudio
 import com.deeper.download.core.titleFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -41,6 +42,10 @@ data class Candidate(
     val referer: String? = null,
     /** Found in a private tab: downloaded without any cookies from the normal profile. */
     val isPrivate: Boolean = false,
+    /** Sound file to join to [url] (a picture-only file) once both are downloaded. */
+    val audioUrl: String? = null,
+    /** [url] is a video page; the file itself is picked when the download starts (playlist entries). */
+    val resolveLater: Boolean = false,
 ) {
     val category: FileCategory get() = FileCategories.of(fileName, mimeType)
 }
@@ -71,6 +76,8 @@ class LinkAnalyzer(
     private val youTube: YouTubeStreamSource = NewPipeYouTubeSource(client),
     /** Total time allowed for one extraction before it is abandoned (D35). */
     private val extractionTimeoutMs: Long = EXTRACTION_TIMEOUT_MS,
+    /** Reads pages of known video sites (and playlists) with yt-dlp; null in private tabs and tests. */
+    private val videoSites: VideoSiteSource? = null,
 ) {
 
     private class Probe(
@@ -105,7 +112,27 @@ class LinkAnalyzer(
         // HTML probe below can never find their streams. Extract them
         // before probing anything.
         if (YoutubeUrls.isYouTubeVideoUrl(url)) return analyzeYouTube(url)
-        if (YoutubeUrls.isPlaylistOnlyUrl(url)) throw AnalysisException(AnalysisException.Kind.PLAYLIST)
+        if (YoutubeUrls.isPlaylistOnlyUrl(url)) {
+            val list = try {
+                videoSites?.playlist(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            return list ?: throw AnalysisException(AnalysisException.Kind.PLAYLIST)
+        }
+        if (videoSites != null && videoSites.handles(url)) {
+            // A known video site: yt-dlp first; when it cannot read the page, the usual page scan runs.
+            val read = try {
+                videoSites.page(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (read != null && read.candidates.isNotEmpty()) return read
+        }
         val first = probe(url, readHtml = true, context = context)
         if (!first.isHtml) {
             if (isStream(first.mime, first.url)) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
@@ -168,8 +195,20 @@ class LinkAnalyzer(
         if (video.isLive) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
         val presentation = YouTubeFormats.presentation(video)
         val options = presentation.options.filterNot { it.isVideoOnly }
-        val candidates = options
-            .map { toYouTubeCandidate(it, video.title, canonicalUrl) }
+        val merged = pairVideoWithAudio(presentation.options).map { m ->
+            val q = m.video.label.ifBlank { null }
+            Candidate(
+                url = m.video.url,
+                fileName = titleFileName(video.title, null, "mp4", qualifier = q),
+                mimeType = "video/mp4",
+                sizeBytes = if (m.video.estimatedBytes > 0 && m.audio.estimatedBytes > 0) m.video.estimatedBytes + m.audio.estimatedBytes else -1,
+                announcesRanges = false,
+                validator = null,
+                referer = canonicalUrl,
+                audioUrl = m.audio.url,
+            )
+        }
+        val candidates = (merged + options.map { toYouTubeCandidate(it, video.title, canonicalUrl) })
             .distinctBy { it.url }
         val hls = if (YouTubeFormats.needsHlsPresentation(presentation)) {
             listOf(

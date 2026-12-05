@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
 }
 
 // versionCode / versionName come from the CI (-PversionCode=… -PversionName=…).
@@ -82,6 +83,21 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = false
+    }
+}
+
+// yt-dlp (finds the video and its qualities on video pages) runs in Python 3.11 inside the app.
+// The newest yt-dlp of the day of the build is installed.
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        pip {
+            install("yt-dlp")
+            install("certifi")
+            install("requests")
+            install("urllib3")
+            install("websockets")
+        }
     }
 }
 

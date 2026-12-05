@@ -21,6 +21,8 @@ import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
 import com.deeper.download.engine.DownloadStore
 import com.deeper.download.engine.DownloadTarget
+import com.deeper.download.engine.MergeException
+import com.deeper.download.engine.TrackMerger
 import com.deeper.download.engine.HlsDownloader
 import com.deeper.download.engine.Io
 import com.deeper.download.engine.SegmentedDownloader
@@ -32,7 +34,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,6 +82,8 @@ class DownloadEngine(
      * the failure is terminal for the item. The browser half is P2.
      */
     private val refreshUrl: (suspend (DownloadItem) -> String?)? = null,
+    /** Picks the file to download for a video page (playlist entries are added as pages and resolved when they start). */
+    private val resolvePage: (suspend (String) -> Candidate?)? = null,
 ) {
     /**
      * The browser layer's recapture hook (D24, browser half, P2): set by the browser view model
@@ -205,6 +212,8 @@ class DownloadEngine(
                     isStream = c.isStream,
                     referer = c.referer,
                     isPrivate = c.isPrivate,
+                    audioUrl = c.audioUrl,
+                    resolveLater = c.resolveLater,
                     events = listOf(DownloadEvent(now, DownloadEvent.ADDED)),
                 )
             }
@@ -268,6 +277,7 @@ class DownloadEngine(
                 persistNow()
                 job?.cancelAndJoin()
                 metaFile(id).delete()
+                deleteJoinFiles(id)
                 itemLimiters.remove(id)
                 // A half-written file is useless, so it always goes; a finished one only when asked.
                 val unfinished = item.targetRef
@@ -502,6 +512,9 @@ class DownloadEngine(
             } catch (e: HlsDownloader.UnsupportedStreamException) {
                 fail(id, "stream")
                 return
+            } catch (e: MergeException) {
+                fail(id, "stream")
+                return
             } catch (e: IOException) {
                 if (isNoSpaceError(e)) {
                     fail(id, "storage")
@@ -583,7 +596,35 @@ class DownloadEngine(
     }
 
     private suspend fun transfer(id: Long) {
-        val start = get(id) ?: return
+        val initial = get(id) ?: return
+        // A playlist entry is added as a page: pick its file now, then go on as for any other download.
+        val start = if (initial.resolveLater) {
+            val picked = try {
+                resolvePage?.invoke(initial.url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (picked == null) {
+                fail(id, "stream")
+                return
+            }
+            update(id) {
+                it.copy(
+                    url = picked.url,
+                    audioUrl = picked.audioUrl,
+                    isStream = picked.isStream,
+                    totalBytes = picked.sizeBytes,
+                    referer = picked.referer ?: it.url,
+                    resolveLater = false,
+                )
+            }
+            persistNow()
+            get(id) ?: return
+        } else {
+            initial
+        }
         val meta = metaFile(id)
 
         // The "already assembled" shortcut (D25): length alone is not
@@ -603,7 +644,9 @@ class DownloadEngine(
             // space (MediaStore/SAF volumes) skips the check, never blocks.
             if (start.totalBytes > 0) {
                 val free = runCatching { withContext(Io.dispatcher) { saver.freeSpaceBytes(settings.settings.value.saveFolderUri) } }.getOrNull() ?: -1
-                if (free >= 0 && free < start.totalBytes + FREE_SPACE_MARGIN_BYTES) {
+                // Joined files need room for both pieces and then the result.
+                val needed = start.totalBytes * (if (start.audioUrl != null) 2 else 1)
+                if (free >= 0 && free < needed + FREE_SPACE_MARGIN_BYTES) {
                     fail(id, "storage")
                     return
                 }
@@ -632,7 +675,12 @@ class DownloadEngine(
                     }
                 }
             }
-            if (start.isStream) {
+            if (start.audioUrl != null) {
+                val joinedBytes = downloadAndJoin(start, limiters, context, report)
+                update(id) {
+                    it.copy(totalBytes = joinedBytes, downloadedBytes = joinedBytes, resumable = true, speedBps = 0, activeConnections = 0)
+                }
+            } else if (start.isStream) {
                 val result = hls.download(
                     HlsDownloader.Params(
                         playlistUrl = start.url,
@@ -700,6 +748,98 @@ class DownloadEngine(
         }
         persistNow()
         get(id)?.let { notifier.completed(it) }
+    }
+
+    /**
+     * Downloads the picture file and the sound file one after the other, joins them with
+     * [TrackMerger], and writes the result into the download's own target. Each step leaves a
+     * marker file, so a pause, a kill or a lost network resumes from the step it reached.
+     * Returns the size of the joined file.
+     */
+    private suspend fun downloadAndJoin(
+        start: DownloadItem,
+        limiters: List<RateLimiter>,
+        context: RequestContext?,
+        report: (Long, Long, Int) -> Unit,
+    ): Long {
+        val id = start.id
+        val audioUrl = start.audioUrl ?: throw MergeException("no sound file")
+        val videoPart = File(metaDir, "$id.vpart")
+        val audioPart = File(metaDir, "$id.apart")
+        val joined = File(metaDir, "$id.joined.mp4")
+        val joinedMark = File(metaDir, "$id.joined.ok")
+        val total = if (start.totalBytes > 0) start.totalBytes else -1L
+
+        suspend fun fetch(url: String, part: File, tag: String, offset: Long): Long {
+            val mark = File(metaDir, "$id.$tag.ok")
+            if (mark.exists() && part.isFile) return part.length()
+            val result = downloader.download(
+                SegmentedDownloader.Params(
+                    url = url,
+                    target = { fileTarget(part) },
+                    meta = File(metaDir, "$id.${tag}state"),
+                    connections = start.connections,
+                    limiters = limiters,
+                    context = context,
+                ),
+            ) { done, _, connections -> report(offset + done, total, connections) }
+            mark.writeText("1")
+            return result.totalBytes
+        }
+
+        if (!joinedMark.exists() || !joined.isFile) {
+            val videoBytes = fetch(start.url, videoPart, "v", 0)
+            fetch(audioUrl, audioPart, "a", videoBytes)
+            update(id) { if (it.status == DownloadStatus.DOWNLOADING) it.copy(status = DownloadStatus.SAVING, speedBps = 0, activeConnections = 0) else it }
+            try {
+                withContext(Io.dispatcher) {
+                    TrackMerger.merge(videoPart, audioPart, joined) { isActive }
+                }
+            } catch (e: MergeException) {
+                // A pause or removal stops the join on purpose: that is not a failure.
+                currentCoroutineContext().ensureActive()
+                throw e
+            }
+            joinedMark.writeText("1")
+            File(metaDir, "$id.v.ok").delete()
+            File(metaDir, "$id.a.ok").delete()
+            videoPart.delete()
+            audioPart.delete()
+        }
+
+        val size = joined.length()
+        try {
+            withContext(Io.dispatcher) {
+                openTarget(id).use { target ->
+                    target.setLength(0)
+                    joined.inputStream().use { input ->
+                        val buf = ByteArray(256 * 1024)
+                        var position = 0L
+                        while (true) {
+                            ensureActive()
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            target.write(buf, n, position)
+                            position += n
+                        }
+                    }
+                    target.sync()
+                }
+            }
+        } catch (e: IOException) {
+            if (e is StorageException) throw e
+            throw StorageException(e)
+        }
+        joined.delete()
+        joinedMark.delete()
+        return size
+    }
+
+    private fun fileTarget(file: File): DownloadTarget = com.deeper.download.engine.FileTarget.open(file)
+
+    /** Removes the pieces of a joined download (picture, sound, joined file, markers, resume data). */
+    private fun deleteJoinFiles(id: Long) {
+        metaDir.listFiles { f -> f.name.startsWith("$id.") }?.forEach { runCatching { it.delete() } }
     }
 
     /**

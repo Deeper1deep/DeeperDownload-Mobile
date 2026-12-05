@@ -1,6 +1,6 @@
 # Deeper Download — project status
 
-Package `com.deeper.download`, developer Deepe. Original code only. No account, no ads, no telemetry.
+Package `com.deeper.download`, developer Deepe. No account, no ads, no telemetry.
 
 Current state is on branch `phase-3-browser` (phase 2 is merged to `main`; phase 3 is not).
 
@@ -10,6 +10,7 @@ Current state is on branch `phase-3-browser` (phase 2 is merged to `main`; phase
 - **In-app browser** — WebView (Google as home page and search engine), back/forward/reload, fullscreen video, and pop-up/redirect blocking. It is a real tab in the app, not a placeholder. The address/search bar is fixed in code, not yet confirmed on a real device.
 - **Ad and tracker blocking** — filter-list engine in the EasyList/EasyPrivacy format (lists downloaded at runtime, plus built-in seed lists), cosmetic hiding, and a protection sheet with block counters, list updates, and allowed sites.
 - **Media detection** — video and other media are detected from page requests and from the page itself (tags, links, Open Graph), with a floating download button and a sheet listing what was found. Cookies and Referer are sent for browser-found media.
+- **Video pages (yt-dlp)** — yt-dlp runs inside the app (Chaquopy) for pages of known video sites and for YouTube playlists. Picture and sound that come as separate files are downloaded and joined with Android's own muxer (MP4 with H.264 and AAC only). Not yet tested on a real device.
 - **HLS** — playlist parser and downloader: quality (variant) choice, segments joined into one file, AES-128 decryption, resume per segment.
 - **YouTube** — NewPipe Extractor v0.27.1 (see THIRD_PARTY_NOTICES.md): a pasted watch / Shorts / `youtu.be` link is extracted before the generic HTML probe and offers combined video+sound qualities plus sound-only streams, downloaded with the existing segmented downloader; on a YouTube page in the browser the video itself is listed as detected media with the same choices. Combined formats only — picture-only tracks are shown disabled, because there is still no merge (see "Audio merge" below). Not supported: live broadcasts, playlists, DASH, and videos that need signing in (age-restricted, private, paid, geo-blocked); those fail with a clear message instead of "no media found". Device checklist below.
 - Screens for Downloads, Browser, and Settings; design system with 8 languages and light/dark/system themes. Unit tests cover the engine, HLS, the filter engine, and media detection, and an emulator workflow in the repo walks the main flow, including browser detection and MP4 + HLS downloads.

@@ -20,6 +20,8 @@ import com.deeper.download.core.SheetRouting
 import com.deeper.download.core.YouTubeFormats
 import com.deeper.download.core.YouTubePresentation
 import com.deeper.download.core.YoutubeUrls
+import com.deeper.download.core.pairVideoWithAudio
+import kotlinx.coroutines.sync.withLock
 import com.deeper.download.core.activeTabIndex
 import com.deeper.download.core.cleanYouTubePageTitle
 import com.deeper.download.core.findFresherUrl
@@ -106,6 +108,8 @@ data class StreamVariant(
     val isAudioOnly: Boolean = false,
     /** Frames per second, 0 when unknown; shown with the resolution label when genuine. */
     val fps: Int = 0,
+    /** Sound file joined to [url] after both download (a picture-only file); null for a single file. */
+    val audioUrl: String? = null,
 )
 
 /** What the app has learned about one detected item. */
@@ -140,6 +144,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val analyzer = LinkAnalyzer(
         deeper.httpClient,
         NewPipeYouTubeSource(deeper.httpClient, deeper.requestContextProvider),
+        videoSites = deeper.videoSites,
     )
     private val youTube = NewPipeYouTubeSource(deeper.httpClient, deeper.requestContextProvider)
 
@@ -538,7 +543,49 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val videoPageCache = HashMap<String, MediaInfo.Stream>()
+    private val videoPageLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * A page of a known video site (not YouTube, not a private tab): yt-dlp reads the page and the
+     * sheet lists its qualities. Null when yt-dlp cannot read it; the usual scan of captured
+     * addresses then runs as before. One read per page, shared by every row on it.
+     */
+    private suspend fun resolveVideoSitePage(): MediaInfo.Stream? {
+        val page = controller.url.takeIf { it.startsWith("http") } ?: return null
+        if (activeIsPrivate() || YoutubeUrls.isYouTubeUrl(page) || !deeper.videoSites.handles(page)) return null
+        return videoPageLock.withLock {
+            videoPageCache[page] ?: run {
+                val found = deeper.videoSites.choices(page) ?: return@run null
+                val variants = found.choices.map { c ->
+                    StreamVariant(
+                        url = c.url,
+                        label = c.label,
+                        estimatedBytes = c.sizeBytes,
+                        separateAudio = false,
+                        height = c.height,
+                        isDirectFile = !c.isStream,
+                        mimeType = null,
+                        extension = if (c.audioUrl != null) "mp4" else c.extension,
+                        isAudioOnly = c.isAudioOnly,
+                        fps = c.fps,
+                        audioUrl = c.audioUrl,
+                    )
+                }
+                MediaInfo.Stream(
+                    variants = variants,
+                    durationSeconds = 0.0,
+                    fragmented = false,
+                    directFiles = variants.all { it.isDirectFile },
+                    title = found.title ?: cleanYouTubePageTitle(controller.title),
+                    audioOnly = variants.all { it.isAudioOnly },
+                ).also { videoPageCache[page] = it }
+            }
+        }
+    }
+
     private suspend fun resolveSafely(media: DetectedMedia): MediaInfo = try {
+        if (!YoutubeUrls.isYouTubeVideoUrl(media.url)) resolveVideoSitePage()?.let { return it }
         when (SheetRouting.route(controller.url.takeIf { it.startsWith("http") }, media.url, media.kind == MediaKind.STREAM)) {
             SheetRoute.YOUTUBE_ENTRY -> resolveYouTube(media)
             // A captured playback address on a YouTube page: resolve the
@@ -669,6 +716,21 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 fps = option.fps,
             )
         }.toMutableList()
+        // Picture-only MP4 streams that have an M4A sound stream to go with them are joined after
+        // download (Android's own muxer), so they become ordinary rows instead of disabled ones.
+        pairVideoWithAudio(presentation.options).forEach { m ->
+            val i = variants.indexOfFirst { it.url == m.video.url }
+            if (i >= 0) {
+                val v = variants[i]
+                variants[i] = v.copy(
+                    separateAudio = false,
+                    audioUrl = m.audio.url,
+                    mimeType = "video/mp4",
+                    extension = "mp4",
+                    estimatedBytes = if (m.video.estimatedBytes > 0 && m.audio.estimatedBytes > 0) m.video.estimatedBytes + m.audio.estimatedBytes else -1,
+                )
+            }
+        }
         // The HLS presentation is offered whenever no combined stream
         // survived — even when sound-only choices exist — so a video
         // download with picture is available instead of leaving an
@@ -913,6 +975,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                                 isStream = false,
                                 referer = page,
                                 isPrivate = activeIsPrivate(),
+                                audioUrl = chosen.audioUrl,
                             ),
                         ),
                     )
