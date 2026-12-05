@@ -30,10 +30,11 @@ android {
         versionName = appVersionName
         // Only the languages the app is translated into; library locales are dropped.
         resourceConfigurations += listOf("ar", "en", "fr", "es", "de", "pt", "tr", "ru")
-        // Native code (torrent library, ffmpeg) is bundled for current 64-bit phones and the x86_64
-        // emulator used by CI. ffmpeg-kit has no 32-bit build, so 32-bit phones are no longer supported.
+        // The torrent library ships native code. Only arm64-v8a (current phones) is bundled (torrent library and ffmpeg):
+        // older 32-bit phones (armeabi-v7a) and the x86_64 emulator used by CI are not supported
+        // by builds from this branch.
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            abiFilters += listOf("arm64-v8a")
         }
     }
 
