@@ -119,6 +119,29 @@ class DownloadStoreTest {
     }
 
     @Test
+    fun pairedDownloadFieldsSurviveSaveAndLoad() {
+        // A paired YouTube download must keep its audio URL, merge
+        // container and quality key across a restart, so a retry can
+        // re-download both legs and merge them again.
+        val paired = item.copy(
+            audioUrl = "https://example.com/a.m4a",
+            audioFileName = "audio.m4a",
+            mergeContainer = "mp4",
+            sourceKey = "1080p|MP4",
+            sourcePage = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        )
+        val store = DownloadStore(tmp.root.resolve("d.json"))
+        store.save(listOf(paired))
+        val loaded = store.load().single()
+        assertEquals("https://example.com/a.m4a", loaded.audioUrl)
+        assertEquals("audio.m4a", loaded.audioFileName)
+        assertEquals("mp4", loaded.mergeContainer)
+        assertEquals("1080p|MP4", loaded.sourceKey)
+        assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ", loaded.sourcePage)
+        assertEquals(paired.copy(speedBps = 0, activeConnections = 0), loaded)
+    }
+
+    @Test
     fun historyIsCapped() {
         var i = item.copy(events = emptyList())
         repeat(100) { i = i.withEvent(DownloadEvent.RETRY, now = it.toLong()) }
