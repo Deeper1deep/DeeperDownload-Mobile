@@ -58,4 +58,14 @@ class RenameLogicTest {
         assertEquals("notes", renamedFileName("README", "notes", emptySet()))
         assertNull(renamedFileName("README", "README", emptySet()))
     }
+
+    @Test
+    fun reservedDeviceNameIsPrefixed() {
+        assertEquals("_CON.mp4", renamedFileName("movie.mp4", "CON", emptySet()))
+    }
+
+    @Test
+    fun trailingDotsAreTrimmed() {
+        assertEquals("holiday.mp4", renamedFileName("movie.mp4", "holiday.", emptySet()))
+    }
 }

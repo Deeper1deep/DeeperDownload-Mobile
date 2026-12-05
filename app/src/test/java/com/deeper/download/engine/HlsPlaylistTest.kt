@@ -148,6 +148,89 @@ class HlsPlaylistTest {
     }
 
     @Test
+    fun signedQueryIsInheritedByRelativeReferencesOnly() {
+        val signedBase = "https://cdn.example.com/a/master.m3u8?token=abc"
+        val masterText = """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
+            v/720.m3u8
+        """.trimIndent()
+        val m = HlsPlaylist.parse(masterText, signedBase) as HlsPlaylist.Master
+        assertEquals("https://cdn.example.com/a/v/720.m3u8?token=abc", m.variants.single().url)
+
+        val mediaText = """
+            #EXTM3U
+            #EXT-X-KEY:METHOD=AES-128,URI="key.bin",IV=0x00000000000000000000000000000001
+            #EXTINF:6,
+            s0.ts
+            #EXT-X-ENDLIST
+        """.trimIndent()
+        val media = HlsPlaylist.parse(mediaText, signedBase) as HlsPlaylist.Media
+        assertEquals("https://cdn.example.com/a/s0.ts?token=abc", media.segments.single().url)
+        assertEquals("https://cdn.example.com/a/key.bin?token=abc", media.keyUrl)
+    }
+
+    @Test
+    fun absoluteReferencesAndOwnQueriesKeepTheirOwnQuery() {
+        val signedBase = "https://cdn.example.com/a/master.m3u8?token=abc"
+        val masterText = """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
+            https://cdn.example.com/a/v.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720
+            https://other.example.com/v.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080
+            v2.m3u8?token=own
+        """.trimIndent()
+        val m = HlsPlaylist.parse(masterText, signedBase) as HlsPlaylist.Master
+        val byHeight = m.variants.associateBy { it.height }
+        // Absolute references never inherit, even on the same host.
+        assertEquals("https://cdn.example.com/a/v.m3u8", byHeight[360]?.url)
+        assertEquals("https://other.example.com/v.m3u8", byHeight[720]?.url)
+        // A relative reference with its own query keeps it.
+        assertEquals("https://cdn.example.com/a/v2.m3u8?token=own", byHeight[1080]?.url)
+    }
+
+    @Test
+    fun ivRotationIsRecordedPerSegment() {
+        val text = """
+            #EXTM3U
+            #EXT-X-KEY:METHOD=AES-128,URI="k",IV=0x00000000000000000000000000000001
+            #EXTINF:6,
+            a.ts
+            #EXT-X-KEY:METHOD=AES-128,URI="k",IV=0x00000000000000000000000000000002
+            #EXTINF:6,
+            b.ts
+            #EXT-X-ENDLIST
+        """.trimIndent()
+        val p = HlsPlaylist.parse(text, base) as HlsPlaylist.Media
+        assertFalse("same-key IV rotation is not a key change", p.keyChanges)
+        assertTrue(p.supported)
+        assertEquals(
+            listOf("0x00000000000000000000000000000001", "0x00000000000000000000000000000002"),
+            p.segmentIvs,
+        )
+        assertEquals(0x02.toByte(), HlsDownloader.ivFor(p, 1)[15])
+    }
+
+    @Test
+    fun initSectionChangeIsUnsupported() {
+        val text = """
+            #EXTM3U
+            #EXT-X-MAP:URI="init.mp4"
+            #EXTINF:6,
+            a.m4s
+            #EXT-X-MAP:URI="init2.mp4"
+            #EXTINF:6,
+            b.m4s
+            #EXT-X-ENDLIST
+        """.trimIndent()
+        val p = HlsPlaylist.parse(text, base) as HlsPlaylist.Media
+        assertTrue(p.initChanges)
+        assertFalse(p.supported)
+    }
+
+    @Test
     fun notAPlaylist() {
         assertNull(HlsPlaylist.parse("<html></html>", base))
         assertNotNull(HlsPlaylist.parse("\uFEFF#EXTM3U\n", base))
@@ -166,5 +249,20 @@ class HlsPlaylistAudioUrlsTest {
         """.trimIndent()
         val master = HlsPlaylist.parse(text, "https://cdn.example.com/v/master.m3u8") as HlsPlaylist.Master
         assertEquals(listOf("https://cdn.example.com/v/audio/en.m3u8"), master.audioUrls)
+    }
+
+    @Test
+    fun masterListsSubtitlePlaylistsAndFlagsSeparateAudioOnly() {
+        val text = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="sub",NAME="en",URI="subs/en.m3u8?token=abc"
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="en",URI="audio/en.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720,AUDIO="aud"
+            v720.m3u8
+        """.trimIndent()
+        val master = HlsPlaylist.parse(text, "https://cdn.example.com/v/master.m3u8?token=abc") as HlsPlaylist.Master
+        assertEquals(listOf("https://cdn.example.com/v/subs/en.m3u8?token=abc"), master.subtitleUrls)
+        assertTrue("the only variant needs separate audio", master.needsSeparateAudio)
+        assertTrue(master.variants.single().separateAudio)
     }
 }

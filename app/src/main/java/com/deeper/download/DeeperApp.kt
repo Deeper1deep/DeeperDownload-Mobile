@@ -3,9 +3,9 @@ package com.deeper.download
 import android.app.Application
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
-import android.webkit.CookieManager
 import com.deeper.download.browser.ProtectionManager
-import com.deeper.download.core.RequestHeaders
+import com.deeper.download.core.RequestContext
+import com.deeper.download.core.VolatileRequestContextProvider
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStore
 import com.deeper.download.engine.Http
@@ -27,8 +27,11 @@ class DeeperApp : Application() {
     /** Set only by debug builds started with the `deeper.skip_home` extra (the emulator test), so it can use its own page. */
     @Volatile var skipHomePage = false
 
-    /** The WebView's User-Agent, once the browser exists; downloads send the same one. */
+    /** The WebView's User-Agent, once the browser exists; downloads send the same one. Kept as a mirror of [requestContextProvider]'s snapshot for call sites that only need the UA. */
     @Volatile var webUserAgent: String? = null
+
+    /** The live browser request context (active page, UA, incognito flag), updated by the browser view model on the main thread. */
+    val requestContextProvider = VolatileRequestContextProvider()
 
     lateinit var settings: SettingsRepository
         private set
@@ -40,6 +43,8 @@ class DeeperApp : Application() {
         private set
     lateinit var httpClient: OkHttpClient
         private set
+    /** Reads video pages with yt-dlp (Python starts on first use). */
+    val videoSites: com.deeper.download.engine.VideoSiteSource by lazy { com.deeper.download.platform.YtDlpSource(this) }
     lateinit var protection: ProtectionManager
         private set
     lateinit var diagnostics: com.deeper.download.platform.Diagnostics
@@ -47,8 +52,21 @@ class DeeperApp : Application() {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** True while any screen of the app is visible; the floating bubble only shows when it is false. */
+    val inForeground = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
+            private var started = 0
+            override fun onActivityStarted(activity: android.app.Activity) { started++; inForeground.value = true }
+            override fun onActivityStopped(activity: android.app.Activity) { started = (started - 1).coerceAtLeast(0); inForeground.value = started > 0 }
+            override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) = Unit
+            override fun onActivityResumed(activity: android.app.Activity) = Unit
+            override fun onActivityPaused(activity: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+        })
         settings = SettingsRepository(this)
         applyTheme(settings.settings.value.theme)
         // The local diagnostics log (private, never sent anywhere); the
@@ -56,18 +74,21 @@ class DeeperApp : Application() {
         diagnostics = com.deeper.download.platform.Diagnostics(this)
         diagnostics.installCrashHandler()
         notifier = Notifier(this)
-        // Sends the browser's cookies for each address the app requests, redirects included, and only to that address.
-        httpClient = Http.newClient().newBuilder().addNetworkInterceptor { chain ->
-            val request = chain.request()
-            val cookie = if (request.header("Cookie") == null) {
-                runCatching { CookieManager.getInstance().getCookie(request.url.toString()) }.getOrNull()
-            } else {
-                null
-            }
-            chain.proceed(if (cookie.isNullOrEmpty()) request else request.newBuilder().header("Cookie", cookie).build())
-        }.build()
+        // The real mobile User-Agent of the installed WebView provider; downloads and the browser share it.
+        runCatching { android.webkit.WebSettings.getDefaultUserAgent(this) }
+            .getOrNull()?.takeIf { it.isNotBlank() }?.let { Http.userAgent = it }
+        webUserAgent = Http.userAgent
+        // One shared client: its network interceptor applies the browser's
+        // request context per hop (Referer/Origin/UA) and the browser's
+        // cookies per hop URL, HTTPS only — see RequestContextInterceptor.
+        httpClient = Http.newClient(requestContextProvider, Http.WebViewCookieSource())
         protection = ProtectionManager(this, httpClient, appScope)
+        // Remote WebView debugging only in debuggable builds.
+        android.webkit.WebView.setWebContentsDebuggingEnabled(
+            applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0,
+        )
         protection.start()
+        com.deeper.download.browser.PrivateSession.sweepLeftovers()
         val partDir = File(getExternalFilesDir(null) ?: filesDir, "progress")
         engine = DownloadEngine(
             settings = settings,
@@ -77,9 +98,27 @@ class DeeperApp : Application() {
             store = DownloadStore(File(filesDir, "downloads.json")),
             metaDir = partDir,
             startService = { DownloadService.start(this) },
-            headersFor = { item: DownloadItem -> RequestHeaders.build(item.referer, webUserAgent) },
+            // Context is re-derived on every start/resume from the stored
+            // referer plus the live UA snapshot, so a restart or a desktop
+            // toggle cannot replay a stale frozen header map. A download started
+            // in a private tab is marked private and gets no normal-profile cookies.
+            contextFor = { item: DownloadItem ->
+                RequestContext(
+                    pageUrl = item.referer,
+                    userAgent = requestContextProvider.current?.userAgent ?: webUserAgent,
+                    incognito = item.isPrivate,
+                )
+            },
             wake = ScheduleAlarm(this)::arm,
             client = httpClient,
+            // Playlist entries are added as pages; their file is picked when they start.
+            resolvePage = { pageUrl ->
+                com.deeper.download.engine.LinkAnalyzer(
+                    httpClient,
+                    com.deeper.download.engine.NewPipeYouTubeSource(httpClient, requestContextProvider),
+                    videoSites = videoSites,
+                ).analyze(pageUrl, null).candidates.firstOrNull()
+            },
         )
         // Torrents: the engine is cheap to build (the native library loads
         // only inside start(), on its own thread, and a failure lands in

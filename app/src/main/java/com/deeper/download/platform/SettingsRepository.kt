@@ -34,6 +34,8 @@ data class AppSettings(
     val blockThirdPartyCookies: Boolean = false,
     val doNotTrack: Boolean = false,
     val blockCosmeticAds: Boolean = true,
+    /** Show the floating progress bubble over other apps while downloads run (needs the overlay permission). */
+    val floatingBubble: Boolean = false,
     /** Stored only for now; the download engine reads it in a later change. */
     val wifiOnly: Boolean = false,
     /** The document-tree URI of a custom save folder, or "" for the default. Stored only for now; the engine reads it in a later change. */
@@ -70,6 +72,7 @@ class SettingsRepository(context: Context) {
         blockThirdPartyCookies = prefs.getBoolean(K_BLOCK_3P_COOKIES, false),
         doNotTrack = prefs.getBoolean(K_DO_NOT_TRACK, false),
         blockCosmeticAds = prefs.getBoolean(K_BLOCK_COSMETIC, true),
+        floatingBubble = prefs.getBoolean(K_FLOATING_BUBBLE, false),
         wifiOnly = prefs.getBoolean(K_WIFI_ONLY, false),
         saveFolderUri = prefs.getString(K_SAVE_FOLDER, null) ?: "",
         onboardingDone = prefs.getBoolean(K_ONBOARDING_DONE, false),
@@ -101,6 +104,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(K_BLOCK_3P_COOKIES, next.blockThirdPartyCookies)
             .putBoolean(K_DO_NOT_TRACK, next.doNotTrack)
             .putBoolean(K_BLOCK_COSMETIC, next.blockCosmeticAds)
+            .putBoolean(K_FLOATING_BUBBLE, next.floatingBubble)
             .putBoolean(K_WIFI_ONLY, next.wifiOnly)
             .putString(K_SAVE_FOLDER, next.saveFolderUri)
             .putBoolean(K_ONBOARDING_DONE, next.onboardingDone)
@@ -129,6 +133,7 @@ class SettingsRepository(context: Context) {
         private const val K_BLOCK_3P_COOKIES = "block_3p_cookies"
         private const val K_DO_NOT_TRACK = "do_not_track"
         private const val K_BLOCK_COSMETIC = "block_cosmetic_ads"
+        private const val K_FLOATING_BUBBLE = "floating_bubble"
         private const val K_WIFI_ONLY = "wifi_only"
         private const val K_SAVE_FOLDER = "save_folder_uri"
         private const val K_ONBOARDING_DONE = "onboarding_done"

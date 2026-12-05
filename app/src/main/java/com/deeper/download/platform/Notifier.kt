@@ -15,6 +15,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.deeper.download.MainActivity
 import com.deeper.download.R
+import com.deeper.download.core.FailureMessage
+import com.deeper.download.core.failureInfoFor
 import com.deeper.download.core.Format
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
@@ -102,17 +104,57 @@ class Notifier(private val context: Context) {
         )
     }
 
+    /** A failed download: the file name plus the reason, with a Retry action (D32) — the notification alone used to say only the name. */
     fun failed(item: DownloadItem) {
+        val retry = PendingIntent.getService(
+            context,
+            RETRY_REQUEST_BASE + (item.id % 100_000).toInt(),
+            Intent(context, DownloadService::class.java)
+                .setAction(DownloadService.ACTION_RETRY_ONE)
+                .putExtra(DownloadService.EXTRA_DOWNLOAD_ID, item.id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         post(
             item,
             NotificationCompat.Builder(context, CH_DONE)
                 .setSmallIcon(R.drawable.ic_stat_download)
                 .setContentTitle(context.getString(R.string.notif_failed_title))
-                .setContentText(item.fileName)
+                .setContentText(context.getString(R.string.notif_failed_body, item.fileName, failureText(item)))
                 .setContentIntent(openApp())
+                .addAction(0, context.getString(R.string.action_retry), retry)
                 .setAutoCancel(true)
                 .build(),
         )
+    }
+
+    /** The user-facing reason a download failed, from the same mapping the downloads list uses. */
+    private fun failureText(item: DownloadItem): String {
+        val info = failureInfoFor(
+            item.errorCode,
+            thirdPartyCookiesBlocked = item.diagnostics?.thirdPartyCookiesBlocked == true,
+        )
+        val base = when (info.message) {
+            FailureMessage.NO_NETWORK -> context.getString(R.string.error_network)
+            FailureMessage.STORAGE_FULL -> context.getString(R.string.error_storage)
+            FailureMessage.LINK_EXPIRED -> context.getString(R.string.error_link_expired)
+            FailureMessage.WIFI_ONLY_BLOCKED -> context.getString(R.string.error_wifi_only)
+            FailureMessage.NOT_FOUND -> context.getString(R.string.error_http_404)
+            FailureMessage.RATE_LIMITED -> context.getString(R.string.error_rate_limited)
+            FailureMessage.SERVER_ERROR -> context.getString(R.string.error_server_error, info.httpCode)
+            FailureMessage.HTTP_ERROR -> context.getString(R.string.error_http, info.httpCode)
+            FailureMessage.STREAM_ERROR -> context.getString(R.string.error_stream)
+            FailureMessage.SIGN_IN_REQUIRED -> context.getString(R.string.error_sign_in_required)
+            FailureMessage.HTTP_REFUSED -> context.getString(R.string.error_http_refused, info.httpCode)
+            FailureMessage.TLS_ERROR -> context.getString(R.string.error_tls)
+            FailureMessage.DNS_ERROR -> context.getString(R.string.error_dns)
+            FailureMessage.TIMEOUT_ERROR -> context.getString(R.string.error_timeout)
+            FailureMessage.UNKNOWN -> context.getString(R.string.error_unknown)
+        }
+        return if (info.thirdPartyCookiesBlocked) {
+            "$base — ${context.getString(R.string.error_third_party_cookies_hint)}"
+        } else {
+            base
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -130,5 +172,6 @@ class Notifier(private val context: Context) {
         const val CH_DONE = "done"
         const val ID_PROGRESS = 1
         private const val NOTIFICATION_BASE = 2000
+        private const val RETRY_REQUEST_BASE = 300_000
     }
 }

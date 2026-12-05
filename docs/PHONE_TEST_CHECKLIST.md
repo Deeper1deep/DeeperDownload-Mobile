@@ -97,3 +97,14 @@ The Diagnostics screen shows a text log of what the app has been doing.
    - a screenshot, if you can take one.
 3. Send it to the person who gave you the app. The copied log is the most
    important part — it usually shows exactly where things went wrong.
+
+## Browser engine (WebView) checks
+
+1. Settings > Browser > Browser engine: provider, version, Chromium version and feature list are shown; no history or cookies.
+2. Open a site that reports your user agent: it shows the device's real Chrome version, not 124.0; desktop mode shows a desktop agent with the same version.
+3. Sign in to a site in a normal tab. Open a private tab: you are NOT signed in. Sign in there separately; open a second private tab: signed in.
+4. Close one private tab: the other still works. Close the last: the normal tab is still signed in. Open a new private tab: the old private session is gone (also local storage / IndexedDB).
+5. Download a file from a private tab: it works, and the server does not receive your normal cookies.
+6. On a device whose WebView lacks multi-profile: "New private tab" shows the explanation and opens nothing.
+7. (Debug build) crash a tab's renderer: the app stays open, the tab shows the recovery card, Retry reloads it; other tabs are fine.
+8. Open 5+ tabs, switch between them, watch for slowdowns.
