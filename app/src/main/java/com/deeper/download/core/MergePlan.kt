@@ -104,11 +104,15 @@ private fun normalizeAudioCodec(codec: String): String {
  * has no supported container and must be hidden, never offered with a
  * guessed one.
  */
-fun mergeContainerFor(videoCodec: String?, audioCodec: String?): String? = when {
-    videoCodec == "h264" && audioCodec == "aac" -> "mp4"
-    videoCodec == "vp9" && audioCodec == "opus" -> "webm"
-    videoCodec == "av1" && audioCodec == "aac" -> "mp4"
-    else -> null
+fun mergeContainerFor(videoCodec: String?, audioCodec: String?): String? {
+    val v = videoCodec?.takeIf { it.isNotBlank() }?.let(::normalizeVideoCodec)
+    val a = audioCodec?.takeIf { it.isNotBlank() }?.let(::normalizeAudioCodec)
+    return when {
+        v == "h264" && a == "aac" -> "mp4"
+        v == "vp9" && a == "opus" -> "webm"
+        v == "av1" && a == "aac" -> "mp4"
+        else -> null
+    }
 }
 
 /**
@@ -119,13 +123,16 @@ fun mergeContainerFor(videoCodec: String?, audioCodec: String?): String? = when 
  * testable without a phone; production callers pass the device SDK
  * (the default).
  */
-fun mergeSupported(videoCodec: String?, audioCodec: String?, sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
-    when {
-        videoCodec == "h264" && audioCodec == "aac" -> true
-        videoCodec == "vp9" && audioCodec == "opus" -> sdkInt >= 29
-        videoCodec == "av1" && audioCodec == "aac" -> sdkInt >= 34
+fun mergeSupported(videoCodec: String?, audioCodec: String?, sdkInt: Int = Build.VERSION.SDK_INT): Boolean {
+    val v = videoCodec?.takeIf { it.isNotBlank() }?.let(::normalizeVideoCodec)
+    val a = audioCodec?.takeIf { it.isNotBlank() }?.let(::normalizeAudioCodec)
+    return when {
+        v == "h264" && a == "aac" -> true
+        v == "vp9" && a == "opus" -> sdkInt >= 29
+        v == "av1" && a == "aac" -> sdkInt >= 34
         else -> false
     }
+}
 
 /**
  * True when this plan's combination can be merged by MediaMuxer on a
