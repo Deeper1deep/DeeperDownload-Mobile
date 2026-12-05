@@ -100,6 +100,7 @@ fun AppRoot(
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableStateOf(Tab.Downloads.ordinal) }
     var detailsId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showFiles by rememberSaveable { mutableStateOf(false) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var prefill by rememberSaveable { mutableStateOf("") }
     var browserFullscreen by remember { mutableStateOf(false) }
@@ -169,6 +170,10 @@ fun AppRoot(
         DetailsScreen(vm, opened, onBack = { detailsId = null })
         return
     }
+    if (showFiles) {
+        FilesScreen(vm, onBack = { showFiles = false })
+        return
+    }
 
     if (shouldShowOnboarding(appSettings.onboardingDone)) {
         OnboardingScreen(onDone = { repo.update { it.copy(onboardingDone = true) } })
@@ -215,6 +220,7 @@ fun AppRoot(
                     snackbar = snackbar,
                     onAddLink = { prefill = ""; showAdd = true },
                     onOpenDetails = { detailsId = it },
+                    onOpenFiles = { showFiles = true },
                 )
                 Tab.Browser -> BrowserScreen(
                     vm = browserVm,
