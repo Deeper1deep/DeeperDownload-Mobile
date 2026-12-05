@@ -591,4 +591,29 @@
     <string name="media_advanced_sources">Fontes avançadas</string>
     <string name="media_no_reencoding">Sem recodificação</string>
     <string name="media_recommended">Recomendado</string>
+    <string name="update_available">Atualização disponível</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">Atualização obrigatória</string>
+    <string name="update_forced_body">É preciso instalar esta versão para continuar a usar a app.</string>
+    <string name="update_whats_new">Novidades</string>
+    <string name="update_button">Atualizar</string>
+    <string name="update_check_now">Procurar atualizações</string>
+    <string name="update_checking">A procurar…</string>
+    <string name="update_up_to_date">Está atualizado</string>
+    <string name="update_check_failed">Não foi possível procurar atualizações</string>
+    <string name="update_confirm_title">Transferir a atualização?</string>
+    <string name="update_confirm_body" formatted="true">A versão %1$s (%2$s) será transferida e depois instalada.</string>
+    <string name="update_mobile_data_warning" formatted="true">Está a usar dados móveis — esta transferência vai usar %1$s do seu plano.</string>
+    <string name="update_confirm_action">Transferir</string>
+    <string name="update_downloading">A transferir a atualização…</string>
+    <string name="update_download_failed">Não foi possível transferir a atualização. Tente novamente.</string>
+    <string name="update_verify_failed">Não foi possível verificar o ficheiro de atualização, por isso foi eliminado.</string>
+    <string name="update_retry">Tentar novamente</string>
+    <string name="update_install">Instalar</string>
+    <string name="update_install_blocked_title">É necessária permissão de instalação</string>
+    <string name="update_install_blocked_body">Para instalar a atualização, permita «Instalar apps desconhecidas» para esta app nas Definições.</string>
+    <string name="update_open_settings">Abrir Definições</string>
+    <string name="update_install_denied">A permissão de instalação não foi concedida. Pode tentar novamente ou abrir as Definições.</string>
+    <string name="update_dismiss">Mais tarde</string>
+    <string name="update_current_version" formatted="true">Versão atual: %1$s</string>
 </resources>
