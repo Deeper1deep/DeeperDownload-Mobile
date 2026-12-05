@@ -50,6 +50,9 @@ data class Candidate(
     val headers: Map<String, String> = emptyMap(),
     /** Turn the downloaded sound into an MP3 (ffmpeg). */
     val toMp3: Boolean = false,
+    /** Keep only this part of the file (milliseconds; end 0 = to the end). */
+    val trimStartMs: Long = 0,
+    val trimEndMs: Long = 0,
 ) {
     val category: FileCategory get() = FileCategories.of(fileName, mimeType)
 }

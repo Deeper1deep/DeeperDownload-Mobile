@@ -35,6 +35,23 @@ object FfmpegTool {
         out.absolutePath,
     )
 
+    /** Arguments that keep [startMs] to [endMs] (0 = to the end) of [input] without re-encoding. The cut starts at the nearest earlier key frame. */
+    internal fun trimArgs(input: File, out: File, startMs: Long, endMs: Long): Array<String> {
+        val args = mutableListOf("-y", "-hide_banner", "-loglevel", "error")
+        if (startMs > 0) args += listOf("-ss", seconds(startMs))
+        args += listOf("-i", input.absolutePath)
+        if (endMs > 0) args += listOf("-t", seconds(endMs - startMs))
+        args += listOf("-map", "0:v?", "-map", "0:a?", "-c", "copy", "-avoid_negative_ts", "make_zero", out.absolutePath)
+        return args.toTypedArray()
+    }
+
+    internal fun seconds(ms: Long): String = String.format(java.util.Locale.US, "%d.%03d", ms / 1000, ms % 1000)
+
+    suspend fun trim(input: File, out: File, startMs: Long, endMs: Long) {
+        out.delete()
+        run(trimArgs(input, out, startMs, endMs), out)
+    }
+
     suspend fun join(video: File, audio: File, out: File, container: Container) {
         out.delete()
         run(joinArgs(video, audio, out, container), out)

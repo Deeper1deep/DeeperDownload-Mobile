@@ -564,4 +564,14 @@
     <string name="bubble_permission_go">Open settings</string>
     <string name="bubble_permission_cancel">Cancel</string>
     <string name="open_in_chrome">Open in Chrome</string>
+    <string name="add_video_found">Video found · choose a quality</string>
+    <string name="add_trim_title">Download a part only</string>
+    <string name="add_trim_hint">Choose where it starts and ends</string>
+    <string name="add_trim_start">Start (e.g. 1:30)</string>
+    <string name="add_trim_end">End (blank = to the end)</string>
+    <string name="add_trim_invalid">Check the times: the end must come after the start</string>
+    <string name="add_trim_note">The cut starts at the nearest key frame before the start and is made after the download finishes.</string>
+    <string name="add_save_to">Save to (tap to change)</string>
+    <string name="add_later">Later</string>
+    <string name="add_audio_only">Audio only</string>
 </resources>

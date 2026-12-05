@@ -565,4 +565,14 @@
     <string name="bubble_permission_go">فتح الإعدادات</string>
     <string name="bubble_permission_cancel">إلغاء</string>
     <string name="open_in_chrome">فتح في Chrome</string>
+    <string name="add_video_found">تم العثور على فيديو · اختر الجودة</string>
+    <string name="add_trim_title">تنزيل جزء فقط</string>
+    <string name="add_trim_hint">اختر أين يبدأ وأين ينتهي</string>
+    <string name="add_trim_start">البداية (مثال 1:30)</string>
+    <string name="add_trim_end">النهاية (فارغ = للآخر)</string>
+    <string name="add_trim_invalid">راجع الأوقات: النهاية يجب أن تأتي بعد البداية</string>
+    <string name="add_trim_note">القص يبدأ من أقرب إطار رئيسي قبل البداية، ويتم بعد انتهاء التنزيل.</string>
+    <string name="add_save_to">مكان الحفظ (اضغط للتغيير)</string>
+    <string name="add_later">لاحقًا</string>
+    <string name="add_audio_only">صوت فقط</string>
 </resources>

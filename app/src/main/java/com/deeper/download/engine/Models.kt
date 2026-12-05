@@ -87,6 +87,9 @@ data class DownloadItem(
     val resolveLater: Boolean = false,
     /** The sound file is turned into an MP3 (ffmpeg) when it has been downloaded. */
     val toMp3: Boolean = false,
+    /** Keep only the part from [trimStartMs] to [trimEndMs] (0 = to the end), cut with ffmpeg after the download. */
+    val trimStartMs: Long = 0,
+    val trimEndMs: Long = 0,
     val referer: String? = null,
     /** Headers the file's server needs, from the video-page reader; empty for ordinary downloads. */
     val headers: Map<String, String> = emptyMap(),
@@ -122,3 +125,6 @@ data class DownloadItem(
         const val MAX_EVENTS = 40
     }
 }
+
+/** True when only a part of the file is kept (cut with ffmpeg after the download). */
+val DownloadItem.isTrimmed: Boolean get() = trimStartMs > 0 || trimEndMs > 0
