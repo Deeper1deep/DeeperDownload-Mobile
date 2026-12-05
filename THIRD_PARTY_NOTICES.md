@@ -10,7 +10,7 @@ licenses, listed below. This list follows the dependencies declared in
 
 | Component | Used for | License |
 | --- | --- | --- |
-| AndroidX — Core KTX, Activity Compose, Lifecycle (runtime, viewmodel-compose), Compose UI, Material 3, Material Icons Extended, AppCompat, Core Splashscreen, WebKit (Google) | App framework and UI | Apache License 2.0 |
+| AndroidX — Core KTX, Activity Compose, Lifecycle (runtime, viewmodel-compose), Compose UI, Material 3, Material Icons Extended, AppCompat, Core Splashscreen, WebKit, WorkManager (Google) | App framework and UI | Apache License 2.0 |
 | Kotlin standard library (JetBrains) | The app's programming language runtime | Apache License 2.0 |
 | Kotlinx Coroutines for Android (JetBrains) | Concurrency | Apache License 2.0 |
 | OkHttp (Square) | HTTP client | Apache License 2.0 |
