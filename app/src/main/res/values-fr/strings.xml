@@ -591,4 +591,29 @@
     <string name="media_advanced_sources">Sources avancées</string>
     <string name="media_no_reencoding">Sans réencodage</string>
     <string name="media_recommended">Recommandé</string>
+    <string name="update_available">Mise à jour disponible</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">Mise à jour obligatoire</string>
+    <string name="update_forced_body">Vous devez installer cette version pour continuer à utiliser l’application.</string>
+    <string name="update_whats_new">Nouveautés</string>
+    <string name="update_button">Mettre à jour</string>
+    <string name="update_check_now">Rechercher des mises à jour</string>
+    <string name="update_checking">Recherche…</string>
+    <string name="update_up_to_date">Vous êtes à jour</string>
+    <string name="update_check_failed">Impossible de rechercher des mises à jour</string>
+    <string name="update_confirm_title">Télécharger la mise à jour ?</string>
+    <string name="update_confirm_body" formatted="true">La version %1$s (%2$s) sera téléchargée puis installée.</string>
+    <string name="update_mobile_data_warning" formatted="true">Vous utilisez des données mobiles : ce téléchargement utilisera %1$s de votre forfait.</string>
+    <string name="update_confirm_action">Télécharger</string>
+    <string name="update_downloading">Téléchargement de la mise à jour…</string>
+    <string name="update_download_failed">La mise à jour n’a pas pu être téléchargée. Réessayez.</string>
+    <string name="update_verify_failed">Le fichier de mise à jour n’a pas pu être vérifié et a été supprimé.</string>
+    <string name="update_retry">Réessayer</string>
+    <string name="update_install">Installer</string>
+    <string name="update_install_blocked_title">Autorisation d’installation requise</string>
+    <string name="update_install_blocked_body">Pour installer la mise à jour, autorisez « Installer des applications inconnues » pour cette application dans les paramètres.</string>
+    <string name="update_open_settings">Ouvrir les paramètres</string>
+    <string name="update_install_denied">L’autorisation d’installation n’a pas été accordée. Vous pouvez réessayer ou ouvrir les paramètres.</string>
+    <string name="update_dismiss">Plus tard</string>
+    <string name="update_current_version" formatted="true">Version actuelle : %1$s</string>
 </resources>
