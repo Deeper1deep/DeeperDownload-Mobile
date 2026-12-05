@@ -4,6 +4,13 @@ Package `com.deeper.download`, developer Deepe. Original code only. No account, 
 
 Current state is on branch `phase-3-browser` (phase 2 is merged to `main`; phase 3 is not).
 
+## Browser redesign (branch `phase-4-browser-design`, from `fix/arm64-only`, not merged)
+
+- New browser UI (start page, bottom bar, menu sheet, full-screen tabs, bookmarks/reading list/history) plus security indicator, site icons, editable shortcuts, add to home screen, exit, reading list (links only). Downloads and torrent code unchanged; signing, applicationId and updater untouched.
+- Verified on CI (2026-12-05): unit tests, lint, debug and release builds; emulator run (API 34 x86_64) passed all 10 steps.
+- Not verified: real device, visual check of light/dark, accents, RTL, screen sizes, landscape; certificate-error indicator; exit while downloads are running.
+- Known, older than this branch: onboarding "Skip" sits under the status bar (no status-bar inset in `OnboardingScreen`).
+
 ## Done
 
 - **Download engine** — segmented downloader (up to 32 connections, pause/resume, speed limit), queue with a concurrency limit and network loss/return handling, foreground service with notifications, link/page analyzer, JSON persistence. Downloads are saved directly into the final file (MediaStore on Android 10+, a `.part` file renamed in place on 7–9) and resume reopens the same file.
