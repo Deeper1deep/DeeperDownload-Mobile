@@ -263,6 +263,8 @@ class HlsDownloader(private val client: OkHttpClient) {
                 // A validation failure is final: retrying the same bytes
                 // cannot make a web page into a segment (D06).
                 throw e
+            } catch (e: BlockedRedirectException) {
+                throw e
             } catch (e: IOException) {
                 currentCoroutineContext().ensureActive()
                 failures++
