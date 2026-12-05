@@ -321,6 +321,7 @@
     <string name="media_stream_note">Der Stream wird als TS-Datei gespeichert, die Teile werden ohne Neukodierung zusammengefügt.</string>
     <string name="media_probe_failed">Datei nicht erreichbar. Die Seite verlangt womöglich eine Anmeldung.</string>
     <string name="error_stream">Dieser Stream ist live oder geschützt und lässt sich nicht herunterladen.</string>
+    <string name="error_redirect_blocked">Der Download wurde gestoppt, weil der Server auf eine unsichere Adresse weitergeleitet hat.</string>
     <string name="protection_title">Schutz</string>
     <string name="protection_enabled">Werbung und Tracker blockieren</string>
     <string name="protection_site_allowed">Werbung auf dieser Seite erlauben</string>
