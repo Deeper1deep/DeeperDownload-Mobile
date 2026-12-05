@@ -342,6 +342,7 @@
     <string name="media_stream_note">يُحفظ البث كملف TS بضمّ القطع دون إعادة ترميز.</string>
     <string name="media_probe_failed">تعذّر الوصول إلى الملف. قد يتطلب الموقع تسجيل الدخول.</string>
     <string name="error_stream">هذا البث مباشر أو محمي ولا يمكن تنزيله.</string>
+    <string name="error_redirect_blocked">تم إيقاف التنزيل لأن الخادم حوّلك إلى عنوان غير آمن.</string>
     <string name="protection_title">الحماية</string>
     <string name="protection_enabled">حجب الإعلانات والمتتبّعات</string>
     <string name="protection_site_allowed">السماح بالإعلانات في هذا الموقع</string>
