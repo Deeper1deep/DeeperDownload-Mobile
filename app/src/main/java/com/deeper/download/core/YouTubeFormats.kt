@@ -43,6 +43,8 @@ data class YouTubeStreamOption(
     val isVideoOnly: Boolean,
     /** Frames per second; 0 when unknown. Genuine only — never invented. */
     val fps: Int = 0,
+    /** Video codec as the extractor names it (`avc1.640028`, `vp9`, `av01...`); null when unknown or for sound. */
+    val codec: String? = null,
 )
 
 /** One downloadable choice offered to the user, in the order it should be listed. */
@@ -61,6 +63,8 @@ data class YouTubeDownloadOption(
     val label: String,
     /** Frames per second; 0 when unknown. */
     val fps: Int = 0,
+    /** Video codec as the extractor names it; null when unknown or for sound. */
+    val codec: String? = null,
 )
 
 /** Why one extractor stream was rejected before it could reach the sheet. Counted, never logged with its URL. */
@@ -258,6 +262,7 @@ object YouTubeFormats {
             estimatedBytes = estimatedBytes(stream.bitrate, durationSeconds),
             label = label,
             fps = if (isAudioOnly) 0 else stream.fps,
+            codec = if (isAudioOnly) null else stream.codec,
         )
     }
 

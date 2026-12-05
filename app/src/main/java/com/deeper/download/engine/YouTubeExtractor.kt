@@ -147,7 +147,10 @@ class NewPipeYouTubeSource(
         // to reject — a replay with streams and a duration downloads.
         val isPostLive = info.streamType == StreamType.POST_LIVE_STREAM ||
             info.streamType == StreamType.POST_LIVE_AUDIO_STREAM
-        val rawVideo = info.videoStreams
+        // Picture-only streams (the adaptive formats) are where YouTube keeps its 720p-and-up
+        // pictures; the muxed list holds at most one low-quality file. Both are read, so the
+        // picture-only ones can be joined with a sound stream after download.
+        val rawVideo = info.videoStreams + info.videoOnlyStreams
         val rawAudio = info.audioStreams
         val video = ExtractedYouTubeVideo(
             title = info.name.takeIf { it.isNotBlank() },
@@ -185,6 +188,7 @@ class NewPipeYouTubeSource(
             bitrate = videoBitrateBps(stream.bitrate),
             isVideoOnly = stream.isVideoOnly(),
             fps = fpsOf(stream.fps),
+            codec = stream.codec?.takeIf { it.isNotBlank() },
         )
     }
 

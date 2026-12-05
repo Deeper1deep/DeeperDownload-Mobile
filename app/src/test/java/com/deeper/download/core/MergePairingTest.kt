@@ -33,6 +33,18 @@ class MergePairingTest {
     }
 
     @Test
+    fun skipsAv1AndKeepsAvc() {
+        val list = listOf(
+            opt("av1", "mp4", 2160, video = true, audio = false).copy(codec = "av01.0.12M.08"),
+            opt("avc", "mp4", 1080, video = true, audio = false).copy(codec = "avc1.640028"),
+            opt("a", "m4a", 0, video = false, audio = true),
+        )
+        val pairs = pairVideoWithAudio(list)
+        assertEquals(1, pairs.size)
+        assertEquals("avc", pairs[0].video.url)
+    }
+
+    @Test
     fun nothingWithoutM4aSound() {
         val list = listOf(opt("v1080", "mp4", 1080, video = true, audio = false))
         assertTrue(pairVideoWithAudio(list).isEmpty())

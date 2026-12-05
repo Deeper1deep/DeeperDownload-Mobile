@@ -3,8 +3,12 @@ package com.deeper.download.core
 /** A picture-only stream together with the sound stream that is joined to it. */
 data class MergedChoice(val video: YouTubeDownloadOption, val audio: YouTubeDownloadOption)
 
+/** H.264 is the one picture codec Android's MP4 muxer takes on every version; AV1 and VP9 pictures are left alone. */
+private fun YouTubeDownloadOption.isAvc(): Boolean =
+    codec == null || codec.lowercase().let { it.startsWith("avc") || it.contains("h264") || it.contains("h.264") }
+
 private fun YouTubeDownloadOption.isMp4Video(): Boolean =
-    isVideoOnly && extension.equals("mp4", ignoreCase = true) && (mimeType == null || mimeType.startsWith("video/mp4"))
+    isVideoOnly && extension.equals("mp4", ignoreCase = true) && (mimeType == null || mimeType.startsWith("video/mp4")) && isAvc()
 
 private fun YouTubeDownloadOption.isM4aAudio(): Boolean =
     isAudioOnly && extension.equals("m4a", ignoreCase = true) && (mimeType == null || mimeType.startsWith("audio/mp4"))
