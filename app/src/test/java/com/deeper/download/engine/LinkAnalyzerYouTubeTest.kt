@@ -257,7 +257,7 @@ class LinkAnalyzerYouTubeTest {
             "https://googlevideo.example/vp9.webm", "video/webm", "webm", 1080, 5_000_000,
             isVideoOnly = true, codec = "vp09.00.10.08",
         )
-        val opusAudio = audio("https://googlevideo.example/aopus", 96_000, "webm", "audio/webm")
+        val opusAudio = audio("https://googlevideo.example/aopus", 96_000, "weba", "audio/webm")
         val video = ExtractedYouTubeVideo(
             title = "Test Video",
             durationSeconds = 600,
