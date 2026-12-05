@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.deeper.download.core.HOLD_REASON_WIFI_ONLY
 import com.deeper.download.core.RateLimiter
 import com.deeper.download.core.RequestContext
+import com.deeper.download.core.ResourceLimits
 import com.deeper.download.core.ScheduleVerdict
 import com.deeper.download.core.SpeedMeter
 import com.deeper.download.core.evaluateSchedule
@@ -12,6 +13,7 @@ import com.deeper.download.core.FileCategory
 import com.deeper.download.core.prepareEditedName
 import com.deeper.download.core.renamedFileName
 import com.deeper.download.core.sanitizedCandidateName
+import com.deeper.download.core.shouldRestartOn416
 import com.deeper.download.core.uniqueFileName
 import com.deeper.download.core.wifiHoldApplies
 import com.deeper.download.engine.BlockedRedirectException
@@ -39,10 +41,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
@@ -89,6 +93,7 @@ class DownloadEngine(
     private class StorageException(cause: Throwable) : IOException(cause)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val lowMemory = ResourceLimits.isLowMemory(Runtime.getRuntime().maxMemory())
     private val downloader = SegmentedDownloader(client)
     private val hls = HlsDownloader(client)
 
@@ -124,6 +129,9 @@ class DownloadEngine(
         val restored = store.load().map(::restore)
         lastId.set(restored.maxOfOrNull { it.id } ?: 0)
         _items.value = restored
+        // Half-written entries no download refers to any more (the app was killed, a download was
+        // removed mid-run) are cleaned up in the background.
+        scope.launch(Io.dispatcher) { runCatching { saver.sweepAbandonedPending(_items.value.mapNotNull { it.targetRef }) } }
 
         // D32: a previous run may have died mid-download, leaving resume
         // data and half-written files with no live item. Clean them up
@@ -351,13 +359,17 @@ class DownloadEngine(
             wake(wakeTime)
         }
         if (verdict !is ScheduleVerdict.Run) return
-        val max = settings.settings.value.maxConcurrent
+        val max = ResourceLimits.maxDownloads(settings.settings.value.maxConcurrent, lowMemory)
         for (item in queued) {
-            if (max != 0 && jobs.size >= max) break
+            if (jobs.size >= max) break
             if (jobs.containsKey(item.id)) continue
             launchJob(item)
         }
     }
+
+    /** The connections one download may open: its setting, held to the shared resource limits. */
+    private fun connectionsFor(setting: Int): Int =
+        ResourceLimits.connectionsFor(setting, ResourceLimits.maxDownloads(settings.settings.value.maxConcurrent, lowMemory), lowMemory)
 
     private fun scheduleVerdict(): ScheduleVerdict {
         val s = settings.settings.value
@@ -453,6 +465,7 @@ class DownloadEngine(
     private suspend fun run(id: Long) {
         var attempt = 0
         var refreshedOnce = false
+        var restartedOn416 = false
         while (true) {
             try {
                 transfer(id)
@@ -460,6 +473,13 @@ class DownloadEngine(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SegmentedDownloader.HttpStatusException) {
+                if (shouldRestartOn416(e.code, get(id)?.downloadedBytes ?: 0, restartedOn416)) {
+                    // The partial file no longer fits what the server has: start over, once.
+                    restartedOn416 = true
+                    discardPartial(id)
+                    update(id) { it.withEvent(DownloadEvent.RETRY, "restart") }
+                    continue
+                }
                 // An expired signed URL is the most common 403/410: ask
                 // the recapture hook once for a fresher URL for the same
                 // media before failing the item (D24). Anything else, a
@@ -521,6 +541,13 @@ class DownloadEngine(
                     // The network watcher already moved this download to "waiting for network".
                     return
                 }
+                if (!network.linkState.value.validated) {
+                    // Connected, but Android has not confirmed that the internet works (a Wi-Fi without
+                    // internet, a login page). Do not burn retries: wait, keep the partial file and
+                    // try again once the network is confirmed, or after a pause if it never is.
+                    parkUntilNetworkConfirmed(id)
+                    return
+                }
                 attempt++
                 if (attempt > MAX_AUTO_RETRIES) {
                     fail(id, "network")
@@ -533,6 +560,24 @@ class DownloadEngine(
                 return
             }
         }
+    }
+
+    private suspend fun parkUntilNetworkConfirmed(id: Long) {
+        update(id) {
+            it.copy(status = DownloadStatus.WAITING_NETWORK, speedBps = 0, activeConnections = 0).withEvent(DownloadEvent.NETWORK_LOST)
+        }
+        markDirty()
+        withTimeoutOrNull(UNCONFIRMED_NETWORK_RETRY_MS) { network.linkState.first { it.validated } }
+        update(id) { if (it.status == DownloadStatus.WAITING_NETWORK && it.holdReason == null) it.copy(status = DownloadStatus.QUEUED) else it }
+    }
+
+    /** Throws away what was downloaded so far so the next attempt starts from byte 0. */
+    private fun discardPartial(id: Long) {
+        val ref = get(id)?.targetRef
+        if (ref != null) runCatching { saver.delete(ref) }
+        metaFile(id).delete()
+        update(id) { it.copy(targetRef = null, downloadedBytes = 0, validator = null) }
+        markDirty()
     }
 
     /** The diagnostic metadata for an HTTP failure: failing stage and host only, never the full URL. */
@@ -642,7 +687,7 @@ class DownloadEngine(
                         playlistUrl = start.url,
                         target = { openTarget(id) },
                         meta = meta,
-                        connections = start.connections,
+                        connections = connectionsFor(start.connections),
                         limiters = limiters,
                         context = context,
                         preferredVariantUrl = start.url,
@@ -663,7 +708,7 @@ class DownloadEngine(
                         url = start.url,
                         target = { openTarget(id) },
                         meta = meta,
-                        connections = start.connections,
+                        connections = connectionsFor(start.connections),
                         validator = start.validator,
                         limiters = limiters,
                         context = context,
@@ -834,6 +879,9 @@ class DownloadEngine(
     companion object {
         const val HISTORY_SIZE = 60
         private const val MAX_AUTO_RETRIES = 3
+
+        /** How long a download waits for Android to confirm the network before it tries anyway. */
+        private const val UNCONFIRMED_NETWORK_RETRY_MS = 60_000L
         private const val PUBLISH_INTERVAL_MS = 400L
         private const val SAVE_INTERVAL_MS = 2000L
         /** Headroom the free-space preflight requires beyond the download's own size (D26). */
