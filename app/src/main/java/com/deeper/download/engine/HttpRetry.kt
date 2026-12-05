@@ -12,10 +12,16 @@ import kotlin.random.Random
 internal const val MAX_HTTP_RETRIES = 4
 
 /** The error for a bad HTTP answer, carrying the server's `Retry-After` when it sent one. */
-internal fun statusError(resp: Response): SegmentedDownloader.HttpStatusException =
+internal fun statusError(
+    resp: Response,
+    stage: String? = null,
+    requestUrl: String? = null,
+): SegmentedDownloader.HttpStatusException =
     SegmentedDownloader.HttpStatusException(
         resp.code,
         parseRetryAfterMs(resp.header("Retry-After"), System.currentTimeMillis()),
+        stage = stage,
+        requestUrl = requestUrl ?: resp.request.url.toString(),
     )
 
 /**

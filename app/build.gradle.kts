@@ -29,10 +29,11 @@ android {
         versionName = appVersionName
         // Only the languages the app is translated into; library locales are dropped.
         resourceConfigurations += listOf("ar", "en", "fr", "es", "de", "pt", "tr", "ru")
-        // The torrent library ships native code. These are the ABIs it is bundled for: current phones
-        // (arm64-v8a), older 32-bit phones (armeabi-v7a) and the x86_64 emulator used by CI.
+        // The torrent library ships native code. Only arm64-v8a (current phones) is bundled:
+        // older 32-bit phones (armeabi-v7a) and the x86_64 emulator used by CI are not supported
+        // by builds from this branch.
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            abiFilters += listOf("arm64-v8a")
         }
     }
 
@@ -68,6 +69,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // NewPipe Extractor needs core library desugaring below minSdk 33.
+        isCoreLibraryDesugaringEnabled = true
     }
     kotlinOptions {
         jvmTarget = "17"
@@ -97,7 +100,17 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Compatibility APIs for the device's WebView (profiles, renderer monitoring, navigation).
+    // This is a client library: it does NOT contain or update the Chromium engine, which the device provides.
+    implementation("androidx.webkit:webkit:1.18.0")
+    // Restarts unfinished downloads after the system kills the process (best effort).
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // YouTube extraction: NewPipe Extractor v0.27.1 (GPL-3.0, same licence as
+    // this app — see THIRD_PARTY_NOTICES.md). Via JitPack; see settings.gradle.kts.
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
+    // Core library desugaring for NewPipe Extractor on minSdk < 33.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     // Torrent engine: libtorrent4j (MIT) wrapping libtorrent (BSD-3-Clause). One native artifact per ABI.
     implementation("org.libtorrent4j:libtorrent4j:2.1.0-39")
     implementation("org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-39")

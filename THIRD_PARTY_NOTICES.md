@@ -10,12 +10,24 @@ licenses, listed below. This list follows the dependencies declared in
 
 | Component | Used for | License |
 | --- | --- | --- |
-| AndroidX — Core KTX, Activity Compose, Lifecycle (runtime, viewmodel-compose), Compose UI, Material 3, Material Icons Extended, AppCompat, Core Splashscreen (Google) | App framework and UI | Apache License 2.0 |
+| AndroidX — Core KTX, Activity Compose, Lifecycle (runtime, viewmodel-compose), Compose UI, Material 3, Material Icons Extended, AppCompat, Core Splashscreen, WebKit, WorkManager (Google) | App framework and UI | Apache License 2.0 |
 | Kotlin standard library (JetBrains) | The app's programming language runtime | Apache License 2.0 |
 | Kotlinx Coroutines for Android (JetBrains) | Concurrency | Apache License 2.0 |
 | OkHttp (Square) | HTTP client | Apache License 2.0 |
+| NewPipe Extractor v0.27.1 (Team NewPipe) | YouTube stream extraction (via JitPack) | GNU General Public License v3.0 — see the compatibility note below |
 | libtorrent4j (Alden Torres) | Torrent engine bindings (torrent support in development) | MIT License — text in `app/src/main/assets/licenses/libtorrent4j-MIT.txt` |
 | libtorrent (Arvid Norberg) | The native torrent library inside libtorrent4j | BSD 3-Clause License — text in `app/src/main/assets/licenses/libtorrent-BSD-3-Clause.txt` |
+
+### Licence compatibility — NewPipe Extractor
+
+NewPipe Extractor is licensed under the GNU General Public License
+version 3.0, the same licence as Deeper Download itself (see
+[LICENSE](LICENSE), whose full text is the GPL-3.0 text and also
+covers the extractor — no separate copy is bundled). The extractor is
+used unmodified as a library dependency; no GPL-incompatible
+dependency was added with it. Its transitive runtime dependencies
+(jsoup, protobuf-javalite, Rhino, nanojson) ship with the app through
+the extractor's own dependency metadata.
 
 ## Filter lists (downloaded at runtime)
 

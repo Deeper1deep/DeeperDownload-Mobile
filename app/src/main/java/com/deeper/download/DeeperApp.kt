@@ -3,17 +3,22 @@ package com.deeper.download
 import android.app.Application
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
-import android.webkit.CookieManager
 import com.deeper.download.browser.ProtectionManager
-import com.deeper.download.core.RequestHeaders
+import com.deeper.download.core.RequestContext
+import com.deeper.download.core.VolatileRequestContextProvider
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStore
+import com.deeper.download.core.RecoveryPolicy
 import com.deeper.download.engine.Http
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import com.deeper.download.platform.DownloadEngine
+import com.deeper.download.platform.DownloadRecovery
 import com.deeper.download.platform.DownloadService
 import com.deeper.download.platform.FileSaver
 import com.deeper.download.platform.NetworkMonitor
@@ -27,8 +32,11 @@ class DeeperApp : Application() {
     /** Set only by debug builds started with the `deeper.skip_home` extra (the emulator test), so it can use its own page. */
     @Volatile var skipHomePage = false
 
-    /** The WebView's User-Agent, once the browser exists; downloads send the same one. */
+    /** The WebView's User-Agent, once the browser exists; downloads send the same one. Kept as a mirror of [requestContextProvider]'s snapshot for call sites that only need the UA. */
     @Volatile var webUserAgent: String? = null
+
+    /** The live browser request context (active page, UA, incognito flag), updated by the browser view model on the main thread. */
+    val requestContextProvider = VolatileRequestContextProvider()
 
     lateinit var settings: SettingsRepository
         private set
@@ -56,18 +64,21 @@ class DeeperApp : Application() {
         diagnostics = com.deeper.download.platform.Diagnostics(this)
         diagnostics.installCrashHandler()
         notifier = Notifier(this)
-        // Sends the browser's cookies for each address the app requests, redirects included, and only to that address.
-        httpClient = Http.newClient().newBuilder().addNetworkInterceptor { chain ->
-            val request = chain.request()
-            val cookie = if (request.header("Cookie") == null) {
-                runCatching { CookieManager.getInstance().getCookie(request.url.toString()) }.getOrNull()
-            } else {
-                null
-            }
-            chain.proceed(if (cookie.isNullOrEmpty()) request else request.newBuilder().header("Cookie", cookie).build())
-        }.build()
+        // The real mobile User-Agent of the installed WebView provider; downloads and the browser share it.
+        runCatching { android.webkit.WebSettings.getDefaultUserAgent(this) }
+            .getOrNull()?.takeIf { it.isNotBlank() }?.let { Http.userAgent = it }
+        webUserAgent = Http.userAgent
+        // One shared client: its network interceptor applies the browser's
+        // request context per hop (Referer/Origin/UA) and the browser's
+        // cookies per hop URL, HTTPS only — see RequestContextInterceptor.
+        httpClient = Http.newClient(requestContextProvider, Http.WebViewCookieSource())
         protection = ProtectionManager(this, httpClient, appScope)
+        // Remote WebView debugging only in debuggable builds.
+        android.webkit.WebView.setWebContentsDebuggingEnabled(
+            applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0,
+        )
         protection.start()
+        com.deeper.download.browser.PrivateSession.sweepLeftovers()
         val partDir = File(getExternalFilesDir(null) ?: filesDir, "progress")
         engine = DownloadEngine(
             settings = settings,
@@ -77,10 +88,27 @@ class DeeperApp : Application() {
             store = DownloadStore(File(filesDir, "downloads.json")),
             metaDir = partDir,
             startService = { DownloadService.start(this) },
-            headersFor = { item: DownloadItem -> RequestHeaders.build(item.referer, webUserAgent) },
+            // Context is re-derived on every start/resume from the stored
+            // referer plus the live UA snapshot, so a restart or a desktop
+            // toggle cannot replay a stale frozen header map. A download started
+            // in a private tab is marked private and gets no normal-profile cookies.
+            contextFor = { item: DownloadItem ->
+                RequestContext(
+                    pageUrl = item.referer,
+                    userAgent = requestContextProvider.current?.userAgent ?: webUserAgent,
+                    incognito = item.isPrivate,
+                )
+            },
             wake = ScheduleAlarm(this)::arm,
             client = httpClient,
         )
+        // While downloads are unfinished, keep one WorkManager job scheduled as a safety net for
+        // process death (see DownloadRecovery); it is cancelled when nothing is left to do.
+        appScope.launch {
+            combine(engine.items, engine.clockWaiting) { items, waiting -> RecoveryPolicy.need(items, waiting) }
+                .distinctUntilChanged()
+                .collect { runCatching { DownloadRecovery.apply(this@DeeperApp, it) } }
+        }
         // Torrents: the engine is cheap to build (the native library loads
         // only inside start(), on its own thread, and a failure lands in
         // its startError flow instead of crashing the app).
