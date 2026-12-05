@@ -97,6 +97,8 @@
     <string name="error_tls">تعذّر الاتصال الآمن بالخادم. تحقّق من التاريخ والوقت والشبكة ثم أعد المحاولة.</string>
     <string name="error_dns">تعذّر الوصول إلى عنوان الخادم. تحقّق من الاتصال ثم أعد المحاولة.</string>
     <string name="error_timeout">انتهت مهلة الاتصال بالخادم. أعد المحاولة.</string>
+    <string name="error_merge_failed">تعذّر دمج الفيديو والصوت في ملف واحد. أعد المحاولة.</string>
+    <string name="error_quality_gone">هذه الجودة لم تعد متوفرة. حدّث قائمة الصيغ المتاحة ثم أعد المحاولة.</string>
     <string name="add_title">إضافة تنزيل</string>
     <string name="add_url_label">رابط الملف أو الصفحة</string>
     <string name="add_paste">لصق</string>

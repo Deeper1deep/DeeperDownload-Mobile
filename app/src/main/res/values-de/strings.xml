@@ -540,6 +540,8 @@
     <string name="error_sign_in_required">Für diese Datei ist eine Anmeldung nötig – melde dich im Browser an und versuche es erneut</string>
     <string name="error_third_party_cookies_hint">Das Blockieren von Drittanbieter-Cookies könnte die Ursache sein – deaktiviere es in den Einstellungen und versuche es erneut</string>
     <string name="error_timeout">Zeitüberschreitung bei der Verbindung zum Server. Versuche es erneut.</string>
+    <string name="error_merge_failed">Video und Audio konnten nicht zusammengeführt werden. Bitte erneut versuchen.</string>
+    <string name="error_quality_gone">Diese Qualität ist nicht mehr verfügbar. Aktualisiere die verfügbaren Formate und versuche es erneut.</string>
     <string name="error_tls">Keine sichere Verbindung zum Server möglich. Prüfe Datum, Uhrzeit und Netzwerk und versuche es erneut.</string>
     <string name="filename_corrected">Wird gespeichert als: %1$s</string>
     <string name="media_dash_unsupported">Dies ist ein DASH-Stream, dessen Download noch nicht unterstützt wird.</string>

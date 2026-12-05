@@ -89,6 +89,8 @@
     <string name="error_tls">Could not connect securely to the server. Check the date, time and network, then try again.</string>
     <string name="error_dns">Could not reach the server address. Check your connection, then try again.</string>
     <string name="error_timeout">The connection to the server timed out. Try again.</string>
+    <string name="error_merge_failed">The video and audio could not be combined into one file. Try again.</string>
+    <string name="error_quality_gone">This quality is no longer available. Refresh the available formats and try again.</string>
     <string name="error_network">The connection dropped. Check your network and retry.</string>
     <string name="error_storage">Not enough space or the file couldn’t be written. Free some space and retry.</string>
     <string name="error_unknown">Something unexpected stopped this download.</string>

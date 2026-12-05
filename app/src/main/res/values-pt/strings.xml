@@ -540,6 +540,8 @@
     <string name="error_sign_in_required">Este ficheiro requer início de sessão — inicie sessão no navegador e tente novamente</string>
     <string name="error_third_party_cookies_hint">O bloqueio de cookies de terceiros pode ser a causa — tente desativá-lo nas Definições e tente novamente</string>
     <string name="error_timeout">A ligação ao servidor expirou. Tente novamente.</string>
+    <string name="error_merge_failed">Não foi possível combinar o vídeo e o áudio num só ficheiro. Tenta de novo.</string>
+    <string name="error_quality_gone">Esta qualidade já não está disponível. Atualiza os formatos disponíveis e tenta de novo.</string>
     <string name="error_tls">Não foi possível ligar em segurança ao servidor. Verifique a data, a hora e a rede, e tente novamente.</string>
     <string name="filename_corrected">Será guardado como: %1$s</string>
     <string name="media_dash_unsupported">Esta é uma transmissão DASH, cujo download ainda não é suportado.</string>

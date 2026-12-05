@@ -540,6 +540,8 @@
     <string name="error_sign_in_required">Bu dosya oturum açma gerektiriyor — tarayıcıda oturum açıp yeniden deneyin</string>
     <string name="error_third_party_cookies_hint">Üçüncü taraf çerezlerinin engellenmesi nedeni olabilir — Ayarlar’dan kapatıp yeniden deneyin</string>
     <string name="error_timeout">Sunucu bağlantısı zaman aşımına uğradı. Yeniden deneyin.</string>
+    <string name="error_merge_failed">Video ve ses tek dosyada birleştirilemedi. Yeniden deneyin.</string>
+    <string name="error_quality_gone">Bu kalite artık mevcut değil. Kullanılabilir biçimleri yenileyip yeniden deneyin.</string>
     <string name="error_tls">Sunucuya güvenli bağlantı kurulamadı. Tarihi, saati ve ağı kontrol edip yeniden deneyin.</string>
     <string name="filename_corrected">Şu adla kaydedilecek: %1$s</string>
     <string name="media_dash_unsupported">Bu bir DASH yayını ve indirilmesi henüz desteklenmiyor.</string>

@@ -540,6 +540,8 @@
     <string name="error_sign_in_required">Ce fichier nécessite une connexion : connectez-vous dans le navigateur, puis réessayez</string>
     <string name="error_third_party_cookies_hint">Le blocage des cookies tiers peut en être la cause : essayez de le désactiver dans les paramètres, puis réessayez</string>
     <string name="error_timeout">La connexion au serveur a expiré. Réessayez.</string>
+    <string name="error_merge_failed">La vidéo et l’audio n’ont pas pu être assemblés. Réessaie.</string>
+    <string name="error_quality_gone">Cette qualité n’est plus disponible. Actualise les formats disponibles, puis réessaie.</string>
     <string name="error_tls">Impossible d’établir une connexion sécurisée avec le serveur. Vérifiez la date, l’heure et le réseau, puis réessayez.</string>
     <string name="filename_corrected">Sera enregistré sous : %1$s</string>
     <string name="media_dash_unsupported">Ceci est un flux DASH, dont le téléchargement n’est pas encore pris en charge.</string>
