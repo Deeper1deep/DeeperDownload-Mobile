@@ -321,6 +321,7 @@
     <string name="media_stream_note">La emisión se guarda como archivo TS uniendo sus partes, sin recodificar.</string>
     <string name="media_probe_failed">No se pudo acceder al archivo. Puede que el sitio requiera iniciar sesión.</string>
     <string name="error_stream">Esta emisión es en directo o está protegida y no se puede descargar.</string>
+    <string name="error_redirect_blocked">La descarga se detuvo porque el servidor la redirigió a una dirección no segura.</string>
     <string name="protection_title">Protección</string>
     <string name="protection_enabled">Bloquear anuncios y rastreadores</string>
     <string name="protection_site_allowed">Permitir anuncios en este sitio</string>
