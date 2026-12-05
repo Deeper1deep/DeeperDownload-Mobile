@@ -35,8 +35,8 @@ class TrackMuxerTest {
     @Test
     fun canMergeFollowsThePlan() {
         val muxer = MediaMuxerTrackMuxer()
-        assertTrue(muxer.canMerge(MergePlan(container = "mp4", muxerCanMerge = true)))
-        assertFalse(muxer.canMerge(MergePlan(container = "mkv", muxerCanMerge = false)))
+        assertTrue(muxer.canMerge(MergePlan(outputName = "o.mp4", container = "mp4", muxerCanMerge = true, needsExternalMuxer = false, durationMismatchMs = 0)))
+        assertFalse(muxer.canMerge(MergePlan(outputName = "o.mkv", container = "mkv", muxerCanMerge = false, needsExternalMuxer = true, durationMismatchMs = 0)))
     }
 
     @Test
