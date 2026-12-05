@@ -216,7 +216,8 @@ class MediaMuxerTrackMuxer : TrackMuxer {
             if (size < 0) break
             val presentationTimeUs = extractor.sampleTime
             if (presentationTimeUs > maxTimeUs) break
-            info.set(0, size, presentationTimeUs, extractor.sampleFlags)
+            val bufferFlags = if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_SYNC_FRAME else 0
+            info.set(0, size, presentationTimeUs, bufferFlags)
             muxer.writeSampleData(muxerTrack, buffer, info)
             copied[0] += size
             samples++
