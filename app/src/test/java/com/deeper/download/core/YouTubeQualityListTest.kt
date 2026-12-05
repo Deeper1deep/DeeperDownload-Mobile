@@ -82,7 +82,7 @@ class YouTubeQualityListTest {
         audioStream(url, bitrate = bitrate, codec = "mp4a.40.2", contentLength = contentLength)
 
     private fun opus(url: String = "https://example.com/a.webm", bitrate: Int = 96_000) =
-        audioStream(url, bitrate = bitrate, extension = "webm", mimeType = "audio/webm", codec = "opus")
+        audioStream(url, bitrate = bitrate, extension = "weba", mimeType = "audio/webm", codec = "opus")
 
     // ------------------------------------------------------------------ dedup
 
