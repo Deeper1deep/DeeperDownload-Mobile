@@ -591,4 +591,29 @@
     <string name="media_advanced_sources">Gelişmiş kaynaklar</string>
     <string name="media_no_reencoding">Yeniden kodlama yok</string>
     <string name="media_recommended">Önerilen</string>
+    <string name="update_available">Güncelleme mevcut</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">Güncelleme gerekli</string>
+    <string name="update_forced_body">Uygulamayı kullanmaya devam etmek için bu sürümü yüklemeniz gerekiyor.</string>
+    <string name="update_whats_new">Yenilikler</string>
+    <string name="update_button">Güncelle</string>
+    <string name="update_check_now">Güncellemeleri denetle</string>
+    <string name="update_checking">Denetleniyor…</string>
+    <string name="update_up_to_date">En son sürümü kullanıyorsunuz</string>
+    <string name="update_check_failed">Güncellemeler denetlenemedi</string>
+    <string name="update_confirm_title">Güncelleme indirilsin mi?</string>
+    <string name="update_confirm_body" formatted="true">%1$s (%2$s) sürümü indirilecek ve ardından yüklenecek.</string>
+    <string name="update_mobile_data_warning" formatted="true">Mobil veri kullanıyorsunuz — bu indirme %1$s veri kullanacak.</string>
+    <string name="update_confirm_action">İndir</string>
+    <string name="update_downloading">Güncelleme indiriliyor…</string>
+    <string name="update_download_failed">Güncelleme indirilemedi. Tekrar deneyin.</string>
+    <string name="update_verify_failed">Güncelleme dosyası doğrulanamadı, bu yüzden silindi.</string>
+    <string name="update_retry">Tekrar dene</string>
+    <string name="update_install">Yükle</string>
+    <string name="update_install_blocked_title">Yükleme izni gerekli</string>
+    <string name="update_install_blocked_body">Güncellemeyi yüklemek için Ayarlar’da bu uygulama için “Bilinmeyen uygulamaları yükle” seçeneğine izin verin.</string>
+    <string name="update_open_settings">Ayarları aç</string>
+    <string name="update_install_denied">Yükleme izni verilmedi. Tekrar deneyebilir veya Ayarlar’ı açabilirsiniz.</string>
+    <string name="update_dismiss">Sonra</string>
+    <string name="update_current_version" formatted="true">Mevcut sürüm: %1$s</string>
 </resources>

@@ -591,4 +591,29 @@
     <string name="media_advanced_sources">Erweiterte Quellen</string>
     <string name="media_no_reencoding">Ohne Neukodierung</string>
     <string name="media_recommended">Empfohlen</string>
+    <string name="update_available">Update verfügbar</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">Update erforderlich</string>
+    <string name="update_forced_body">Diese Version muss installiert werden, um die App weiter zu nutzen.</string>
+    <string name="update_whats_new">Neuerungen</string>
+    <string name="update_button">Aktualisieren</string>
+    <string name="update_check_now">Nach Updates suchen</string>
+    <string name="update_checking">Suche läuft…</string>
+    <string name="update_up_to_date">Du nutzt die neueste Version</string>
+    <string name="update_check_failed">Updateprüfung fehlgeschlagen</string>
+    <string name="update_confirm_title">Update herunterladen?</string>
+    <string name="update_confirm_body" formatted="true">Version %1$s (%2$s) wird heruntergeladen und dann installiert.</string>
+    <string name="update_mobile_data_warning" formatted="true">Du nutzt mobile Daten – dieser Download verbraucht %1$s deines Volumens.</string>
+    <string name="update_confirm_action">Herunterladen</string>
+    <string name="update_downloading">Update wird heruntergeladen…</string>
+    <string name="update_download_failed">Das Update konnte nicht heruntergeladen werden. Bitte erneut versuchen.</string>
+    <string name="update_verify_failed">Die Updatedatei konnte nicht geprüft werden und wurde gelöscht.</string>
+    <string name="update_retry">Erneut versuchen</string>
+    <string name="update_install">Installieren</string>
+    <string name="update_install_blocked_title">Installationsberechtigung nötig</string>
+    <string name="update_install_blocked_body">Aktiviere „Unbekannte Apps installieren“ für diese App in den Einstellungen, um das Update zu installieren.</string>
+    <string name="update_open_settings">Einstellungen öffnen</string>
+    <string name="update_install_denied">Die Installationsberechtigung wurde nicht erteilt. Du kannst es erneut versuchen oder die Einstellungen öffnen.</string>
+    <string name="update_dismiss">Später</string>
+    <string name="update_current_version" formatted="true">Aktuelle Version: %1$s</string>
 </resources>

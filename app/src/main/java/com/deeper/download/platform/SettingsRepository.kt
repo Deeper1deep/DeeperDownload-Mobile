@@ -42,6 +42,10 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     /** True once the system notification-permission prompt has been shown. */
     val notificationAsked: Boolean = false,
+    /** Epoch millis of the last completed update-manifest check attempt (0 = never). Drives the 12-hour throttle. */
+    val lastUpdateCheckMillis: Long = 0,
+    /** The manifest versionCode whose update banner the user dismissed (0 = none). A newer version shows the banner again. */
+    val dismissedUpdateVersionCode: Int = 0,
     /**
      * The global download schedule, or null for none (downloads may always start). Its own wifiOnly
      * flag is not stored or used: the engine applies the app-wide [wifiOnly] setting instead.
@@ -74,6 +78,8 @@ class SettingsRepository(context: Context) {
         saveFolderUri = prefs.getString(K_SAVE_FOLDER, null) ?: "",
         onboardingDone = prefs.getBoolean(K_ONBOARDING_DONE, false),
         notificationAsked = prefs.getBoolean(K_NOTIFICATION_ASKED, false),
+        lastUpdateCheckMillis = prefs.getLong(K_LAST_UPDATE_CHECK, 0).coerceAtLeast(0),
+        dismissedUpdateVersionCode = prefs.getInt(K_DISMISSED_UPDATE_VERSION, 0).coerceAtLeast(0),
         schedule = readSchedule(),
     )
 
@@ -105,6 +111,8 @@ class SettingsRepository(context: Context) {
             .putString(K_SAVE_FOLDER, next.saveFolderUri)
             .putBoolean(K_ONBOARDING_DONE, next.onboardingDone)
             .putBoolean(K_NOTIFICATION_ASKED, next.notificationAsked)
+            .putLong(K_LAST_UPDATE_CHECK, next.lastUpdateCheckMillis)
+            .putInt(K_DISMISSED_UPDATE_VERSION, next.dismissedUpdateVersionCode)
             .putInt(K_SCHEDULE_START, next.schedule?.startMinutesOfDay ?: -1)
             .putInt(K_SCHEDULE_END, next.schedule?.endMinutesOfDay ?: -1)
             .putInt(K_SCHEDULE_DAYS, scheduleDaysToMask(next.schedule?.days ?: ScheduleDay.entries.toSet()))
@@ -133,6 +141,8 @@ class SettingsRepository(context: Context) {
         private const val K_SAVE_FOLDER = "save_folder_uri"
         private const val K_ONBOARDING_DONE = "onboarding_done"
         private const val K_NOTIFICATION_ASKED = "notification_asked"
+        private const val K_LAST_UPDATE_CHECK = "last_update_check_millis"
+        private const val K_DISMISSED_UPDATE_VERSION = "dismissed_update_version"
         private const val K_SCHEDULE_START = "schedule_start"
         private const val K_SCHEDULE_END = "schedule_end"
         private const val K_SCHEDULE_DAYS = "schedule_days"

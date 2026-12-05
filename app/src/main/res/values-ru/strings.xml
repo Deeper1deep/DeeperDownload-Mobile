@@ -591,4 +591,29 @@
     <string name="media_advanced_sources">Дополнительные источники</string>
     <string name="media_no_reencoding">Без перекодирования</string>
     <string name="media_recommended">Рекомендуем</string>
+    <string name="update_available">Доступно обновление</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">Требуется обновление</string>
+    <string name="update_forced_body">Чтобы продолжить пользоваться приложением, установите эту версию.</string>
+    <string name="update_whats_new">Что нового</string>
+    <string name="update_button">Обновить</string>
+    <string name="update_check_now">Проверить обновления</string>
+    <string name="update_checking">Проверка…</string>
+    <string name="update_up_to_date">Установлена последняя версия</string>
+    <string name="update_check_failed">Не удалось проверить обновления</string>
+    <string name="update_confirm_title">Скачать обновление?</string>
+    <string name="update_confirm_body" formatted="true">Версия %1$s (%2$s) будет скачана, а затем установлена.</string>
+    <string name="update_mobile_data_warning" formatted="true">Вы используете мобильный интернет: загрузка израсходует %1$s трафика.</string>
+    <string name="update_confirm_action">Скачать</string>
+    <string name="update_downloading">Скачивание обновления…</string>
+    <string name="update_download_failed">Не удалось скачать обновление. Попробуйте ещё раз.</string>
+    <string name="update_verify_failed">Файл обновления не прошёл проверку и был удалён.</string>
+    <string name="update_retry">Повторить</string>
+    <string name="update_install">Установить</string>
+    <string name="update_install_blocked_title">Нужно разрешение на установку</string>
+    <string name="update_install_blocked_body">Чтобы установить обновление, разрешите «Установку неизвестных приложений» для этого приложения в настройках.</string>
+    <string name="update_open_settings">Открыть настройки</string>
+    <string name="update_install_denied">Разрешение на установку не выдано. Повторите попытку или откройте настройки.</string>
+    <string name="update_dismiss">Позже</string>
+    <string name="update_current_version" formatted="true">Текущая версия: %1$s</string>
 </resources>

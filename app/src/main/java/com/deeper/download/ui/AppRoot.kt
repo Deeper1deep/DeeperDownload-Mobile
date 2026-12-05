@@ -1,6 +1,8 @@
 package com.deeper.download.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -108,6 +111,9 @@ fun AppRoot(
     var prefill by rememberSaveable { mutableStateOf("") }
     var browserFullscreen by remember { mutableStateOf(false) }
     val browserVm: BrowserViewModel = viewModel()
+    val updateVm: AppUpdateViewModel = viewModel()
+    val updateState by updateVm.state.collectAsStateWithLifecycle()
+    val updateLinkState by updateVm.linkState.collectAsStateWithLifecycle()
     val view = LocalView.current
     val downloadsList = rememberLazyListState()
     val selection by vm.selection.collectAsStateWithLifecycle()
@@ -133,6 +139,13 @@ fun AppRoot(
                     settingsRepo.update { it.copy(lastSeenVersionCode = currentVersionCode) }
             }
         }
+    }
+
+    // Update check: once per app start, throttled to once per 12 hours
+    // inside the view model. Never downloads anything on its own; it
+    // only learns whether a newer version exists.
+    LaunchedEffect(Unit) {
+        updateVm.check(manual = false)
     }
 
     LaunchedEffect(incomingLink) {
@@ -259,21 +272,40 @@ fun AppRoot(
                 Tab.Settings -> SettingsScreen()
             }
             if (tab == Tab.Downloads.ordinal) {
-                clipboardOffer?.let { link ->
-                    ClipboardOfferBanner(
-                        link = link,
-                        onDownload = {
-                            clipboardOffer = null
-                            prefill = link
-                            showAdd = true
-                        },
-                        onDismiss = { clipboardOffer = null },
-                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(12.dp),
-                    )
+                Column(
+                    Modifier.align(Alignment.TopCenter).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    clipboardOffer?.let { link ->
+                        ClipboardOfferBanner(
+                            link = link,
+                            onDownload = {
+                                clipboardOffer = null
+                                prefill = link
+                                showAdd = true
+                            },
+                            onDismiss = { clipboardOffer = null },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (updateState.bannerVisible) {
+                        val updateManifest = updateState.manifest
+                        if (updateManifest != null) {
+                            UpdateBanner(
+                                manifest = updateManifest,
+                                onUpdate = { updateVm.onUpdateTapped() },
+                                onDismiss = { updateVm.dismissBanner() },
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+
+    // Update dialogs (confirmation, download progress, forced update,
+    // unknown-sources): rendered once here, for every tab.
+    UpdateDialogs(vm = updateVm, state = updateState, linkState = updateLinkState)
 
     if (showNotifExplain) {
         AlertDialog(

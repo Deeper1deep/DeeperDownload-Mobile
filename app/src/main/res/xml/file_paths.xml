@@ -2,4 +2,6 @@
 <paths>
     <external-path name="public_downloads" path="Download/" />
     <external-files-path name="app_downloads" path="." />
+    <!-- Downloaded update APKs only (cacheDir/updates/); nothing else in the cache is shared. -->
+    <cache-path name="updates" path="updates/" />
 </paths>
