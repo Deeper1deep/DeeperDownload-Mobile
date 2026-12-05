@@ -32,7 +32,13 @@ class DownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val engine = (application as DeeperApp).engine
-        promoteToForeground()
+        if (!promoteToForeground()) {
+            // Android refuses a foreground service right now (for example a background start on
+            // Android 12+). Downloads keep running while the app is alive; recovery is left to the
+            // system's restart and to DownloadRecovery.
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_PAUSE_ALL) engine.pauseAll()
         // D32: the failed notification's Retry action re-queues one item.
         if (intent?.action == ACTION_RETRY_ONE) {
@@ -63,7 +69,11 @@ class DownloadService : Service() {
                 }
             }
         }
-        return START_NOT_STICKY
+        // Sticky: if Android kills the process while downloads run, it restarts this service with a
+        // null intent. The engine restores the saved downloads when the app starts, and the watcher
+        // above stops the service again at once if nothing is left to do. Android may still decline
+        // to restart it (low memory, force stop, battery limits), so this is not a guarantee.
+        return START_STICKY
     }
 
     /** Android 15 ends data-sync services after about six hours; pause cleanly instead of being killed. */
@@ -74,10 +84,14 @@ class DownloadService : Service() {
 
     private fun notifier() = (application as DeeperApp).notifier
 
-    private fun promoteToForeground() {
+    /** True when the service is now in the foreground. */
+    private fun promoteToForeground(): Boolean = try {
         val engine = (application as DeeperApp).engine
         val notification = notifier().progress(engine.items.value)
         ServiceCompat.startForeground(this, Notifier.ID_PROGRESS, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        true
+    } catch (e: Exception) {
+        false
     }
 
     private fun acquireWakeLock() {
@@ -103,13 +117,15 @@ class DownloadService : Service() {
         const val EXTRA_DOWNLOAD_ID = "com.deeper.download.extra.DOWNLOAD_ID"
         private const val WAKE_LOCK_TIMEOUT_MS = 6L * 60 * 60 * 1000
 
-        /** Starts the service; if Android refuses a background start, downloads still run while the app is alive. */
-        fun start(context: Context) {
-            try {
-                ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
-            } catch (e: Exception) {
-                // Background start not allowed right now.
-            }
+        /**
+         * Starts the service. Returns false when Android refuses a background start; downloads then
+         * still run while the app process is alive.
+         */
+        fun start(context: Context): Boolean = try {
+            ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
+            true
+        } catch (e: Exception) {
+            false
         }
     }
 }
