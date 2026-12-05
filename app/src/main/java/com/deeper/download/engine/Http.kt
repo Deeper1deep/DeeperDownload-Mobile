@@ -5,6 +5,7 @@ import com.deeper.download.core.CookieSource
 import com.deeper.download.core.RateLimiter
 import com.deeper.download.core.RequestContextProvider
 import com.deeper.download.core.RequestSecurity
+import com.deeper.download.core.ResourceLimits
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -20,14 +21,23 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import java.io.IOException
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-/** Threads for blocking network and disk work. Grows as needed so many parallel connections never starve each other. */
+/**
+ * Threads for blocking network and disk work. The pool is bounded (see [ResourceLimits.ioThreads]):
+ * it holds one thread for every connection the downloader may open plus a few spare, so parallel
+ * connections never starve each other, but a long queue cannot create threads without limit.
+ * Idle threads time out.
+ */
 object Io {
-    val dispatcher: CoroutineDispatcher = Executors.newCachedThreadPool { runnable ->
-        Thread(runnable, "deeper-io").apply { isDaemon = true }
-    }.asCoroutineDispatcher()
+    val dispatcher: CoroutineDispatcher = run {
+        val size = ResourceLimits.ioThreads(ResourceLimits.isLowMemory(Runtime.getRuntime().maxMemory()))
+        ThreadPoolExecutor(size, size, 30, TimeUnit.SECONDS, LinkedBlockingQueue()) { runnable ->
+            Thread(runnable, "deeper-io").apply { isDaemon = true }
+        }.apply { allowCoreThreadTimeOut(true) }.asCoroutineDispatcher()
+    }
 }
 
 object Http {
