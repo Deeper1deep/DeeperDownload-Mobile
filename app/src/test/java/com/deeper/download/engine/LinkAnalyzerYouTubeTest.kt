@@ -71,15 +71,18 @@ class LinkAnalyzerYouTubeTest {
         assertEquals(listOf(url), source.fetchedUrls)
         assertEquals("Test Video", result.title)
         assertTrue(result.isPage)
-        val names = result.candidates.map { it.fileName }
+        // The picture-only 1080p stream is joined with the best sound stream and comes first.
+        assertEquals("https://googlevideo.example/a128", result.candidates[0].audioUrl)
+        val names = result.candidates.filter { it.audioUrl == null }.map { it.fileName }
         assertEquals(
             listOf("Test Video 720p.mp4", "Test Video 360p.mp4", "Test Video 128 kbps.m4a", "Test Video 48 kbps.opus"),
             names,
         )
         assertTrue(result.candidates.all { !it.isStream })
         assertTrue(result.candidates.all { it.referer == url })
-        assertEquals(187_500_000L, result.candidates[0].sizeBytes)
-        assertEquals("video/mp4", result.candidates[0].mimeType)
+        val plain = result.candidates.filter { it.audioUrl == null }
+        assertEquals(187_500_000L, plain[0].sizeBytes)
+        assertEquals("video/mp4", plain[0].mimeType)
     }
 
     @Test
@@ -185,7 +188,7 @@ class LinkAnalyzerYouTubeTest {
         val untitled = standardVideo().copy(title = null)
         val (analyzer, _) = analyzerWith(untitled)
         val result = analyzer.analyze("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-        assertEquals("video 720p.mp4", result.candidates[0].fileName)
+        assertEquals("video 720p.mp4", result.candidates.first { it.audioUrl == null }.fileName)
         assertFalse(result.candidates.isEmpty())
     }
 }
