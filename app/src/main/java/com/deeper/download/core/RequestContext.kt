@@ -49,6 +49,14 @@ data class RequestContext(
      * else, where the tag's referer rules.
      */
     val preserveCallerReferer: Boolean = false,
+    /**
+     * Headers the video-page reader (yt-dlp) said this file needs: user agent, referer, and the
+     * cookies it collected for the address. Applied after every other rule, on every hop of the
+     * chain, except `Cookie`, which only goes to the hosts in [extraHeaderHosts] (same site).
+     */
+    val extraHeaders: Map<String, String> = emptyMap(),
+    /** Hosts the files live on; the `Cookie` of [extraHeaders] is only sent to their own site. */
+    val extraHeaderHosts: Set<String> = emptySet(),
 ) {
     /** The referrer for the current chain link: the chain URL, fragment stripped, or null. */
     val referer: String? get() = (chainUrl ?: pageUrl)?.trim()?.substringBefore('#')?.takeIf { it.isNotEmpty() }

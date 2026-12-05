@@ -86,6 +86,8 @@ data class DownloadItem(
     /** [url] is a video page: the real file is chosen when the download starts (playlist entries). */
     val resolveLater: Boolean = false,
     val referer: String? = null,
+    /** Headers the file's server needs, from the video-page reader; empty for ordinary downloads. */
+    val headers: Map<String, String> = emptyMap(),
     /** Started from a private tab: sent without normal-profile cookies. */
     val isPrivate: Boolean = false,
     /** Where the file is being written right now: a pending MediaStore entry or a file. Becomes [savedUri] when done. */

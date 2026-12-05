@@ -18,6 +18,8 @@ data class YtChoice(
     val sizeBytes: Long,
     val isAudioOnly: Boolean,
     val isStream: Boolean,
+    /** Headers the file's server wants (from yt-dlp); also used for [audioUrl]. */
+    val headers: Map<String, String> = emptyMap(),
 ) {
     /** `1080p`, `1080p · 60 fps`, or `audio` for sound-only. */
     val label: String
@@ -84,7 +86,7 @@ fun buildYtChoices(formats: List<YtFormat>, max: Int = 8): List<YtChoice> {
 
     val video = (joined + combinedFiles + streams).sortedWith(compareByDescending<YtChoice> { it.height }.thenByDescending { it.fps })
     val sound = audioFiles.maxByOrNull { it.bitrate() }?.let {
-        YtChoice(it.url!!, null, it.ext.ifBlank { "m4a" }, 0, 0, it.sizeOrMinus(), isAudioOnly = true, isStream = false)
+        YtChoice(it.url!!, null, it.ext.ifBlank { "m4a" }, 0, 0, it.sizeOrMinus(), isAudioOnly = true, isStream = false, headers = it.headers)
     }
     return (video + listOfNotNull(sound)).take(max)
 }
@@ -101,5 +103,6 @@ private fun YtFormat.toChoice(audio: YtFormat?, stream: Boolean): YtChoice {
         sizeBytes = size,
         isAudioOnly = false,
         isStream = stream,
+        headers = headers,
     )
 }

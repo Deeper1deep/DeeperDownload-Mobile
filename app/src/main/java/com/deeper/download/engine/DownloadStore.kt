@@ -115,6 +115,7 @@ class DownloadStore(private val file: File) {
         i.resumable?.let { o.put("resumable", it) }
         i.referer?.let { o.put("referer", it) }
         i.audioUrl?.let { o.put("audioUrl", it) }
+        if (i.headers.isNotEmpty()) o.put("headers", JSONObject().also { h -> i.headers.forEach { (k, v) -> h.put(k, v) } })
         i.targetRef?.let { o.put("targetRef", it) }
         i.savedUri?.let { o.put("savedUri", it) }
         i.savedPath?.let { o.put("savedPath", it) }
@@ -155,6 +156,7 @@ class DownloadStore(private val file: File) {
             audioUrl = o.optString("audioUrl").takeIf { it.isNotEmpty() },
             resolveLater = o.optBoolean("resolveLater", false),
             referer = o.optString("referer").takeIf { it.isNotEmpty() },
+            headers = o.optJSONObject("headers")?.let { h -> h.keys().asSequence().associateWith { h.optString(it) } } ?: emptyMap(),
             targetRef = o.optString("targetRef").takeIf { it.isNotEmpty() },
             savedUri = o.optString("savedUri").takeIf { it.isNotEmpty() },
             savedPath = o.optString("savedPath").takeIf { it.isNotEmpty() },

@@ -33,6 +33,15 @@ class YtDlpInfoTest {
     """.trimIndent()
 
     @Test
+    fun formatHeadersAreKept() {
+        val json = """{"id":"1","formats":[{"format_id":"h","ext":"mp4","vcodec":"avc1","acodec":"mp4a",
+            "url":"https://v.example.com/a.mp4","protocol":"https",
+            "http_headers":{"Referer":"https://www.example.com/","Cookie":"a=b","N":1}}]}"""
+        val f = parseYtDlpJson(json)!!.formats.single()
+        assertEquals(mapOf("Referer" to "https://www.example.com/", "Cookie" to "a=b"), f.headers)
+    }
+
+    @Test
     fun singleVideoFieldsAndFormats() {
         val info = parseYtDlpJson(singleVideo)!!
         assertFalse(info.isPlaylist)

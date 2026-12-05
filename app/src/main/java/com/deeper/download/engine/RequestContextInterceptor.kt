@@ -152,7 +152,24 @@ class RequestContextInterceptor(
                 val cookie = runCatching { cookieSource?.cookiesFor(hopUrl.toString()) }.getOrNull()
                 if (!cookie.isNullOrBlank()) builder.header("Cookie", cookie)
             }
+            if (tag != null && tag.extraHeaders.isNotEmpty()) {
+                val sameSite = tag.extraHeaderHosts.any { sameSite(it, hopUrl.host) }
+                for ((name, value) in tag.extraHeaders) {
+                    if (name.isBlank() || value.isBlank() || name.equals("Host", true) || name.equals("Accept-Encoding", true)) continue
+                    if (name.equals("Cookie", true)) {
+                        if (hopUrl.isHttps && sameSite) builder.header("Cookie", mergeCookieHeaders(withUserAgent.header("Cookie"), value) ?: value)
+                    } else {
+                        builder.header(name, value)
+                    }
+                }
+            }
             return builder.build()
+        }
+
+        /** True when both hosts belong to the same site (same last two labels). */
+        internal fun sameSite(a: String, b: String): Boolean {
+            fun key(h: String) = h.lowercase().split('.').takeLast(2).joinToString(".")
+            return key(a) == key(b)
         }
 
         /**

@@ -51,6 +51,7 @@ class YtDlpSource(private val context: Context) : VideoSiteSource {
                 isStream = c.isStream,
                 referer = url,
                 audioUrl = c.audioUrl,
+                headers = c.headers,
             )
         }.distinctBy { it.fileName }
         return Analysis(url, info.title, candidates, isPage = true)

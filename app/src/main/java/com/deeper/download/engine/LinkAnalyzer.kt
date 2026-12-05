@@ -46,6 +46,8 @@ data class Candidate(
     val audioUrl: String? = null,
     /** [url] is a video page; the file itself is picked when the download starts (playlist entries). */
     val resolveLater: Boolean = false,
+    /** Headers the file's server needs (user agent, referer, cookies from the page reader). */
+    val headers: Map<String, String> = emptyMap(),
 ) {
     val category: FileCategory get() = FileCategories.of(fileName, mimeType)
 }

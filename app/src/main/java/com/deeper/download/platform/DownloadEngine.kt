@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
@@ -213,6 +214,7 @@ class DownloadEngine(
                     referer = c.referer,
                     isPrivate = c.isPrivate,
                     audioUrl = c.audioUrl,
+                    headers = c.headers,
                     resolveLater = c.resolveLater,
                     events = listOf(DownloadEvent(now, DownloadEvent.ADDED)),
                 )
@@ -595,6 +597,15 @@ class DownloadEngine(
         }
     }
 
+    /** The download's request context plus the headers the video-page reader said its server needs. */
+    private fun contextWithHeaders(item: DownloadItem): RequestContext? {
+        val base = contextFor(item)
+        if (item.headers.isEmpty()) return base
+        val hosts = listOfNotNull(item.url, item.audioUrl).mapNotNull { it.toHttpUrlOrNull()?.host }.toSet()
+        return (base ?: RequestContext(pageUrl = item.referer, userAgent = null))
+            .copy(extraHeaders = item.headers, extraHeaderHosts = hosts)
+    }
+
     private suspend fun transfer(id: Long) {
         val initial = get(id) ?: return
         // A playlist entry is added as a page: pick its file now, then go on as for any other download.
@@ -617,6 +628,7 @@ class DownloadEngine(
                     isStream = picked.isStream,
                     totalBytes = picked.sizeBytes,
                     referer = picked.referer ?: it.url,
+                    headers = picked.headers,
                     resolveLater = false,
                 )
             }
@@ -653,7 +665,7 @@ class DownloadEngine(
             }
             val limiter = itemLimiters.getOrPut(id) { RateLimiter(start.speedLimitBps) }
             val limiters = listOf(globalLimiter, limiter)
-            val context = contextFor(start)
+            val context = contextWithHeaders(start)
             val meter = SpeedMeter()
             val publishedAt = AtomicLong(0)
             val report = { done: Long, total: Long, connections: Int ->
@@ -857,7 +869,7 @@ class DownloadEngine(
                     meta = metaFile(item.id),
                     connections = item.connections,
                     validator = item.validator,
-                    context = contextFor(item),
+                    context = contextWithHeaders(item),
                 ),
             )
         }.getOrNull() ?: return false

@@ -110,6 +110,8 @@ data class StreamVariant(
     val fps: Int = 0,
     /** Sound file joined to [url] after both download (a picture-only file); null for a single file. */
     val audioUrl: String? = null,
+    /** Headers the file's server needs (from the video-page reader). */
+    val headers: Map<String, String> = emptyMap(),
 )
 
 /** What the app has learned about one detected item. */
@@ -570,6 +572,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                         isAudioOnly = c.isAudioOnly,
                         fps = c.fps,
                         audioUrl = c.audioUrl,
+                        headers = c.headers,
                     )
                 }
                 MediaInfo.Stream(
@@ -976,6 +979,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                                 referer = page,
                                 isPrivate = activeIsPrivate(),
                                 audioUrl = chosen.audioUrl,
+                                headers = chosen.headers,
                             ),
                         ),
                     )
@@ -994,6 +998,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                             isStream = true,
                             referer = page,
                             isPrivate = activeIsPrivate(),
+                            headers = chosen.headers,
                         ),
                     ),
                 )
