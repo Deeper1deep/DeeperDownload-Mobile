@@ -591,4 +591,29 @@
     <string name="media_advanced_sources">Advanced sources</string>
     <string name="media_no_reencoding">No re-encoding</string>
     <string name="media_recommended">Recommended</string>
+    <string name="update_available">Update available</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">Update required</string>
+    <string name="update_forced_body">You must install this version to keep using the app.</string>
+    <string name="update_whats_new">What’s new</string>
+    <string name="update_button">Update</string>
+    <string name="update_check_now">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">You’re up to date</string>
+    <string name="update_check_failed">Couldn’t check for updates</string>
+    <string name="update_confirm_title">Download the update?</string>
+    <string name="update_confirm_body" formatted="true">Version %1$s (%2$s) will be downloaded, then installed.</string>
+    <string name="update_mobile_data_warning" formatted="true">You’re on mobile data — this download will use %1$s of your allowance.</string>
+    <string name="update_confirm_action">Download</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_download_failed">The update couldn’t be downloaded. Try again.</string>
+    <string name="update_verify_failed">The update file couldn’t be verified, so it was deleted.</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_install">Install</string>
+    <string name="update_install_blocked_title">Install permission needed</string>
+    <string name="update_install_blocked_body">To install the update, allow “Install unknown apps” for this app in Settings.</string>
+    <string name="update_open_settings">Open Settings</string>
+    <string name="update_install_denied">Install permission wasn’t granted. You can retry or open Settings.</string>
+    <string name="update_dismiss">Later</string>
+    <string name="update_current_version" formatted="true">Current version: %1$s</string>
 </resources>
