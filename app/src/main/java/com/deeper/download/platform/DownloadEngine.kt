@@ -14,6 +14,7 @@ import com.deeper.download.core.renamedFileName
 import com.deeper.download.core.sanitizedCandidateName
 import com.deeper.download.core.uniqueFileName
 import com.deeper.download.core.wifiHoldApplies
+import com.deeper.download.engine.BlockedRedirectException
 import com.deeper.download.engine.Candidate
 import com.deeper.download.engine.DownloadDiagnostics
 import com.deeper.download.engine.DownloadEvent
@@ -501,6 +502,9 @@ class DownloadEngine(
                 return
             } catch (e: HlsDownloader.UnsupportedStreamException) {
                 fail(id, "stream")
+                return
+            } catch (e: BlockedRedirectException) {
+                fail(id, "redirect")
                 return
             } catch (e: IOException) {
                 if (isNoSpaceError(e)) {
