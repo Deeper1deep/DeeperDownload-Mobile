@@ -358,6 +358,8 @@ class SegmentedDownloader(private val client: OkHttpClient) {
                 throw e
             } catch (e: RangeIgnoredException) {
                 throw e
+            } catch (e: BlockedRedirectException) {
+                throw e
             } catch (e: IOException) {
                 currentCoroutineContext().ensureActive()
                 if (state.done.get(index) > before) failures = 0
