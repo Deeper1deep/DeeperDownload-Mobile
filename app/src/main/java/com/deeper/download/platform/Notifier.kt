@@ -148,6 +148,7 @@ class Notifier(private val context: Context) {
             FailureMessage.TLS_ERROR -> context.getString(R.string.error_tls)
             FailureMessage.DNS_ERROR -> context.getString(R.string.error_dns)
             FailureMessage.TIMEOUT_ERROR -> context.getString(R.string.error_timeout)
+            FailureMessage.REDIRECT_BLOCKED -> context.getString(R.string.error_redirect_blocked)
             FailureMessage.UNKNOWN -> context.getString(R.string.error_unknown)
         }
         return if (info.thirdPartyCookiesBlocked) {
