@@ -37,4 +37,20 @@ class DesktopUserAgentTest {
         assertEquals(FALLBACK_DESKTOP_USER_AGENT, desktopUserAgent(""))
         assertEquals(FALLBACK_DESKTOP_USER_AGENT, desktopUserAgent("SomeOtherBrowser/1.0"))
     }
+
+    @Test
+    fun transformsALiveNewerWebViewAgent() {
+        val live = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Mobile Safari/537.36"
+        val desktop = desktopUserAgent(live)
+        assertTrue(desktop.startsWith("Mozilla/5.0 (X11; Linux x86_64)"))
+        assertTrue("the live Chrome version survives", desktop.contains("Chrome/139.0.0.0"))
+        assertFalse(desktop.contains("Mobile"))
+        assertFalse(desktop.contains("Android"))
+    }
+
+    @Test
+    fun anAlreadyDesktopAgentIsKeptUnchanged() {
+        val desktop = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+        assertEquals(desktop, desktopUserAgent(desktop))
+    }
 }

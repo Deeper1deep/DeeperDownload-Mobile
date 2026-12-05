@@ -7,7 +7,11 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -20,6 +24,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.Random
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 
 class SegmentedDownloaderTest {
@@ -239,5 +244,64 @@ class SegmentedDownloaderTest {
         val error = runCatching { runBlocking { downloader.download(params(path = "/missing")) { _, _, _ -> } } }.exceptionOrNull()
         assertTrue(error is SegmentedDownloader.HttpStatusException)
         assertFalse("nothing is created before the server answers", part.exists())
+    }
+
+    @Test
+    fun chunksUseTheProbeFinalUrlAfterARedirect() = runBlocking {
+        val data = randomBytes(512 * 1024)
+        val secondSeen = CopyOnWriteArrayList<RecordedRequest>()
+        val second = MockWebServer().apply {
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    secondSeen += request
+                    val range = Regex("""bytes=(\d+)-(\d*)""").find(request.getHeader("Range").orEmpty())
+                    return if (range != null) {
+                        val start = range.groupValues[1].toLong()
+                        val end = range.groupValues[2].toLongOrNull()?.coerceAtMost(data.size - 1L) ?: (data.size - 1L)
+                        MockResponse().setResponseCode(206)
+                            .setHeader("Content-Range", "bytes $start-$end/${data.size}")
+                            .setHeader("Accept-Ranges", "bytes")
+                            .setHeader("ETag", "\"v1\"")
+                            .setBody(Buffer().write(data, start.toInt(), (end - start + 1).toInt()))
+                    } else {
+                        MockResponse().setHeader("Accept-Ranges", "bytes")
+                            .setHeader("ETag", "\"v1\"")
+                            .setBody(Buffer().write(data))
+                    }
+                }
+            }
+            start()
+        }
+        try {
+            val firstSeen = CopyOnWriteArrayList<RecordedRequest>()
+            val first = MockWebServer().apply {
+                dispatcher = object : Dispatcher() {
+                    override fun dispatch(request: RecordedRequest): MockResponse {
+                        firstSeen += request
+                        return MockResponse().setResponseCode(302)
+                            .addHeader("Location", second.url("/real.bin").toString())
+                    }
+                }
+                start()
+            }
+            try {
+                val p = SegmentedDownloader.Params(
+                    url = first.url("/redirect.bin").toString(),
+                    target = { FileTarget.open(part) },
+                    meta = metaFile,
+                    connections = 4,
+                )
+                val result = downloader.download(p) { _, _, _ -> }
+                assertArrayEquals(data, part.readBytes())
+                assertTrue(result.resumable)
+                assertEquals("the redirecting server sees only the probe", 1, firstSeen.size)
+                assertTrue("chunks go straight to the redirect target", secondSeen.size > 1)
+                assertTrue("every target request is for the real path", secondSeen.all { it.path == "/real.bin" })
+            } finally {
+                first.shutdown()
+            }
+        } finally {
+            second.shutdown()
+        }
     }
 }

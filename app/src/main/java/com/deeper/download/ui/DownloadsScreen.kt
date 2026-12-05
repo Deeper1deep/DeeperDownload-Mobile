@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
@@ -101,9 +102,16 @@ import com.deeper.download.core.notificationPermissionAction
 import com.deeper.download.deeperApp
 
 @Composable
-fun errorText(code: String?): String {
-    val info = com.deeper.download.core.failureInfoFor(code)
-    return when (info.message) {
+fun errorText(code: String?, wifiOnlyBlocked: Boolean = false): String {
+    // D18: when third-party-cookie blocking is on, a 403/401 carries the hint that the setting
+    // may be why the CDN's auth cookie was never stored. No behaviour change to the setting.
+    val appSettings by LocalContext.current.deeperApp.settings.settings.collectAsStateWithLifecycle()
+    val info = com.deeper.download.core.failureInfoFor(
+        code,
+        wifiOnlyBlocked = wifiOnlyBlocked,
+        thirdPartyCookiesBlocked = appSettings.blockThirdPartyCookies,
+    )
+    val base = when (info.message) {
         com.deeper.download.core.FailureMessage.NO_NETWORK -> stringResource(R.string.error_network)
         com.deeper.download.core.FailureMessage.STORAGE_FULL -> stringResource(R.string.error_storage)
         com.deeper.download.core.FailureMessage.LINK_EXPIRED -> stringResource(R.string.error_link_expired)
@@ -113,7 +121,18 @@ fun errorText(code: String?): String {
         com.deeper.download.core.FailureMessage.SERVER_ERROR -> stringResource(R.string.error_server_error, info.httpCode)
         com.deeper.download.core.FailureMessage.HTTP_ERROR -> stringResource(R.string.error_http, info.httpCode)
         com.deeper.download.core.FailureMessage.STREAM_ERROR -> stringResource(R.string.error_stream)
+        com.deeper.download.core.FailureMessage.SIGN_IN_REQUIRED -> stringResource(R.string.error_sign_in_required)
+        com.deeper.download.core.FailureMessage.HTTP_REFUSED -> stringResource(R.string.error_http_refused, info.httpCode)
+        com.deeper.download.core.FailureMessage.TLS_ERROR -> stringResource(R.string.error_tls)
+        com.deeper.download.core.FailureMessage.DNS_ERROR -> stringResource(R.string.error_dns)
+        com.deeper.download.core.FailureMessage.TIMEOUT_ERROR -> stringResource(R.string.error_timeout)
+        com.deeper.download.core.FailureMessage.REDIRECT_BLOCKED -> stringResource(R.string.error_redirect_blocked)
         com.deeper.download.core.FailureMessage.UNKNOWN -> stringResource(R.string.error_unknown)
+    }
+    return if (info.thirdPartyCookiesBlocked) {
+        "$base — ${stringResource(R.string.error_third_party_cookies_hint)}"
+    } else {
+        base
     }
 }
 
@@ -124,6 +143,7 @@ fun DownloadsScreen(
     snackbar: SnackbarHostState,
     onAddLink: () -> Unit,
     onOpenDetails: (Long) -> Unit,
+    onOpenFiles: () -> Unit = {},
     torrentVm: TorrentViewModel = viewModel(),
 ) {
     val all by vm.items.collectAsStateWithLifecycle()
@@ -230,6 +250,7 @@ fun DownloadsScreen(
                 onResumeAll = vm::resumeAll,
                 onExportLinks = { export(all, json = false) },
                 onExportJson = { export(all, json = true) },
+                onOpenFiles = onOpenFiles,
             )
         }
 
@@ -379,6 +400,7 @@ private fun TopHeader(
     onResumeAll: () -> Unit,
     onExportLinks: () -> Unit,
     onExportJson: () -> Unit,
+    onOpenFiles: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val c = Deeper.colors
@@ -415,6 +437,11 @@ private fun TopHeader(
                         text = { Text(stringResource(R.string.menu_export_json)) },
                         leadingIcon = { Icon(Icons.Rounded.Share, null) },
                         onClick = { menu = false; onExportJson() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_file_manager)) },
+                        leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
+                        onClick = { menu = false; onOpenFiles() },
                     )
                 }
             }
@@ -739,7 +766,20 @@ private fun DownloadCard(
                 SizeLine(item)
                 StatusLine(item)
                 if (item.status == DownloadStatus.FAILED) {
-                    Text(errorText(item.errorCode), style = MaterialTheme.typography.bodySmall, color = c.error)
+                    Text(
+                        errorText(item.errorCode, wifiOnlyBlocked = item.holdReason != null),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.error,
+                    )
+                    // Diagnostic detail (host + failing stage only, never
+                    // the full URL): the HTTP code is part of the message
+                    // above; this line says where it failed.
+                    item.diagnostics?.let { diagnostics ->
+                        val detail = listOfNotNull(diagnostics.host, diagnostics.stage).joinToString(" · ")
+                        if (detail.isNotEmpty()) {
+                            Text(detail, style = MaterialTheme.typography.bodySmall, color = c.error)
+                        }
+                    }
                 }
             }
             if (!selectionMode) {
@@ -830,7 +870,7 @@ private fun StatusLine(item: DownloadItem) {
 }
 
 @Composable
-private fun DeleteDialog(items: List<DownloadItem>, onDismiss: () -> Unit, onConfirm: (deleteFile: Boolean) -> Unit) {
+internal fun DeleteDialog(items: List<DownloadItem>, onDismiss: () -> Unit, onConfirm: (deleteFile: Boolean) -> Unit) {
     val anyFinished = items.any { it.status == DownloadStatus.COMPLETED }
     var deleteFile by remember { mutableStateOf(false) }
     val title = when {

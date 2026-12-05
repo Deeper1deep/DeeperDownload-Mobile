@@ -70,7 +70,8 @@ class ImageSizesTest {
     }
 }
 
-class RequestHeadersTest {
+/** The header-building half of [RequestHeaders]: origin + Referer/Origin/UA map. (Named distinctly: the standalone RequestHeadersTest covers the preview-header policy.) */
+class RequestHeadersBuildTest {
     @Test
     fun originIsSchemeAndHost() {
         assertEquals("https://video.example.com", RequestHeaders.originOf("https://video.example.com/watch/1?x=2#t"))

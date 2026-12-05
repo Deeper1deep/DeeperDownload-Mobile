@@ -45,6 +45,9 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         deeperApp.protection.flush()
+        // D17: persist the WebView's cookies when the app goes to the background, best-effort,
+        // so a session is not lost to a process kill before the store writes itself out.
+        runCatching { android.webkit.CookieManager.getInstance().flush() }
     }
 
     override fun onNewIntent(intent: Intent) {
