@@ -588,4 +588,8 @@
     <string name="bx_blocked_total">تم حجبه حتى الآن: %1$d</string>
     <string name="bx_private_saved">لا تُحفظ صفحات التبويبات الخاصة في السجل، وتُحذف كوكيزها وبياناتها عند إغلاقها كلها.</string>
     <string name="bx_private_limits">الملفات التي تنزّلها تبقى على الجهاز، وقد تظل المواقع ومزوّد الإنترنت وشبكتك قادرة على رؤية نشاطك.</string>
+    <string name="media_more_formats">صيغ أخرى (%1$d)</string>
+    <string name="media_advanced_sources">مصادر متقدمة</string>
+    <string name="media_no_reencoding">بدون إعادة ترميز</string>
+    <string name="media_recommended">موصى به</string>
 </resources>

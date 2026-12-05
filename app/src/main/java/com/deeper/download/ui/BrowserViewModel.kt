@@ -125,6 +125,8 @@ data class StreamVariant(
     /** The stable quality key and the page it came from, for fresh re-resolution after a 403/410. Null except for YouTube quality-list variants. */
     val sourceKey: String? = null,
     val sourcePage: String? = null,
+    /** YouTube video variants only: the reported picture codec, shown on the format line. */
+    val videoCodec: String? = null,
 )
 
 /** What the app has learned about one detected item. */
@@ -146,6 +148,8 @@ sealed interface MediaInfo {
         val title: String? = null,
         /** True when every variant carries sound only: the sheet shows this entry under Audio, never as a video download. */
         val audioOnly: Boolean = false,
+        /** A YouTube video: the sheet lays it out as recommended, other formats, audio and advanced sources. */
+        val youTube: Boolean = false,
     ) : MediaInfo
     data class StreamFailed(val reason: FailReason? = null) : MediaInfo
     data object StreamUnsupported : MediaInfo
@@ -777,6 +781,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 mergeContainer = option.mergeContainer,
                 sourceKey = option.sourceKey,
                 sourcePage = canonicalUrl,
+                videoCodec = option.videoCodec,
             )
         }.toMutableList()
         // The HLS presentation is offered whenever no combined stream
@@ -799,6 +804,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             directFiles = variants.all { it.isDirectFile },
             title = title,
             audioOnly = variants.all { it.isAudioOnly },
+            youTube = true,
         )
     }
 
@@ -967,6 +973,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A YouTube entry's file name without quality or extension: what its one name editor starts from. */
+    fun defaultBaseName(media: DetectedMedia): String? {
+        val info = _info.value[media.url] as? MediaInfo.Stream ?: return null
+        return resolvedDownloadName(listOf(info.title, controller.title, media.label, urlFileName(media.url)), "")
+    }
+
     /** The name an edited value would actually be saved as (sanitized, extension corrected, uniquified), or null when unresolved. */
     fun correctedNameFor(media: DetectedMedia, variant: StreamVariant? = null, typed: String): String? {
         val defaultName = defaultFileName(media, variant) ?: return null
@@ -1014,11 +1026,14 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     // the page as Referer (the engine adds the browser's
                     // cookies per address).
                     val defaultName = defaultFileName(media, chosen) ?: return false
+                    // A YouTube entry has one typed name for all its qualities; the
+                    // chosen quality's extension is applied to it.
+                    val typedName = if (info.youTube) nameDraft(fileNameDraftKey(media.url, null)) else nameOverride
                     deeper.engine.add(
                         listOf(
                             Candidate(
                                 url = chosen.url,
-                                fileName = applyNameOverride(defaultName, nameOverride, takenNames),
+                                fileName = applyNameOverride(defaultName, typedName, takenNames),
                                 mimeType = chosen.mimeType,
                                 sizeBytes = chosen.estimatedBytes,
                                 announcesRanges = false,
@@ -1040,7 +1055,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     listOf(
                         Candidate(
                             url = chosen.url,
-                            fileName = applyNameOverride(defaultName, nameOverride, takenNames),
+                            fileName = applyNameOverride(defaultName, if (info.youTube) nameDraft(fileNameDraftKey(media.url, null)) else nameOverride, takenNames),
                             mimeType = if (info.fragmented) "video/mp4" else "video/mp2t",
                             sizeBytes = chosen.estimatedBytes,
                             announcesRanges = false,

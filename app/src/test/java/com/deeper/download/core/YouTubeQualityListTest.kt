@@ -84,6 +84,24 @@ class YouTubeQualityListTest {
     private fun opus(url: String = "https://example.com/a.webm", bitrate: Int = 96_000) =
         audioStream(url, bitrate = bitrate, extension = "weba", mimeType = "audio/webm", codec = "opus")
 
+    // ------------------------------------------------------------------ codec
+
+    @Test
+    fun theRowCarriesTheCodecOnlyWhenTheExtractorNamedIt() {
+        val rows = YouTubeQualityList.buildQualityList(
+            video(
+                videoOnlyStreams = listOf(
+                    videoStream("https://example.com/named.mp4", 1080, codec = "avc1.640028"),
+                    videoStream("https://example.com/unnamed.mp4", 720),
+                ),
+                audioStreams = listOf(m4a()),
+            ),
+            sdkInt = 34,
+        )
+        assertEquals("h264", rows.first { it.height == 1080 }.videoCodec)
+        assertEquals(null, rows.first { it.height == 720 }.videoCodec)
+    }
+
     // ------------------------------------------------------------------ dedup
 
     @Test

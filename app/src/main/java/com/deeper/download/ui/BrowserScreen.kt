@@ -723,7 +723,9 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                     modifier = Modifier.padding(vertical = 24.dp),
                 )
             } else {
-                LazyRow(
+                // A lone YouTube video brings its own Video/Audio tabs.
+                val loneYouTube = (items.singleOrNull()?.let { infos[it.url] } as? MediaInfo.Stream)?.youTube == true
+                if (!loneYouTube) LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(vertical = 2.dp),
                 ) {
@@ -782,6 +784,10 @@ private fun withReason(message: String, reason: FailReason?): String {
 @Composable
 private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewModel, onAdded: () -> Unit, onPreview: (DetectedMedia) -> Unit) {
     val c = Deeper.colors
+    if (info is MediaInfo.Stream && info.youTube) {
+        YouTubeMediaEntry(media, info, vm, onAdded, onPreview = { onPreview(media) }) { MediaThumbnail(media, vm) }
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(
             Modifier.fillMaxWidth().clickable(enabled = media.kind != MediaKind.FILE) { onPreview(media) },
@@ -1203,7 +1209,9 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
                 // stream as the default of a video download.
                 val dialogVariants = (info as? MediaInfo.Stream)?.variants?.filterNot { it.separateAudio }.orEmpty()
                 val dialogVariant = dialogVariants.firstOrNull { !it.isAudioOnly } ?: dialogVariants.firstOrNull()
-                if (info is MediaInfo.File || dialogVariant != null) {
+                if (info is MediaInfo.Stream && info.youTube) {
+                    YouTubeNameEditor(media, vm)
+                } else if (info is MediaInfo.File || dialogVariant != null) {
                     FilenameEditor(media, dialogVariant, vm, onAdded, showDownloadButton = false)
                 }
             }

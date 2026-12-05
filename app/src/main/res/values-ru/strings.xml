@@ -587,4 +587,8 @@
     <string name="bx_blocked_total">Заблокировано всего: %1$d</string>
     <string name="bx_private_saved">Приватные страницы не попадают в историю; куки и данные удаляются после закрытия всех приватных вкладок.</string>
     <string name="bx_private_limits">Загруженные файлы остаются; сайты, провайдер и сеть всё ещё могут видеть ваши действия.</string>
+    <string name="media_more_formats">Другие форматы (%1$d)</string>
+    <string name="media_advanced_sources">Дополнительные источники</string>
+    <string name="media_no_reencoding">Без перекодирования</string>
+    <string name="media_recommended">Рекомендуем</string>
 </resources>

@@ -119,6 +119,8 @@ data class YouTubeDownloadOption(
     val sourceKey: String? = null,
     /** True for a combined (picture + sound) stream downloaded directly, as opposed to a paired picture-only + audio option. */
     val isCombined: Boolean = false,
+    /** The picture codec as the extractor reported it, normalised (`h264`, `vp9`, `av1`); null when it did not say. */
+    val videoCodec: String? = null,
 )
 
 /** Why one extractor stream was rejected before it could reach the sheet. Counted, never logged with its URL. */

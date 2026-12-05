@@ -286,6 +286,7 @@ object YouTubeQualityList {
                 mergeContainer = container,
                 sourceKey = stableKeyFor(candidate.stream.height, candidate.stream.fps, container.uppercase(), candidate.isAv1, isCombined = false),
                 isCombined = false,
+                videoCodec = reportedCodec(candidate),
             )
         }
         return null
@@ -306,8 +307,13 @@ object YouTubeQualityList {
             fps = candidate.stream.fps,
             sourceKey = stableKeyFor(candidate.stream.height, candidate.stream.fps, container, candidate.isAv1, isCombined = true),
             isCombined = true,
+            videoCodec = reportedCodec(candidate),
         )
     }
+
+    /** The codec only when the extractor really named one: [ValidVideo.videoCodec] may be inferred from the extension. */
+    private fun reportedCodec(candidate: ValidVideo): String? =
+        candidate.stream.codec?.takeIf { it.isNotBlank() }?.let { candidate.videoCodec }
 
     private fun dedupKey(option: YouTubeDownloadOption): String {
         val container = if (option.mergeContainer != null) option.mergeContainer.uppercase() else normaliseContainer(option.extension)
