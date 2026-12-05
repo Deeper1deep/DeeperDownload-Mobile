@@ -142,4 +142,12 @@ class RetryAfterAndJitterTest {
         assertFalse(shouldRetry(503, 4, 4))
         for (code in listOf(400, 401, 403, 404, 410, 416)) assertFalse(shouldRetry(code, 0, 4))
     }
+
+    @Test
+    fun a416OnAResumeRestartsTheDownloadOnlyOnce() {
+        assertEquals(true, shouldRestartOn416(416, downloadedBytes = 500, alreadyRestarted = false))
+        assertEquals(false, shouldRestartOn416(416, downloadedBytes = 500, alreadyRestarted = true))
+        assertEquals(false, shouldRestartOn416(416, downloadedBytes = 0, alreadyRestarted = false))
+        assertEquals(false, shouldRestartOn416(404, downloadedBytes = 500, alreadyRestarted = false))
+    }
 }
