@@ -177,6 +177,17 @@ def launch():
         time.sleep(1)
     else:
         raise AssertionError("app is not in front 30s after am start; focus: " + focus.strip()[:200])
+    # A fresh install opens on the first-run intro.
+    end = time.time() + 20
+    while time.time() < end:
+        root = dump()
+        skip = find_all(root, "Skip", exact=True)
+        if skip:
+            tap(skip[0])
+            break
+        if find_all(root, "Downloads"):
+            break
+        time.sleep(1.5)
     wait_for("Downloads", 40)
     time.sleep(2)
     shot("01_downloads")
