@@ -68,7 +68,7 @@ class YouTubeReplayTest {
         assertEquals(listOf("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), source.fetchedUrls)
         assertEquals("HUGE ANNOUNCEMENT.", result.title)
         assertEquals(
-            listOf("HUGE ANNOUNCEMENT 720p.mp4", "HUGE ANNOUNCEMENT 360p.mp4", "HUGE ANNOUNCEMENT 160 kbps · M4A.m4a"),
+            listOf("HUGE ANNOUNCEMENT 720p · MP4.mp4", "HUGE ANNOUNCEMENT 360p · MP4.mp4", "HUGE ANNOUNCEMENT 160 kbps · M4A.m4a"),
             result.candidates.map { it.fileName },
         )
         // A combined stream exists, so no HLS candidate is added.
