@@ -24,7 +24,6 @@ class YouTubeKeyTest {
         extension = extension,
         mimeType = "video/mp4",
         isVideoOnly = isVideoOnly,
-        isAudioOnly = false,
         codec = codec,
     )
 
@@ -36,7 +35,6 @@ class YouTubeKeyTest {
         extension = "m4a",
         mimeType = "audio/mp4",
         isVideoOnly = false,
-        isAudioOnly = true,
         codec = "mp4a.40.2",
     )
 
