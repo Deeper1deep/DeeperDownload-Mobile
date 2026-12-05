@@ -42,9 +42,9 @@ class DeeperApp : Application() {
     lateinit var torrentEngine: com.deeper.download.torrent.TorrentEngine
         private set
     lateinit var httpClient: OkHttpClient
+        private set
     /** Reads video pages with yt-dlp (Python starts on first use). */
     val videoSites: com.deeper.download.engine.VideoSiteSource by lazy { com.deeper.download.platform.YtDlpSource(this) }
-        private set
     lateinit var protection: ProtectionManager
         private set
     lateinit var diagnostics: com.deeper.download.platform.Diagnostics
