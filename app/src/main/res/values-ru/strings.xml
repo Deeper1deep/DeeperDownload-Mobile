@@ -556,4 +556,12 @@
     <string name="rename_title">Переименовать файл</string>
     <string name="snack_rename_failed">Не удалось переименовать файл</string>
     <string name="snack_renamed">Переименовано</string>
+    <string name="settings_bubble">Floating progress bubble</string>
+    <string name="settings_bubble_hint">Shows download progress over other apps while downloads run. Tap it to open the app, drag it to move it.</string>
+    <string name="settings_bubble_needs_permission">The bubble is on but the permission is missing. Allow \"Display over other apps\".</string>
+    <string name="bubble_permission_title">Allow display over other apps</string>
+    <string name="bubble_permission_body">To show the progress bubble over other apps, Deeper Download needs the \"Display over other apps\" permission. Settings will open: turn it on for this app, then come back.</string>
+    <string name="bubble_permission_go">Open settings</string>
+    <string name="bubble_permission_cancel">Cancel</string>
+    <string name="open_in_chrome">Open in Chrome</string>
 </resources>

@@ -207,7 +207,16 @@ fun AddLinkSheet(
                     Spacer(Modifier.size(12.dp))
                     Text(stringResource(R.string.add_analyzing), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
                 }
-                is AddState.Failed -> Text(analysisErrorText(s), style = MaterialTheme.typography.bodyMedium, color = c.error)
+                is AddState.Failed -> {
+                    Text(analysisErrorText(s), style = MaterialTheme.typography.bodyMedium, color = c.error)
+                    // The page could not be read here: offer to open it in Chrome instead.
+                    if (s.kind != AnalysisException.Kind.INVALID_LINK && url.trim().startsWith("http", ignoreCase = true)) {
+                        val ctx = LocalContext.current
+                        OutlinedButton(onClick = { com.deeper.download.platform.openInChrome(ctx, url.trim()) }) {
+                            Text(stringResource(R.string.open_in_chrome))
+                        }
+                    }
+                }
                 is AddState.Ready -> {
                     val candidates = s.analysis.candidates
                     var picked by remember(s) { mutableStateOf(setOf(0)) }

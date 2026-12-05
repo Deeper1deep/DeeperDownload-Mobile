@@ -557,4 +557,12 @@
     <string name="engine_yes">نعم</string>
     <string name="engine_no">لا</string>
     <string name="engine_unknown">غير معروف</string>
+    <string name="settings_bubble">فقاعة التقدم العائمة</string>
+    <string name="settings_bubble_hint">تعرض نسبة التحميل فوق التطبيقات الأخرى أثناء التحميل. اضغط عليها لفتح التطبيق، واسحبها لتحريكها.</string>
+    <string name="settings_bubble_needs_permission">الفقاعة مفعّلة لكن الإذن غير ممنوح. فعّل «العرض فوق التطبيقات الأخرى».</string>
+    <string name="bubble_permission_title">السماح بالعرض فوق التطبيقات الأخرى</string>
+    <string name="bubble_permission_body">لعرض فقاعة التقدم فوق التطبيقات الأخرى، يحتاج التطبيق إلى إذن «العرض فوق التطبيقات الأخرى». سيتم فتح شاشة الإعدادات، فعّل الإذن لهذا التطبيق ثم ارجع.</string>
+    <string name="bubble_permission_go">فتح الإعدادات</string>
+    <string name="bubble_permission_cancel">إلغاء</string>
+    <string name="open_in_chrome">فتح في Chrome</string>
 </resources>

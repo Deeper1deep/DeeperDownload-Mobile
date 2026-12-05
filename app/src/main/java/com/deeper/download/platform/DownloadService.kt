@@ -27,6 +27,8 @@ class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var watcher: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var bubble: FloatingBubble? = null
+    private var bubbleWatcher: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -38,6 +40,27 @@ class DownloadService : Service() {
         if (intent?.action == ACTION_RETRY_ONE) {
             val id = intent.getLongExtra(EXTRA_DOWNLOAD_ID, -1L)
             if (id >= 0) engine.retry(listOf(id))
+        }
+        if (bubbleWatcher == null) {
+            val app = application as DeeperApp
+            val floating = FloatingBubble(this).also { bubble = it }
+            bubbleWatcher = scope.launch {
+                combine(engine.items, app.settings.settings, app.inForeground) { items, settings, foreground ->
+                    if (!settings.floatingBubble || foreground) {
+                        null
+                    } else {
+                        com.deeper.download.core.bubbleState(
+                            items.map {
+                                com.deeper.download.core.BubbleItem(
+                                    active = it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.SAVING || it.status == DownloadStatus.QUEUED,
+                                    totalBytes = it.totalBytes,
+                                    downloadedBytes = it.downloadedBytes,
+                                )
+                            },
+                        )
+                    }
+                }.collect { floating.render(it) }
+            }
         }
         if (watcher == null) {
             acquireWakeLock()
@@ -89,8 +112,11 @@ class DownloadService : Service() {
     }
 
     override fun onDestroy() {
+        bubble?.hide()
+        bubble = null
         scope.cancel()
         watcher = null
+        bubbleWatcher = null
         runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
         super.onDestroy()
     }

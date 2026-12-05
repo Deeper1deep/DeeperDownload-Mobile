@@ -44,6 +44,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.deeper.download.platform.canShowBubble
+import com.deeper.download.platform.overlayPermissionIntent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -235,6 +241,58 @@ fun SettingsScreen() {
                         subtitle = stringResource(R.string.settings_wifi_only_hint),
                         trailing = { DeeperSwitch(settings.wifiOnly) { v -> repo.update { it.copy(wifiOnly = v) } } },
                     )
+                    // Floating bubble: needs "Display over other apps". The switch only turns on once the
+                    // system permission is really granted (checked again when the user comes back).
+                    var bubbleAllowed by remember { mutableStateOf(canShowBubble(context)) }
+                    var askBubblePermission by remember { mutableStateOf(false) }
+                    var waitingForPermission by remember { mutableStateOf(false) }
+                    val lifecycleOwner = LocalLifecycleOwner.current
+                    DisposableEffect(lifecycleOwner) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) {
+                                bubbleAllowed = canShowBubble(context)
+                                if (waitingForPermission) {
+                                    waitingForPermission = false
+                                    if (bubbleAllowed) repo.update { it.copy(floatingBubble = true) }
+                                }
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
+                    SettingRow(
+                        Icons.Rounded.Tune, stringResource(R.string.settings_bubble),
+                        subtitle = stringResource(if (settings.floatingBubble && !bubbleAllowed) R.string.settings_bubble_needs_permission else R.string.settings_bubble_hint),
+                        trailing = {
+                            DeeperSwitch(settings.floatingBubble && bubbleAllowed) { v ->
+                                if (!v) {
+                                    repo.update { it.copy(floatingBubble = false) }
+                                } else if (canShowBubble(context)) {
+                                    repo.update { it.copy(floatingBubble = true) }
+                                } else {
+                                    askBubblePermission = true
+                                }
+                            }
+                        },
+                    )
+                    if (askBubblePermission) {
+                        AlertDialog(
+                            onDismissRequest = { askBubblePermission = false },
+                            title = { Text(stringResource(R.string.bubble_permission_title)) },
+                            text = { Text(stringResource(R.string.bubble_permission_body)) },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    askBubblePermission = false
+                                    waitingForPermission = true
+                                    runCatching { context.startActivity(overlayPermissionIntent(context)) }
+                                        .onFailure { waitingForPermission = false }
+                                }) { Text(stringResource(R.string.bubble_permission_go)) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { askBubblePermission = false }) { Text(stringResource(R.string.bubble_permission_cancel)) }
+                            },
+                        )
+                    }
                 }
             }
 
