@@ -177,16 +177,15 @@ def launch():
         time.sleep(1)
     else:
         raise AssertionError("app is not in front 30s after am start; focus: " + focus.strip()[:200])
-    # A fresh install opens on the first-run intro. A tap can be lost while a slow
-    # emulator is still drawing the first frames, so keep trying until the intro is gone.
+    # A fresh install opens on the first-run intro. Walk it with the bottom button:
+    # "Skip" is drawn under the status bar on this device, so taps there never arrive.
     end = time.time() + 90
     while time.time() < end:
         root = dump()
-        skip = find_all(root, "Skip", exact=True)
-        if skip:
-            print("first-run intro shown, tapping Skip at", skip[0]["cx"], skip[0]["cy"])
-            tap(skip[0])
-            time.sleep(3)
+        button = find_all(root, "Get started", exact=True) or find_all(root, "Next", exact=True)
+        if button:
+            tap(button[0])
+            time.sleep(2)
             continue
         if find_all(root, "Browser"):
             break
