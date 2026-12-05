@@ -97,6 +97,20 @@ data class DownloadItem(
     val holdReason: String? = null,
     /** Diagnostic metadata about the last failure (stage + host only). Transient: never saved to disk. */
     val diagnostics: DownloadDiagnostics? = null,
+    /**
+     * Paired YouTube downloads only: the second (audio) stream's URL,
+     * the merged output container (`mp4`/`webm`), the stable quality
+     * key and the page the quality came from. Null for ordinary
+     * single-file downloads. Persisted like every other stored field,
+     * so a paired download survives restarts, retries and queue
+     * operations with its pairing intact.
+     */
+    val audioUrl: String? = null,
+    /** The audio leg's file name when the caller supplied one; the engine derives its temp files from the download id when null. */
+    val audioFileName: String? = null,
+    val mergeContainer: String? = null,
+    val sourceKey: String? = null,
+    val sourcePage: String? = null,
 ) {
     val progress: Float
         get() = if (totalBytes > 0) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f

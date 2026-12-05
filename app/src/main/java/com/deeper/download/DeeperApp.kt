@@ -6,9 +6,13 @@ import androidx.appcompat.app.AppCompatDelegate
 import com.deeper.download.browser.ProtectionManager
 import com.deeper.download.core.RequestContext
 import com.deeper.download.core.VolatileRequestContextProvider
+import com.deeper.download.core.YouTubeExtractionCache
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStore
 import com.deeper.download.engine.Http
+import com.deeper.download.engine.NewPipeYouTubeSource
+import com.deeper.download.engine.YouTubeKeyResolver
+import com.deeper.download.engine.fetchBounded
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -75,6 +79,13 @@ class DeeperApp : Application() {
         protection.start()
         com.deeper.download.browser.PrivateSession.sweepLeftovers()
         val partDir = File(getExternalFilesDir(null) ?: filesDir, "progress")
+        // The extraction cache and source behind the engine's key
+        // resolver: a 403/410 on a paired download re-extracts fresh
+        // (cache bypassed via forget) and re-matches the stored
+        // quality key. This source is used ONLY for key resolution;
+        // the sheet and Add-Link flows keep their own sources.
+        val youTubeCache = YouTubeExtractionCache()
+        val youTubeSource = NewPipeYouTubeSource(httpClient, requestContextProvider, youTubeCache)
         engine = DownloadEngine(
             settings = settings,
             saver = FileSaver(this),
@@ -96,7 +107,20 @@ class DeeperApp : Application() {
             },
             wake = ScheduleAlarm(this)::arm,
             client = httpClient,
+            mergeTempDir = File(cacheDir, "merge_tmp"),
         )
+        // Fresh key resolution for paired downloads (see
+        // DownloadEngine.youTubeKeyResolver): one bounded extraction,
+        // cache bypassed, key matched against the rebuilt quality
+        // list. A missing key fails the download as `quality_gone`.
+        engine.youTubeKeyResolver = { page, key ->
+            YouTubeKeyResolver.resolveKey(
+                pageUrl = page,
+                key = key,
+                fetch = { url -> youTubeSource.fetchBounded(url) },
+                forget = { url -> youTubeCache.forget(url) },
+            ).let { resolved -> resolved.videoUrl to resolved.audioUrl }
+        }
         // Torrents: the engine is cheap to build (the native library loads
         // only inside start(), on its own thread, and a failure lands in
         // its startError flow instead of crashing the app).

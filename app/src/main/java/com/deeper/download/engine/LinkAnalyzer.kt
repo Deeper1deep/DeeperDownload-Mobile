@@ -7,6 +7,7 @@ import com.deeper.download.core.HtmlMedia
 import com.deeper.download.core.RequestContext
 import com.deeper.download.core.YouTubeDownloadOption
 import com.deeper.download.core.YouTubeFormats
+import com.deeper.download.core.YouTubeQualityList
 import com.deeper.download.core.YoutubeUrls
 import com.deeper.download.core.isValidLink
 import com.deeper.download.core.titleFileName
@@ -41,6 +42,18 @@ data class Candidate(
     val referer: String? = null,
     /** Found in a private tab: downloaded without any cookies from the normal profile. */
     val isPrivate: Boolean = false,
+    /**
+     * Paired YouTube downloads only: the second (audio) stream's URL,
+     * the merged output container, the stable quality key and the page
+     * the quality came from. Null for ordinary single-file candidates.
+     * [audioFileName] is the audio leg's name when the caller supplied
+     * one; the engine derives temp files from the download id when null.
+     */
+    val audioUrl: String? = null,
+    val audioFileName: String? = null,
+    val mergeContainer: String? = null,
+    val sourceKey: String? = null,
+    val sourcePage: String? = null,
 ) {
     val category: FileCategory get() = FileCategories.of(fileName, mimeType)
 }
@@ -71,6 +84,8 @@ class LinkAnalyzer(
     private val youTube: YouTubeStreamSource = NewPipeYouTubeSource(client),
     /** Total time allowed for one extraction before it is abandoned (D35). */
     private val extractionTimeoutMs: Long = EXTRACTION_TIMEOUT_MS,
+    /** Device SDK for the quality list's merge-support gates; injectable so SDK-gated rows are testable without a phone. */
+    private val sdkInt: Int = android.os.Build.VERSION.SDK_INT,
 ) {
 
     private class Probe(
@@ -131,13 +146,15 @@ class LinkAnalyzer(
     }
 
     /**
-     * A YouTube video: combined (picture + sound) streams first, then
-     * sound-only streams, each named after the video title and its
-     * quality. Picture-only streams are left out here — the add-link
-     * sheet has no way to show a choice as unavailable, and a silent
-     * video must never be added as if it were the whole video; the
-     * browser sheet lists them disabled instead. An ongoing live
-     * broadcast is reported as stream-only: the engine has no live
+     * A YouTube video: the quality list ([YouTubeQualityList]) decides
+     * the choices — combined streams downloaded directly, picture-only
+     * streams paired with audio and merged by the engine, exactly one
+     * audio-only option. Picture-only streams are no longer dropped
+     * here: a paired option is a complete download, and a picture-only
+     * stream with no compatible audio produces no row at all (the
+     * quality list hides it). Only when the quality list is empty (and
+     * no HLS presentation exists) is the result `NO_MEDIA`. An ongoing
+     * live broadcast is reported as stream-only: the engine has no live
      * support. A finished replay (including a just-ended `POST_LIVE`
      * stream) is not rejected for its live history: when extraction
      * finds no direct video stream at all, the HLS playlist is offered
@@ -167,7 +184,7 @@ class LinkAnalyzer(
         }
         if (video.isLive) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
         val presentation = YouTubeFormats.presentation(video)
-        val options = presentation.options.filterNot { it.isVideoOnly }
+        val options = YouTubeQualityList.buildQualityList(video, sdkInt)
         val candidates = options
             .map { toYouTubeCandidate(it, video.title, canonicalUrl) }
             .distinctBy { it.url }
@@ -207,6 +224,10 @@ class LinkAnalyzer(
             validator = null,
             isStream = false,
             referer = pageUrl,
+            audioUrl = option.audioUrl,
+            mergeContainer = option.mergeContainer,
+            sourceKey = option.sourceKey,
+            sourcePage = pageUrl,
         )
     }
 

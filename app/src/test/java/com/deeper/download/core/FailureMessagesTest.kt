@@ -49,6 +49,12 @@ class FailureMessagesTest {
     }
 
     @Test
+    fun mergeAndQualityGoneFailures() {
+        assertEquals(FailureMessage.MERGE_FAILED, failureInfoFor("merge").message)
+        assertEquals(FailureMessage.QUALITY_GONE, failureInfoFor("quality_gone").message)
+    }
+
+    @Test
     fun wifiOnlyWins() {
         assertEquals(FailureMessage.WIFI_ONLY_BLOCKED, failureInfoFor("network", wifiOnlyBlocked = true).message)
         assertEquals(FailureMessage.WIFI_ONLY_BLOCKED, failureInfoFor(null, wifiOnlyBlocked = true).message)

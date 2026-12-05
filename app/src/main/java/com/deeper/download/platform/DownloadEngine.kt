@@ -1,5 +1,6 @@
 package com.deeper.download.platform
 
+import android.os.CancellationSignal
 import android.os.SystemClock
 import com.deeper.download.core.HOLD_REASON_WIFI_ONLY
 import com.deeper.download.core.RateLimiter
@@ -21,10 +22,16 @@ import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
 import com.deeper.download.engine.DownloadStore
 import com.deeper.download.engine.DownloadTarget
+import com.deeper.download.engine.FileTarget
 import com.deeper.download.engine.HlsDownloader
 import com.deeper.download.engine.Io
+import com.deeper.download.engine.MediaMuxerTrackMuxer
+import com.deeper.download.engine.MergeException
+import com.deeper.download.engine.QualityGoneException
 import com.deeper.download.engine.SegmentedDownloader
+import com.deeper.download.engine.TrackMuxer
 import com.deeper.download.engine.hostOfUrl
+import com.deeper.download.engine.verifyMergedOutput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +39,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,6 +86,17 @@ class DownloadEngine(
      * the failure is terminal for the item. The browser half is P2.
      */
     private val refreshUrl: (suspend (DownloadItem) -> String?)? = null,
+    /**
+     * Where paired-download temp files (video/audio legs, merged
+     * output) live. Null (the default) uses a `merge_tmp` subfolder of
+     * [metaDir]; production passes the app cache directory. Temp files
+     * are deleted only after the merged output is verified and copied
+     * to the destination, so a failed or cancelled merge can resume
+     * its legs instead of re-downloading them.
+     */
+    private val mergeTempDir: File? = null,
+    /** Merges paired video/audio legs. Injectable (a fake in tests) so merge behaviour is testable without MediaMuxer. */
+    private val trackMuxer: TrackMuxer = MediaMuxerTrackMuxer(),
 ) {
     /**
      * The browser layer's recapture hook (D24, browser half, P2): set by the browser view model
@@ -85,6 +105,23 @@ class DownloadEngine(
      * same media (same host + path) and records a `refreshed` event.
      */
     var refreshUrlHook: (suspend (DownloadItem) -> String?)? = null
+
+    /**
+     * Fresh key resolution for paired YouTube downloads: given the
+     * source page and the stored stable quality key, returns the fresh
+     * video URL and audio URL (null for combined/audio-only), or null
+     * when the quality cannot be re-resolved. Set by `DeeperApp` from
+     * [YouTubeKeyResolver] over a bounded extraction that bypasses the
+     * extraction cache. On a 403/410 this hook is tried *instead of*
+     * [refreshUrl]/[refreshUrlHook] — the one fresh-resolution attempt
+     * — because only key resolution can replace both URLs of a pair.
+     * When it throws [QualityGoneException] the item fails with
+     * `quality_gone` instead of silently downgrading. Null (the
+     * default, e.g. in tests without a resolver) keeps the existing
+     * URL-refresh behaviour: the video URL alone is refreshed by the
+     * hook, and the audio URL keeps its stored value.
+     */
+    var youTubeKeyResolver: (suspend (page: String, key: String) -> Pair<String, String?>?)? = null
     private class StorageException(cause: Throwable) : IOException(cause)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -206,6 +243,11 @@ class DownloadEngine(
                     referer = c.referer,
                     isPrivate = c.isPrivate,
                     events = listOf(DownloadEvent(now, DownloadEvent.ADDED)),
+                    audioUrl = c.audioUrl,
+                    audioFileName = c.audioFileName,
+                    mergeContainer = c.mergeContainer,
+                    sourceKey = c.sourceKey,
+                    sourcePage = c.sourcePage,
                 )
             }
             created = list
@@ -268,6 +310,7 @@ class DownloadEngine(
                 persistNow()
                 job?.cancelAndJoin()
                 metaFile(id).delete()
+                deleteLegTemps(id)
                 itemLimiters.remove(id)
                 // A half-written file is useless, so it always goes; a finished one only when asked.
                 val unfinished = item.targetRef
@@ -459,42 +502,100 @@ class DownloadEngine(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SegmentedDownloader.HttpStatusException) {
-                // An expired signed URL is the most common 403/410: ask
-                // the recapture hook once for a fresher URL for the same
-                // media before failing the item (D24). Anything else, a
-                // second failure, or a rejected refresh fails as before.
-                val refresher = refreshUrl ?: refreshUrlHook
-                if ((e.code == 403 || e.code == 410) && !refreshedOnce && refresher != null) {
+                // An expired signed URL is the most common 403/410.
+                // Paired YouTube downloads resolve their stored quality
+                // key first: one fresh extraction replaces BOTH URLs.
+                // That attempt is the one fresh-resolution attempt for
+                // this run — when the resolver is wired, the URL hook
+                // below is not also tried. A quality that is gone fails
+                // as `quality_gone`, never as a silent downgrade.
+                if ((e.code == 403 || e.code == 410) && !refreshedOnce) {
                     refreshedOnce = true
                     val current = get(id)
-                    val fresh = try {
-                        if (current != null) refresher(current) else null
-                    } catch (ce: CancellationException) {
-                        throw ce
-                    } catch (ex: Exception) {
-                        null
-                    }
-                    if (current != null && fresh != null && fresh != current.url && sameMediaKey(current.url, fresh)) {
-                        update(id) {
-                            it.copy(
-                                url = fresh,
-                                downloadedBytes = 0,
-                                diagnostics = DownloadDiagnostics(
-                                    stage = e.stage,
-                                    host = hostOfUrl(e.requestUrl),
-                                    httpCode = e.code,
-                                    refreshed = true,
-                                    thirdPartyCookiesBlocked = settings.settings.value.blockThirdPartyCookies &&
-                                        (e.code == 401 || e.code == 403),
-                                ),
-                            ).withEvent(DownloadEvent.REFRESHED)
+                    val resolver = youTubeKeyResolver
+                    if (current != null && resolver != null && current.sourceKey != null && current.sourcePage != null) {
+                        val resolved = try {
+                            resolver(current.sourcePage, current.sourceKey)
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (q: QualityGoneException) {
+                            fail(id, "quality_gone", diagnosticsFor(e))
+                            return
+                        } catch (ex: Exception) {
+                            null
                         }
-                        persistNow()
-                        attempt = 0
-                        continue
+                        if (resolved != null && resolved.first != current.url) {
+                            update(id) {
+                                it.copy(
+                                    url = resolved.first,
+                                    audioUrl = resolved.second,
+                                    downloadedBytes = 0,
+                                    diagnostics = DownloadDiagnostics(
+                                        stage = e.stage,
+                                        host = hostOfUrl(e.requestUrl),
+                                        httpCode = e.code,
+                                        refreshed = true,
+                                        thirdPartyCookiesBlocked = settings.settings.value.blockThirdPartyCookies &&
+                                            (e.code == 401 || e.code == 403),
+                                    ),
+                                ).withEvent(DownloadEvent.REFRESHED)
+                            }
+                            // Fresh URLs invalidate the paired legs'
+                            // resume data: both legs restart, like the
+                            // existing single-file refresh, which also
+                            // resets downloaded bytes to 0.
+                            deleteLegTemps(id)
+                            persistNow()
+                            attempt = 0
+                            continue
+                        }
+                        fail(id, "http:${e.code}", diagnosticsFor(e))
+                        return
+                    }
+                    // No key resolver (or no stored key): the existing
+                    // recapture hook, which swaps the video URL only.
+                    val refresher = refreshUrl ?: refreshUrlHook
+                    if (refresher != null) {
+                        val fresh = try {
+                            if (current != null) refresher(current) else null
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (ex: Exception) {
+                            null
+                        }
+                        if (current != null && fresh != null && fresh != current.url && sameMediaKey(current.url, fresh)) {
+                            update(id) {
+                                it.copy(
+                                    url = fresh,
+                                    downloadedBytes = 0,
+                                    diagnostics = DownloadDiagnostics(
+                                        stage = e.stage,
+                                        host = hostOfUrl(e.requestUrl),
+                                        httpCode = e.code,
+                                        refreshed = true,
+                                        thirdPartyCookiesBlocked = settings.settings.value.blockThirdPartyCookies &&
+                                            (e.code == 401 || e.code == 403),
+                                    ),
+                                ).withEvent(DownloadEvent.REFRESHED)
+                            }
+                            persistNow()
+                            attempt = 0
+                            continue
+                        }
                     }
                 }
                 fail(id, "http:${e.code}", diagnosticsFor(e))
+                return
+            } catch (e: MergeException) {
+                // The merge failed after (or during) the legs: the
+                // sources are kept, the partial output is deleted by
+                // the muxer, and a retry re-runs the merge (the legs
+                // resume from their own resume data).
+                fail(
+                    id,
+                    "merge",
+                    DownloadDiagnostics(stage = "merge", host = hostOfUrl(get(id)?.url)),
+                )
                 return
             } catch (e: StorageException) {
                 fail(id, "storage")
@@ -601,9 +702,13 @@ class DownloadEngine(
             // destination volume reports its usable space, refuse before
             // any network traffic rather than failing part-way. Unknown
             // space (MediaStore/SAF volumes) skips the check, never blocks.
-            if (start.totalBytes > 0) {
+            // A paired download holds two temp legs plus the merged file
+            // at once, so it needs roughly twice its combined total.
+            val isPaired = start.audioUrl != null && start.mergeContainer != null
+            val requiredBytes = if (isPaired && start.totalBytes > 0) start.totalBytes * 2 else start.totalBytes
+            if (requiredBytes > 0) {
                 val free = runCatching { withContext(Io.dispatcher) { saver.freeSpaceBytes(settings.settings.value.saveFolderUri) } }.getOrNull() ?: -1
-                if (free >= 0 && free < start.totalBytes + FREE_SPACE_MARGIN_BYTES) {
+                if (free >= 0 && free < requiredBytes + FREE_SPACE_MARGIN_BYTES) {
                     fail(id, "storage")
                     return
                 }
@@ -653,6 +758,8 @@ class DownloadEngine(
                 update(id) {
                     it.copy(totalBytes = result.totalBytes, downloadedBytes = result.totalBytes, resumable = true, speedBps = 0, activeConnections = 0)
                 }
+            } else if (isPaired) {
+                downloadPaired(id, start, limiters, context, report)
             } else {
                 val result = downloader.download(
                     SegmentedDownloader.Params(
@@ -700,6 +807,170 @@ class DownloadEngine(
         }
         persistNow()
         get(id)?.let { notifier.completed(it) }
+    }
+
+    /**
+     * Downloads a paired YouTube item: the video leg, then the audio
+     * leg, sequentially (DL parity — parallelism exists only within
+     * each leg), each through the unchanged [SegmentedDownloader] with
+     * its own `.meta` resume file and its own temp file in the merge
+     * work directory, then merges the legs with [trackMuxer], verifies
+     * the merged output, and copies it into the destination target
+     * opened by [openTarget] (the merged file is never written
+     * directly into the MediaStore/SAF destination: the muxer needs a
+     * plain file path). Temp files are deleted only after the copy, so
+     * a failure or cancellation keeps resumable legs for a retry.
+     *
+     * The two legs share one combined progress total (video + audio
+     * when both totals are known, else the item's estimated total).
+     * Cancellation stops the legs and the merge. A merge failure
+     * throws [MergeException] (the caller maps it to `merge`); an HTTP
+     * failure in either leg propagates exactly like a single-file
+     * failure, including the 403/410 fresh-resolution path in [run].
+     *
+     * Throughput note: YouTube Range behaviour for separate
+     * `googlevideo.com` URLs is unverified on a real device. The
+     * downloader discovers Range support per URL at probe time and
+     * falls back to a single connection when the server ignores
+     * ranges; no chunking change is made here, and no throughput claim
+     * is made. Chunking is deliberately untouched.
+     */
+    private suspend fun downloadPaired(
+        id: Long,
+        start: DownloadItem,
+        limiters: List<RateLimiter>,
+        context: RequestContext?,
+        report: (Long, Long, Int) -> Unit,
+    ) {
+        val audioUrl = start.audioUrl ?: throw MergeException("Paired download has no audio URL")
+        val container = start.mergeContainer ?: throw MergeException("Paired download has no merge container")
+        val legDir = mergeWorkDir(id)
+        val videoTemp = File(legDir, "video.tmp")
+        val audioTemp = File(legDir, "audio.tmp")
+        val mergedTemp = File(legDir, "merged.$container")
+        val videoMeta = File(legDir, "video.meta")
+        val audioMeta = File(legDir, "audio.meta")
+
+        var videoTotal = -1L
+        var audioTotal = -1L
+        fun combinedTotal(): Long =
+            if (videoTotal > 0 && audioTotal > 0) videoTotal + audioTotal
+            else if (start.totalBytes > 0) start.totalBytes else -1L
+
+        val videoResult = downloader.download(
+            SegmentedDownloader.Params(
+                url = start.url,
+                target = { FileTarget.open(videoTemp) },
+                meta = videoMeta,
+                connections = start.connections,
+                validator = start.validator,
+                limiters = limiters,
+                context = context,
+            ),
+        ) { done, total, connections ->
+            if (total > 0) videoTotal = total
+            report(done, combinedTotal(), connections)
+        }
+        val audioResult = downloader.download(
+            SegmentedDownloader.Params(
+                url = audioUrl,
+                target = { FileTarget.open(audioTemp) },
+                meta = audioMeta,
+                connections = start.connections,
+                validator = null,
+                limiters = limiters,
+                context = context,
+            ),
+        ) { done, total, connections ->
+            if (total > 0) audioTotal = total
+            val videoDone = if (videoTotal > 0) videoTotal else 0L
+            report(videoDone + done, combinedTotal(), connections)
+        }
+        val combined = combinedTotal()
+        update(id) {
+            it.copy(
+                totalBytes = if (combined > 0) combined else it.totalBytes,
+                downloadedBytes = if (combined > 0) combined else it.downloadedBytes,
+                resumable = videoResult.resumable && audioResult.resumable,
+                validator = videoResult.validator ?: it.validator,
+                speedBps = 0,
+                activeConnections = 0,
+            )
+        }
+
+        // No MERGING status: the merge runs under SAVING with the
+        // stage recorded in diagnostics, like every other save-stage
+        // step. Pausing during SAVING cancels the job; a resume
+        // re-runs the legs (resumed from their own meta files) and
+        // the merge.
+        update(id) {
+            it.copy(
+                status = DownloadStatus.SAVING,
+                speedBps = 0,
+                activeConnections = 0,
+                diagnostics = DownloadDiagnostics(stage = "merge", host = hostOfUrl(start.url)),
+            )
+        }
+        val cancelSignal = CancellationSignal()
+        try {
+            trackMuxer.merge(videoTemp, audioTemp, mergedTemp, { }, cancelSignal)
+        } catch (e: CancellationException) {
+            throw e
+        }
+        // The item carries no duration, so verification checks
+        // existence, size and tracks only; the muxer itself already
+        // capped samples at the shorter stream duration.
+        if (!verifyMergedOutput(mergedTemp, expectedDurationMs = -1)) {
+            runCatching { mergedTemp.delete() }
+            throw MergeException("Merged output failed verification")
+        }
+        // Copy the verified merge into the destination target, then
+        // delete the temps. The copy is the commit point: nothing is
+        // deleted before it succeeds.
+        val target = openTarget(id)
+        try {
+            target.use { out ->
+                out.setLength(mergedTemp.length())
+                java.io.FileInputStream(mergedTemp).use { input ->
+                    val buf = ByteArray(MERGE_COPY_BUFFER_SIZE)
+                    var pos = 0L
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, n, pos)
+                        pos += n
+                    }
+                }
+                out.sync()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            throw StorageException(e)
+        }
+        runCatching { videoTemp.delete() }
+        runCatching { audioTemp.delete() }
+        runCatching { mergedTemp.delete() }
+        runCatching { videoMeta.delete() }
+        runCatching { audioMeta.delete() }
+        runCatching { legDir.delete() }
+    }
+
+    /** The merge work directory for one download (created on first use). Temp legs live here, never in the destination folder. */
+    private fun mergeWorkDir(id: Long): File {
+        val base = mergeTempDir ?: File(metaDir, "merge_tmp")
+        val dir = File(base, id.toString())
+        dir.mkdirs()
+        return dir
+    }
+
+    /** Deletes one download's paired-leg temp files and resume data (used when fresh URLs invalidate the legs). */
+    private fun deleteLegTemps(id: Long) {
+        runCatching {
+            val base = mergeTempDir ?: File(metaDir, "merge_tmp")
+            File(base, id.toString()).deleteRecursively()
+        }
     }
 
     /**
@@ -837,6 +1108,9 @@ class DownloadEngine(
 
         /** A `.meta.tmp` file younger than this may belong to a download that just started; only older ones are orphans (D32). */
         const val ORPHAN_TMP_AGE_MS = 60_000L
+
+        /** Buffer for copying a verified merged file into its destination target. */
+        const val MERGE_COPY_BUFFER_SIZE = 1024 * 1024
     }
 }
 

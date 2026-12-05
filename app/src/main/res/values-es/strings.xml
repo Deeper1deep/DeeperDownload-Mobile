@@ -540,6 +540,8 @@
     <string name="error_sign_in_required">Este archivo requiere iniciar sesión: inicia sesión en el navegador y vuelve a intentarlo</string>
     <string name="error_third_party_cookies_hint">Bloquear las cookies de terceros puede ser la causa: prueba a desactivarlo en Ajustes y vuelve a intentarlo</string>
     <string name="error_timeout">Se agotó el tiempo de conexión con el servidor. Vuelve a intentarlo.</string>
+    <string name="error_merge_failed">No se pudieron combinar el vídeo y el audio en un archivo. Inténtalo de nuevo.</string>
+    <string name="error_quality_gone">Esta calidad ya no está disponible. Actualiza los formatos disponibles e inténtalo de nuevo.</string>
     <string name="error_tls">No se pudo conectar de forma segura con el servidor. Comprueba la fecha, la hora y la red, y vuelve a intentarlo.</string>
     <string name="filename_corrected">Se guardará como: %1$s</string>
     <string name="media_dash_unsupported">Esta es una transmisión DASH, que aún no se puede descargar.</string>

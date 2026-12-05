@@ -540,6 +540,8 @@
     <string name="error_sign_in_required">Для этого файла нужен вход — войдите в браузере и повторите попытку</string>
     <string name="error_third_party_cookies_hint">Возможная причина — блокировка сторонних файлов cookie: отключите её в настройках и повторите попытку</string>
     <string name="error_timeout">Время ожидания подключения к серверу истекло. Повторите попытку.</string>
+    <string name="error_merge_failed">Не удалось объединить видео и звук в один файл. Попробуйте ещё раз.</string>
+    <string name="error_quality_gone">Это качество больше недоступно. Обновите список доступных форматов и попробуйте снова.</string>
     <string name="error_tls">Не удалось установить защищённое подключение к серверу. Проверьте дату, время и сеть, затем повторите попытку.</string>
     <string name="filename_corrected">Будет сохранено как: %1$s</string>
     <string name="media_dash_unsupported">Это поток DASH, скачивание которого пока не поддерживается.</string>
