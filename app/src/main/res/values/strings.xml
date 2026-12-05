@@ -592,4 +592,29 @@
     <string name="media_advanced_sources">مصادر متقدمة</string>
     <string name="media_no_reencoding">بدون إعادة ترميز</string>
     <string name="media_recommended">موصى به</string>
+    <string name="update_available">تحديث متاح</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">التحديث مطلوب</string>
+    <string name="update_forced_body">يجب تثبيت هذا الإصدار لمتابعة استخدام التطبيق.</string>
+    <string name="update_whats_new">ما الجديد</string>
+    <string name="update_button">تحديث</string>
+    <string name="update_check_now">التحقق من وجود تحديثات</string>
+    <string name="update_checking">جارٍ التحقق…</string>
+    <string name="update_up_to_date">أنت تستخدم أحدث إصدار</string>
+    <string name="update_check_failed">تعذّر التحقق من التحديثات</string>
+    <string name="update_confirm_title">تنزيل التحديث؟</string>
+    <string name="update_confirm_body" formatted="true">سيتم تنزيل الإصدار %1$s (%2$s) ثم تثبيته.</string>
+    <string name="update_mobile_data_warning" formatted="true">أنت تستخدم بيانات الجوال، وسيستهلك التنزيل %1$s من باقتك.</string>
+    <string name="update_confirm_action">تنزيل</string>
+    <string name="update_downloading">جارٍ تنزيل التحديث…</string>
+    <string name="update_download_failed">تعذّر تنزيل التحديث. أعد المحاولة.</string>
+    <string name="update_verify_failed">تعذّر التحقق من ملف التحديث، وحُذف الملف.</string>
+    <string name="update_retry">إعادة المحاولة</string>
+    <string name="update_install">تثبيت</string>
+    <string name="update_install_blocked_title">يلزم إذن التثبيت</string>
+    <string name="update_install_blocked_body">للسماح بتثبيت التحديث، فعّل «تثبيت التطبيقات غير المعروفة» لهذا التطبيق في الإعدادات.</string>
+    <string name="update_open_settings">فتح الإعدادات</string>
+    <string name="update_install_denied">لم يُمنح إذن التثبيت. يمكنك إعادة المحاولة أو فتح الإعدادات.</string>
+    <string name="update_dismiss">لاحقًا</string>
+    <string name="update_current_version" formatted="true">الإصدار الحالي: %1$s</string>
 </resources>
