@@ -321,6 +321,7 @@
     <string name="media_stream_note">A transmissão é guardada como ficheiro TS juntando as partes, sem recodificar.</string>
     <string name="media_probe_failed">Não foi possível aceder ao ficheiro. O site pode exigir início de sessão.</string>
     <string name="error_stream">Esta transmissão é em direto ou protegida e não pode ser transferida.</string>
+    <string name="error_redirect_blocked">A transferência foi interrompida porque o servidor a redirecionou para um endereço não seguro.</string>
     <string name="protection_title">Proteção</string>
     <string name="protection_enabled">Bloquear anúncios e rastreadores</string>
     <string name="protection_site_allowed">Permitir anúncios neste site</string>
