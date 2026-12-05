@@ -109,6 +109,7 @@ class DownloadStore(private val file: File) {
             .put("isStream", i.isStream)
             .put("isPrivate", i.isPrivate)
             .put("resolveLater", i.resolveLater)
+            .put("toMp3", i.toMp3)
         i.mimeType?.let { o.put("mimeType", it) }
         i.errorCode?.let { o.put("errorCode", it) }
         i.validator?.let { o.put("validator", it) }
@@ -155,6 +156,7 @@ class DownloadStore(private val file: File) {
             isPrivate = o.optBoolean("isPrivate", false),
             audioUrl = o.optString("audioUrl").takeIf { it.isNotEmpty() },
             resolveLater = o.optBoolean("resolveLater", false),
+            toMp3 = o.optBoolean("toMp3", false),
             referer = o.optString("referer").takeIf { it.isNotEmpty() },
             headers = o.optJSONObject("headers")?.let { h -> h.keys().asSequence().associateWith { h.optString(it) } } ?: emptyMap(),
             targetRef = o.optString("targetRef").takeIf { it.isNotEmpty() },

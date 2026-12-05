@@ -25,6 +25,26 @@ object TrackMerger {
      */
     internal fun videoGoesFirst(videoTimeUs: Long, audioTimeUs: Long): Boolean = videoTimeUs <= audioTimeUs
 
+    /**
+     * True when Android's own muxer can take this pair: an H.264 picture with AAC sound. Anything
+     * else (VP9, AV1, Opus, WebM) is joined by ffmpeg instead.
+     */
+    fun canJoinNatively(video: File, audio: File): Boolean {
+        fun mime(file: File, prefix: String): String? {
+            val x = MediaExtractor()
+            return try {
+                x.setDataSource(file.absolutePath)
+                (0 until x.trackCount).map { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty() }
+                    .firstOrNull { it.startsWith(prefix) }
+            } catch (e: Exception) {
+                null
+            } finally {
+                runCatching { x.release() }
+            }
+        }
+        return mime(video, "video/") == "video/avc" && mime(audio, "audio/") == "audio/mp4a-latm"
+    }
+
     /** @param isActive polled between samples; return false to stop (the download was paused or removed). */
     fun merge(video: File, audio: File, out: File, isActive: () -> Boolean) {
         val videoIn = MediaExtractor()

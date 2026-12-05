@@ -19,6 +19,7 @@ licenses, listed below. This list follows the dependencies declared in
 | libtorrent (Arvid Norberg) | The native torrent library inside libtorrent4j | BSD 3-Clause License — text in `app/src/main/assets/licenses/libtorrent-BSD-3-Clause.txt` |
 | AndroidX Browser (Google) | Chrome Custom Tabs, used to open a page in Chrome | Apache License 2.0 |
 | yt-dlp (the yt-dlp contributors) | Reads video pages of many sites and lists their formats; runs inside the app through Chaquopy | The Unlicense (public domain) |
+| FFmpegKit, maintained continuation (dev.ffmpegkit-maintained) and FFmpeg (the FFmpeg developers) | Joins VP9, AV1 and WebM pictures with sound, and turns sound into MP3 (LAME), without re-encoding pictures; linked as a separate shared library | GNU Lesser General Public License 3.0 — text in `app/src/main/assets/licenses/ffmpeg-kit-LGPL-3.0.txt` |
 | Chaquopy (Chaquo Ltd) | Runs Python inside the app | MIT License |
 | Python (Python Software Foundation) | The interpreter that runs yt-dlp | PSF License Agreement |
 | certifi | Certificate bundle used by yt-dlp's Python HTTPS | Mozilla Public License 2.0 |

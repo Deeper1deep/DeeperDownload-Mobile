@@ -19,6 +19,7 @@ import com.deeper.download.engine.DownloadDiagnostics
 import com.deeper.download.engine.DownloadEvent
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
+import com.deeper.download.engine.FfmpegTool
 import com.deeper.download.engine.DownloadStore
 import com.deeper.download.engine.DownloadTarget
 import com.deeper.download.engine.MergeException
@@ -215,6 +216,7 @@ class DownloadEngine(
                     isPrivate = c.isPrivate,
                     audioUrl = c.audioUrl,
                     headers = c.headers,
+                    toMp3 = c.toMp3,
                     resolveLater = c.resolveLater,
                     events = listOf(DownloadEvent(now, DownloadEvent.ADDED)),
                 )
@@ -657,7 +659,7 @@ class DownloadEngine(
             if (start.totalBytes > 0) {
                 val free = runCatching { withContext(Io.dispatcher) { saver.freeSpaceBytes(settings.settings.value.saveFolderUri) } }.getOrNull() ?: -1
                 // Joined files need room for both pieces and then the result.
-                val needed = start.totalBytes * (if (start.audioUrl != null) 2 else 1)
+                val needed = start.totalBytes * (if (start.audioUrl != null || start.toMp3) 2 else 1)
                 if (free >= 0 && free < needed + FREE_SPACE_MARGIN_BYTES) {
                     fail(id, "storage")
                     return
@@ -687,7 +689,7 @@ class DownloadEngine(
                     }
                 }
             }
-            if (start.audioUrl != null) {
+            if (start.audioUrl != null || start.toMp3) {
                 val joinedBytes = downloadAndJoin(start, limiters, context, report)
                 update(id) {
                     it.copy(totalBytes = joinedBytes, downloadedBytes = joinedBytes, resumable = true, speedBps = 0, activeConnections = 0)
@@ -775,7 +777,7 @@ class DownloadEngine(
         report: (Long, Long, Int) -> Unit,
     ): Long {
         val id = start.id
-        val audioUrl = start.audioUrl ?: throw MergeException("no sound file")
+        val audioUrl = start.audioUrl ?: if (start.toMp3) start.url else throw MergeException("no sound file")
         val videoPart = File(metaDir, "$id.vpart")
         val audioPart = File(metaDir, "$id.apart")
         val joined = File(metaDir, "$id.joined.mp4")
@@ -800,12 +802,19 @@ class DownloadEngine(
         }
 
         if (!joinedMark.exists() || !joined.isFile) {
-            val videoBytes = fetch(start.url, videoPart, "v", 0)
+            val videoBytes = if (start.toMp3) 0L else fetch(start.url, videoPart, "v", 0)
             fetch(audioUrl, audioPart, "a", videoBytes)
             update(id) { if (it.status == DownloadStatus.DOWNLOADING) it.copy(status = DownloadStatus.SAVING, speedBps = 0, activeConnections = 0) else it }
             try {
-                withContext(Io.dispatcher) {
-                    TrackMerger.merge(videoPart, audioPart, joined) { isActive }
+                if (start.toMp3) {
+                    FfmpegTool.toMp3(audioPart, joined)
+                } else if (TrackMerger.canJoinNatively(videoPart, audioPart)) {
+                    withContext(Io.dispatcher) {
+                        TrackMerger.merge(videoPart, audioPart, joined) { isActive }
+                    }
+                } else {
+                    val container = if (start.fileName.endsWith(".webm", ignoreCase = true)) FfmpegTool.Container.WEBM else FfmpegTool.Container.MP4
+                    FfmpegTool.join(videoPart, audioPart, joined, container)
                 }
             } catch (e: MergeException) {
                 // A pause or removal stops the join on purpose: that is not a failure.

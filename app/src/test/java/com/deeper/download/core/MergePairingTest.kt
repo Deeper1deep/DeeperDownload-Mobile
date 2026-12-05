@@ -8,7 +8,7 @@ class MergePairingTest {
     private fun opt(url: String, ext: String, h: Int, video: Boolean, audio: Boolean, bitrate: Int = 1000) =
         YouTubeDownloadOption(
             url = url,
-            mimeType = (if (audio) "audio/" else "video/") + "mp4",
+            mimeType = (if (audio) "audio/" else "video/") + (if (ext == "webm") "webm" else "mp4"),
             extension = ext,
             height = h,
             bitrate = bitrate,
@@ -33,15 +33,27 @@ class MergePairingTest {
     }
 
     @Test
-    fun skipsAv1AndKeepsAvc() {
+    fun prefersAvcThenKeepsOthersAtOtherHeights() {
         val list = listOf(
-            opt("av1", "mp4", 2160, video = true, audio = false).copy(codec = "av01.0.12M.08"),
-            opt("avc", "mp4", 1080, video = true, audio = false).copy(codec = "avc1.640028"),
+            opt("av1-1080", "mp4", 1080, video = true, audio = false).copy(codec = "av01.0.12M.08"),
+            opt("avc-1080", "mp4", 1080, video = true, audio = false).copy(codec = "avc1.640028"),
+            opt("av1-2160", "mp4", 2160, video = true, audio = false).copy(codec = "av01.0.12M.08"),
             opt("a", "m4a", 0, video = false, audio = true),
         )
         val pairs = pairVideoWithAudio(list)
+        assertEquals(listOf("av1-2160", "avc-1080"), pairs.map { it.video.url })
+    }
+
+    @Test
+    fun webmPictureGetsWebmSound() {
+        val list = listOf(
+            opt("vp9-1440", "webm", 1440, video = true, audio = false),
+            opt("a-m4a", "m4a", 0, video = false, audio = true),
+            opt("a-webm", "webm", 0, video = false, audio = true),
+        )
+        val pairs = pairVideoWithAudio(list)
         assertEquals(1, pairs.size)
-        assertEquals("avc", pairs[0].video.url)
+        assertEquals("a-webm", pairs[0].audio.url)
     }
 
     @Test

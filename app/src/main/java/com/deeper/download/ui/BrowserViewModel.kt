@@ -112,6 +112,8 @@ data class StreamVariant(
     val audioUrl: String? = null,
     /** Headers the file's server needs (from the video-page reader). */
     val headers: Map<String, String> = emptyMap(),
+    /** Offered as an MP3: the sound is converted with ffmpeg after download. */
+    val toMp3: Boolean = false,
 )
 
 /** What the app has learned about one detected item. */
@@ -568,15 +570,18 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                         height = c.height,
                         isDirectFile = !c.isStream,
                         mimeType = null,
-                        extension = if (c.audioUrl != null) "mp4" else c.extension,
+                        extension = c.extension,
                         isAudioOnly = c.isAudioOnly,
                         fps = c.fps,
                         audioUrl = c.audioUrl,
                         headers = c.headers,
                     )
                 }
+                val withMp3 = variants + variants.filter { it.isAudioOnly }.take(1).map {
+                    it.copy(label = streamQualityLabel(0, 0, it.bandwidth, "audio/mpeg", "mp3", true), mimeType = "audio/mpeg", extension = "mp3", toMp3 = true)
+                }
                 MediaInfo.Stream(
-                    variants = variants,
+                    variants = withMp3,
                     durationSeconds = 0.0,
                     fragmented = false,
                     directFiles = variants.all { it.isDirectFile },
@@ -728,11 +733,20 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 variants[i] = v.copy(
                     separateAudio = false,
                     audioUrl = m.audio.url,
-                    mimeType = "video/mp4",
-                    extension = "mp4",
+                    mimeType = if (m.video.extension.equals("webm", true)) "video/webm" else "video/mp4",
+                    extension = if (m.video.extension.equals("webm", true)) "webm" else "mp4",
                     estimatedBytes = if (m.video.estimatedBytes > 0 && m.audio.estimatedBytes > 0) m.video.estimatedBytes + m.audio.estimatedBytes else -1,
                 )
             }
+        }
+        // The best sound-only stream is also offered as an MP3 (converted with ffmpeg after download).
+        variants.filter { it.isAudioOnly }.maxByOrNull { it.bandwidth }?.let { best ->
+            variants += best.copy(
+                label = streamQualityLabel(0, 0, best.bandwidth, "audio/mpeg", "mp3", true),
+                mimeType = "audio/mpeg",
+                extension = "mp3",
+                toMp3 = true,
+            )
         }
         // The HLS presentation is offered whenever no combined stream
         // survived — even when sound-only choices exist — so a video
@@ -980,6 +994,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                                 isPrivate = activeIsPrivate(),
                                 audioUrl = chosen.audioUrl,
                                 headers = chosen.headers,
+                                toMp3 = chosen.toMp3,
                             ),
                         ),
                     )

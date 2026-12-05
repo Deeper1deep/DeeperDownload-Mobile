@@ -48,6 +48,8 @@ data class Candidate(
     val resolveLater: Boolean = false,
     /** Headers the file's server needs (user agent, referer, cookies from the page reader). */
     val headers: Map<String, String> = emptyMap(),
+    /** Turn the downloaded sound into an MP3 (ffmpeg). */
+    val toMp3: Boolean = false,
 ) {
     val category: FileCategory get() = FileCategories.of(fileName, mimeType)
 }
@@ -199,10 +201,11 @@ class LinkAnalyzer(
         val options = presentation.options.filterNot { it.isVideoOnly }
         val merged = pairVideoWithAudio(presentation.options).map { m ->
             val q = m.video.label.ifBlank { null }
+            val webm = m.video.extension.equals("webm", true)
             Candidate(
                 url = m.video.url,
-                fileName = titleFileName(video.title, null, "mp4", qualifier = q),
-                mimeType = "video/mp4",
+                fileName = titleFileName(video.title, null, if (webm) "webm" else "mp4", qualifier = q),
+                mimeType = if (webm) "video/webm" else "video/mp4",
                 sizeBytes = if (m.video.estimatedBytes > 0 && m.audio.estimatedBytes > 0) m.video.estimatedBytes + m.audio.estimatedBytes else -1,
                 announcesRanges = false,
                 validator = null,
@@ -210,8 +213,17 @@ class LinkAnalyzer(
                 audioUrl = m.audio.url,
             )
         }
+        val mp3 = options.filter { it.isAudioOnly }.maxByOrNull { it.bitrate }?.let { best ->
+            listOf(
+                toYouTubeCandidate(best, video.title, canonicalUrl).copy(
+                    fileName = titleFileName(video.title, null, "mp3", qualifier = "mp3"),
+                    mimeType = "audio/mpeg",
+                    toMp3 = true,
+                ),
+            )
+        }.orEmpty()
         val candidates = (merged + options.map { toYouTubeCandidate(it, video.title, canonicalUrl) })
-            .distinctBy { it.url }
+            .distinctBy { it.url } + mp3
         val hls = if (YouTubeFormats.needsHlsPresentation(presentation)) {
             listOf(
                 Candidate(

@@ -85,6 +85,8 @@ data class DownloadItem(
     val audioUrl: String? = null,
     /** [url] is a video page: the real file is chosen when the download starts (playlist entries). */
     val resolveLater: Boolean = false,
+    /** The sound file is turned into an MP3 (ffmpeg) when it has been downloaded. */
+    val toMp3: Boolean = false,
     val referer: String? = null,
     /** Headers the file's server needs, from the video-page reader; empty for ordinary downloads. */
     val headers: Map<String, String> = emptyMap(),

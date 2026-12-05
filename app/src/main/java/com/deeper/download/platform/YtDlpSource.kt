@@ -40,7 +40,7 @@ class YtDlpSource(private val context: Context) : VideoSiteSource {
         val info = found
         val choices = found.choices
         val candidates = choices.map { c ->
-            val ext = if (c.isStream) "ts" else c.extension.ifBlank { "mp4" }.let { if (c.audioUrl != null) "mp4" else it }
+            val ext = if (c.isStream) "ts" else c.extension.ifBlank { "mp4" }
             Candidate(
                 url = c.url,
                 fileName = titleFileName(info.title, info.id, ext, qualifier = c.label.ifBlank { null }),
@@ -54,7 +54,10 @@ class YtDlpSource(private val context: Context) : VideoSiteSource {
                 headers = c.headers,
             )
         }.distinctBy { it.fileName }
-        return Analysis(url, info.title, candidates, isPage = true)
+        val mp3 = candidates.firstOrNull { it.category == com.deeper.download.core.FileCategory.AUDIO }?.let {
+            it.copy(fileName = titleFileName(info.title, info.id, "mp3", qualifier = "mp3"), toMp3 = true)
+        }
+        return Analysis(url, info.title, candidates + listOfNotNull(mp3), isPage = true)
     }
 
     override suspend fun playlist(url: String): Analysis? {
