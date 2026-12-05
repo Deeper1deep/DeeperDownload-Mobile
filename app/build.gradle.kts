@@ -29,10 +29,11 @@ android {
         versionName = appVersionName
         // Only the languages the app is translated into; library locales are dropped.
         resourceConfigurations += listOf("ar", "en", "fr", "es", "de", "pt", "tr", "ru")
-        // The torrent library ships native code. These are the ABIs it is bundled for: current phones
-        // (arm64-v8a), older 32-bit phones (armeabi-v7a) and the x86_64 emulator used by CI.
+        // The torrent library ships native code. Only arm64-v8a (current phones) is bundled:
+        // older 32-bit phones (armeabi-v7a) and the x86_64 emulator used by CI are not supported
+        // by builds from this branch.
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            abiFilters += listOf("arm64-v8a")
         }
     }
 
