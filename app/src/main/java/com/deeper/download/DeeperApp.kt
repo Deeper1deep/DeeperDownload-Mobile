@@ -8,12 +8,17 @@ import com.deeper.download.core.RequestContext
 import com.deeper.download.core.VolatileRequestContextProvider
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStore
+import com.deeper.download.core.RecoveryPolicy
 import com.deeper.download.engine.Http
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import com.deeper.download.platform.DownloadEngine
+import com.deeper.download.platform.DownloadRecovery
 import com.deeper.download.platform.DownloadService
 import com.deeper.download.platform.FileSaver
 import com.deeper.download.platform.NetworkMonitor
@@ -97,6 +102,13 @@ class DeeperApp : Application() {
             wake = ScheduleAlarm(this)::arm,
             client = httpClient,
         )
+        // While downloads are unfinished, keep one WorkManager job scheduled as a safety net for
+        // process death (see DownloadRecovery); it is cancelled when nothing is left to do.
+        appScope.launch {
+            combine(engine.items, engine.clockWaiting) { items, waiting -> RecoveryPolicy.need(items, waiting) }
+                .distinctUntilChanged()
+                .collect { runCatching { DownloadRecovery.apply(this@DeeperApp, it) } }
+        }
         // Torrents: the engine is cheap to build (the native library loads
         // only inside start(), on its own thread, and a failure lands in
         // its startError flow instead of crashing the app).
