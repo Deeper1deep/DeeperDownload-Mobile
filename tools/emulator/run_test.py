@@ -111,10 +111,25 @@ def save_failure(name):
     except Exception as e:
         print("logcat failed:", e)
 
+def killed_by_system():
+    """True when Android killed the app because a Google Play services provider it uses (fonts)
+    died under it. That is the emulator image updating itself, not an app crash."""
+    log = adb("logcat", "-d", check=False).decode(errors="ignore")
+    return any("Killing" in l and PKG in l and "depends on provider com.google.android.gms" in l for l in log.splitlines())
+
 def step(name, fn):
     t = time.time()
     try:
-        fn()
+        try:
+            fn()
+        except Exception:
+            if not killed_by_system() or shell(f"pidof {PKG}", check=False).strip():
+                raise
+            print("RETRY", name, "- the system killed the app (Play services restarted); relaunching once")
+            shell("logcat -c", check=False)
+            shell(f"am start -W -n {PKG}/{ACTIVITY} --ez deeper.skip_home true")
+            time.sleep(5)
+            fn()
         results.append((name, True, f"{time.time()-t:.0f}s"))
         print("PASS", name)
     except Exception as e:
@@ -261,7 +276,7 @@ def media_sheet():
     time.sleep(1)
     shot("07_media_sheet")
     root = dump()
-    assert find_all(root, "clip.mp4"), "clip.mp4 is not listed"
+    assert find_all(root, "Deeper test page"), "the video is not listed; screen: %s" % [n["text"] for n in nodes(root) if n["text"]]
     assert find_all(root, "HLS stream"), "HLS stream is not listed"
     assert find_all(root, "Choose quality"), "quality choice is not shown"
     assert find_all(root, "480p") and find_all(root, "240p"), "HLS qualities are not shown"
@@ -289,7 +304,7 @@ def download_hls():
 def downloads_list():
 
     tap(wait_for("Downloads", 20, exact=True)[-1])
-    wait_for("clip", 20)
+    wait_for("Deeper test page", 20)
     time.sleep(1)
     shot("10_downloads_list")
 
