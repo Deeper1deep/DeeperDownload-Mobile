@@ -591,4 +591,29 @@
     <string name="media_advanced_sources">Fuentes avanzadas</string>
     <string name="media_no_reencoding">Sin recodificación</string>
     <string name="media_recommended">Recomendado</string>
+    <string name="update_available">Actualización disponible</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">Actualización obligatoria</string>
+    <string name="update_forced_body">Debes instalar esta versión para seguir usando la app.</string>
+    <string name="update_whats_new">Novedades</string>
+    <string name="update_button">Actualizar</string>
+    <string name="update_check_now">Buscar actualizaciones</string>
+    <string name="update_checking">Buscando…</string>
+    <string name="update_up_to_date">Tienes la versión más reciente</string>
+    <string name="update_check_failed">No se pudo buscar actualizaciones</string>
+    <string name="update_confirm_title">¿Descargar la actualización?</string>
+    <string name="update_confirm_body" formatted="true">Se descargará la versión %1$s (%2$s) y luego se instalará.</string>
+    <string name="update_mobile_data_warning" formatted="true">Estás usando datos móviles: esta descarga consumirá %1$s de tu plan.</string>
+    <string name="update_confirm_action">Descargar</string>
+    <string name="update_downloading">Descargando la actualización…</string>
+    <string name="update_download_failed">No se pudo descargar la actualización. Inténtalo de nuevo.</string>
+    <string name="update_verify_failed">No se pudo verificar el archivo de actualización y se eliminó.</string>
+    <string name="update_retry">Reintentar</string>
+    <string name="update_install">Instalar</string>
+    <string name="update_install_blocked_title">Se necesita permiso de instalación</string>
+    <string name="update_install_blocked_body">Para instalar la actualización, permite «Instalar apps desconocidas» para esta app en Ajustes.</string>
+    <string name="update_open_settings">Abrir Ajustes</string>
+    <string name="update_install_denied">No se concedió el permiso de instalación. Puedes reintentarlo o abrir Ajustes.</string>
+    <string name="update_dismiss">Más tarde</string>
+    <string name="update_current_version" formatted="true">Versión actual: %1$s</string>
 </resources>
