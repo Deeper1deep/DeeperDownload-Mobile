@@ -291,6 +291,49 @@ step("HLS download lands in Download/Deeper with right size", download_hls)
 step("downloads list shows the files", downloads_list)
 step("protection sheet opens", protection)
 
+def close_sheets():
+    for _ in range(3):
+        if find_all(dump(), "Filter lists") or find_all(dump(), "Media on this page"):
+            shell("input keyevent 4")
+            time.sleep(1.5)
+
+def menu_item(label):
+    tap(wait_for("More options", 20, exact=True)[-1])
+    time.sleep(1.5)
+    found = find_all(dump(), label, exact=True)
+    if not found:
+        shell("input swipe 500 1800 500 600 300")
+        time.sleep(1)
+        found = wait_for(label, 10, exact=True)
+    return found[0]
+
+def redesign_screens():
+    close_sheets()
+    tap(wait_for("Browser", 20, exact=True)[-1])
+    time.sleep(1)
+    close_sheets()
+    tap(wait_for("More options", 20, exact=True)[-1])
+    time.sleep(1.5)
+    shot("12_menu")
+    shell("input keyevent 4")
+    tap(wait_for("Home", 20, exact=True)[0])
+    wait_for("Continue browsing", 20)
+    shot("13_home")
+    tap(wait_for("Tabs", 20, exact=True)[0])
+    wait_for("New tab", 20)
+    time.sleep(1)
+    shot("14_tabs")
+    shell("input keyevent 4")
+    tap(menu_item("History"))
+    wait_for("Reading list", 20)
+    shot("15_history")
+    shell("input keyevent 4")
+    tap(menu_item("New incognito tab"))
+    time.sleep(2)
+    shot("16_private")
+
+step("redesigned screens open", redesign_screens)
+
 with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
     log_raw = adb("logcat", "-d", check=False)
     f.write(log_raw)

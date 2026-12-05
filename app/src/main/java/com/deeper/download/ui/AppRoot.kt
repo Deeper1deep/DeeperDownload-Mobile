@@ -68,6 +68,9 @@ private enum class Tab(val label: Int, val icon: ImageVector) {
 fun AppRoot(
     incomingLink: String?,
     onIncomingConsumed: () -> Unit,
+    /** A web page to show in the browser (from a home-screen shortcut). */
+    incomingPage: String?,
+    onPageConsumed: () -> Unit,
     /** Called when a download was started. Returns true when files will go to the app folder because storage access was refused. */
     onDownloadStarted: () -> Boolean,
 ) {
@@ -139,6 +142,16 @@ fun AppRoot(
             tab = Tab.Downloads.ordinal
             detailsId = null
             onIncomingConsumed()
+        }
+    }
+
+    LaunchedEffect(incomingPage) {
+        if (incomingPage != null) {
+            browserVm.openInNewTab(incomingPage)
+            tab = Tab.Browser.ordinal
+            detailsId = null
+            showFiles = false
+            onPageConsumed()
         }
     }
 
@@ -234,6 +247,13 @@ fun AppRoot(
                         }
                     },
                     onFullscreen = { browserFullscreen = it },
+                    onOpenDownloads = { tab = Tab.Downloads.ordinal },
+                    onOpenSettings = { tab = Tab.Settings.ordinal },
+                    onExit = {
+                        // Private data goes first. Running downloads keep their foreground service.
+                        browserVm.closePrivateTabs()
+                        (view.context as? android.app.Activity)?.finishAndRemoveTask()
+                    },
                 )
                 Tab.Torrent -> TorrentListScreen(torrentVm)
                 Tab.Settings -> SettingsScreen()

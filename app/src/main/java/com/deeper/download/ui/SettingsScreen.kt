@@ -356,6 +356,7 @@ fun SettingsScreen() {
                 TextButton(onClick = {
                     showClearData = false
                     browserVm.clearHistory()
+                    com.deeper.download.browser.FaviconStore.clear(context)
                     android.webkit.CookieManager.getInstance().removeAllCookies(null)
                     android.webkit.WebStorage.getInstance().deleteAllData()
                     runCatching { browserVm.controller.webView.clearCache(true) }

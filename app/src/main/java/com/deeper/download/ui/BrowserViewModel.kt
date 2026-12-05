@@ -36,6 +36,12 @@ import com.deeper.download.core.snapshotsOf
 import com.deeper.download.core.HistoryEntry
 import com.deeper.download.core.RequestHeaders
 import com.deeper.download.core.addVisit
+import com.deeper.download.core.addShortcut
+import com.deeper.download.core.editShortcut
+import com.deeper.download.core.removeShortcut
+import com.deeper.download.core.addToReadingList
+import com.deeper.download.core.setRead
+import com.deeper.download.core.removeFromReadingList
 import com.deeper.download.core.BookmarkLibrary
 import com.deeper.download.core.BookmarkMergeStats
 import com.deeper.download.core.ClearRange
@@ -277,6 +283,33 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** Small pictures of tabs for the switcher; memory only. */
+    val previews = androidx.compose.runtime.mutableStateMapOf<String, android.graphics.Bitmap>()
+
+    /** Pictures the visible page before the screen leaves it. */
+    fun capturePreview() {
+        val id = _activeTabId.value
+        val current = controllers[id] ?: return
+        if (current.url.isEmpty() || current.rendererGone) {
+            previews.remove(id)
+            return
+        }
+        val view = current.webView
+        if (view.width <= 0 || view.height <= 0) return
+        runCatching {
+            val scale = 0.3f
+            val shot = android.graphics.Bitmap.createBitmap(
+                (view.width * scale).toInt(), (minOf(view.height, view.width * 3 / 2) * scale).toInt(),
+                android.graphics.Bitmap.Config.RGB_565,
+            )
+            val canvas = android.graphics.Canvas(shot)
+            canvas.scale(scale, scale)
+            canvas.translate(-view.scrollX.toFloat(), -view.scrollY.toFloat())
+            view.draw(canvas)
+            previews[id] = shot
+        }
+    }
+
     fun switchTab(tabId: String) {
         if (_tabs.value.none { it.id == tabId }) return
         _activeTabId.value = tabId
@@ -287,6 +320,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun closeTab(tabId: String) {
         val closing = _tabs.value.firstOrNull { it.id == tabId } ?: return
         val (updated, newActive) = closeBrowserTab(_tabs.value, _activeTabId.value, tabId, newTabId())
+        previews.remove(tabId)
         controllers.remove(tabId)?.let { closingController ->
             closingController.destroy()
         }
@@ -318,6 +352,56 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (zoom == tab.textZoom) return
         updateTab(tab.id) { it.copy(textZoom = zoom) }
         controller.setTextZoom(zoom)
+    }
+
+    // ---- Home screen: shortcuts and reading list (see HomeStore) ----
+
+    private val homeStore = com.deeper.download.browser.HomeStore(File(app.filesDir, "browser_home.json"))
+    private val _home = MutableStateFlow(homeStore.load())
+    val home: StateFlow<com.deeper.download.browser.HomeData> = _home.asStateFlow()
+
+    private fun updateHome(next: com.deeper.download.browser.HomeData) {
+        _home.value = next
+        viewModelScope.launch(Io.dispatcher) { runCatching { homeStore.save(_home.value) } }
+    }
+
+    /** Adds (null [id]) or edits a shortcut; false when the address is not valid or the grid is full. */
+    fun saveShortcut(id: String?, title: String, address: String): Boolean {
+        val current = _home.value.shortcuts
+        val next = if (id == null) {
+            addShortcut(current, "s-${System.currentTimeMillis()}", title, address)
+        } else {
+            editShortcut(current, id, title, address)
+        } ?: return false
+        updateHome(_home.value.copy(shortcuts = next))
+        return true
+    }
+
+    fun deleteShortcut(id: String) = updateHome(_home.value.copy(shortcuts = removeShortcut(_home.value.shortcuts, id)))
+
+    fun addCurrentToReadingList(): Boolean {
+        val url = controller.url
+        if (!url.startsWith("http")) return false
+        updateHome(_home.value.copy(reading = addToReadingList(_home.value.reading, url, controller.title, System.currentTimeMillis())))
+        return true
+    }
+
+    fun markRead(url: String, read: Boolean) = updateHome(_home.value.copy(reading = setRead(_home.value.reading, url, read)))
+
+    fun deleteReadingItem(url: String) = updateHome(_home.value.copy(reading = removeFromReadingList(_home.value.reading, url)))
+
+    /** Opens an address from outside the browser (a home-screen shortcut) without replacing the current page. */
+    fun openInNewTab(url: String) {
+        if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return
+        val blank = activeTab()?.let { !it.incognito && it.url.isEmpty() && controller.url.isEmpty() } == true
+        if (!blank) newTab()
+        // At the tab limit the current tab is reused, unless it is private.
+        if (!activeIsPrivate()) controller.load(url)
+    }
+
+    /** Closes every private tab, which also deletes the private profile. Used by Exit. */
+    fun closePrivateTabs() {
+        _tabs.value.filter { it.incognito }.forEach { closeTab(it.id) }
     }
 
     // ---- History and bookmarks (stored locally, see BrowserStore) ----

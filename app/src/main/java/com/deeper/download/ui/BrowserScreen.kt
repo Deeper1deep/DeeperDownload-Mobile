@@ -154,9 +154,8 @@ import com.deeper.download.core.mediaGroupFor
 import com.deeper.download.core.qualityLabel
 import com.deeper.download.core.qualitySizeText
 import com.deeper.download.core.streamQualityLabel
-import com.deeper.download.core.QUICK_LINKS
-import com.deeper.download.core.QuickLink
-import com.deeper.download.core.QuickLinkBrand
+import com.deeper.download.core.SiteSecurity
+import com.deeper.download.core.siteSecurity
 import com.deeper.download.core.Format
 import kotlinx.coroutines.launch
 import java.net.HttpURLConnection
@@ -174,6 +173,9 @@ fun BrowserScreen(
     /** Called after something was added to the downloads, to ask for storage access if needed. */
     onAdded: () -> Unit,
     onFullscreen: (Boolean) -> Unit,
+    onOpenDownloads: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onExit: () -> Unit,
 ) {
     val c = Deeper.colors
     val tabs by vm.tabs.collectAsStateWithLifecycle()
@@ -188,17 +190,35 @@ fun BrowserScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     var showMedia by rememberSaveable { mutableStateOf(false) }
     var showProtection by rememberSaveable { mutableStateOf(false) }
-    var showHistory by rememberSaveable { mutableStateOf(false) }
-    var showBookmarks by rememberSaveable { mutableStateOf(false) }
+    var library by rememberSaveable { mutableStateOf<LibraryTab?>(null) }
     var showHistoryManager by rememberSaveable { mutableStateOf(false) }
     var showBookmarksManager by rememberSaveable { mutableStateOf(false) }
     var showTabs by rememberSaveable { mutableStateOf(false) }
+    var showSecurity by remember { mutableStateOf(false) }
+    var showExit by remember { mutableStateOf(false) }
+    /** The home screen laid over a loaded page (the Home button). */
+    var homeOverPage by rememberSaveable(activeTabId) { mutableStateOf(false) }
     var showZoom by remember { mutableStateOf(false) }
     var findOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val session by vm.protection.session.collectAsStateWithLifecycle()
     val blockedNow = session.ads + session.trackers + session.popups
     val fullscreenView = controller.customView
+    val blank = controller.url.isEmpty() && !controller.loading
+    val atHome = blank || homeOverPage
+    val security = if (atHome) SiteSecurity.NONE else siteSecurity(controller.url, controller.certificateError)
+    val adBlockOn by vm.protection.enabled.collectAsStateWithLifecycle()
+    val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
+    val bookmarked = controller.url.isNotEmpty() && bookmarks.any { it.url == controller.url }
+    fun say(message: Int) {
+        scope.launch { snackbar.showSnackbar(context.getString(message)) }
+    }
+    fun open(address: String) {
+        homeOverPage = false
+        focusManager.clearFocus()
+        keyboard?.hide()
+        controller.load(address)
+    }
 
     DisposableEffect(activeTabId) {
         controller.setActive(true)
@@ -213,12 +233,37 @@ fun BrowserScreen(
     LaunchedEffect(Unit) { vm.downloadLinks.collect { onLinkDownload(it) } }
     LaunchedEffect(fullscreenView) { onFullscreen(fullscreenView != null) }
 
-    BackHandler(enabled = fullscreenView != null || controller.canGoBack) {
-        if (fullscreenView != null) controller.exitFullscreen() else controller.goBack()
+    BackHandler(enabled = fullscreenView != null || controller.canGoBack || (homeOverPage && !blank)) {
+        when {
+            fullscreenView != null -> controller.exitFullscreen()
+            homeOverPage -> homeOverPage = false
+            else -> controller.goBack()
+        }
     }
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize()) {
+            if (fullscreenView == null && !atHome) {
+                AddressBar(
+                    controller = controller,
+                    security = security,
+                    incognito = incognito,
+                    blockedNow = blockedNow,
+                    onSecurity = { showSecurity = true },
+                    onShield = { showProtection = true },
+                    onSubmit = { open(it) },
+                )
+                Box(Modifier.fillMaxWidth().height(2.dp)) {
+                    if (controller.loading) {
+                        LinearProgressIndicator(
+                            progress = { controller.progress },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = c.primary,
+                            trackColor = c.surfaceVariant,
+                        )
+                    }
+                }
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 // One AndroidView per tab: keyed by the tab id, so switching
                 // tabs swaps in that tab's own WebView with its state intact.
@@ -243,39 +288,28 @@ fun BrowserScreen(
                             action = { Button(onClick = { controller.recoverFromRendererGone() }) { Text(stringResource(R.string.action_retry)) } },
                         )
                     }
-                } else if (controller.url.isEmpty() && !controller.loading) {
-                    val homeEnabled by vm.protection.enabled.collectAsStateWithLifecycle()
-                    val homeTotals by vm.protection.totals.collectAsStateWithLifecycle()
-                    Column(Modifier.fillMaxSize().background(c.background)) {
-                        AppHeader(title = stringResource(R.string.nav_browser))
-                        Panel(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable { showProtection = true }) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Shield, null, tint = if (homeEnabled) c.secondary else c.textMuted, modifier = Modifier.size(28.dp))
-                                    Spacer(Modifier.size(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(stringResource(R.string.protection_title), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
-                                        Text(
-                                            stringResource(if (homeEnabled) R.string.protection_on else R.string.protection_off),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (homeEnabled) c.secondary else c.textSecondary,
-                                        )
-                                    }
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Counter(R.string.protection_ads, homeTotals.ads)
-                                    Counter(R.string.protection_trackers, homeTotals.trackers)
-                                    Counter(R.string.protection_popups, homeTotals.popups)
-                                }
-                            }
-                        }
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
-                            EmptyState(
-                                title = stringResource(R.string.browser_start_title),
-                                body = stringResource(R.string.browser_start_body),
-                                action = { QuickLinksSection(onOpen = { url -> controller.load(url) }) },
+                } else if (atHome) {
+                    if (incognito) {
+                        // A private home has no search box of its own, so it keeps the address bar.
+                        Column(Modifier.fillMaxSize().background(c.background)) {
+                            AddressBar(
+                                controller = controller,
+                                security = SiteSecurity.NONE,
+                                incognito = true,
+                                blockedNow = 0,
+                                onSecurity = {},
+                                onShield = { showProtection = true },
+                                onSubmit = { open(it) },
                             )
+                            PrivateHome()
                         }
+                    } else {
+                        BrowserHome(
+                            vm = vm,
+                            onOpen = { open(it) },
+                            onSeeHistory = { library = LibraryTab.HISTORY },
+                            onProtection = { showProtection = true },
+                        )
                     }
                 } else if (controller.failed) {
                     Box(Modifier.fillMaxSize().background(c.background)) {
@@ -309,7 +343,7 @@ fun BrowserScreen(
                         },
                     )
                 }
-                if (controller.media.isNotEmpty() && fullscreenView == null) {
+                if (controller.media.isNotEmpty() && fullscreenView == null && !atHome) {
                     FloatingActionButton(
                         onClick = {
                             controller.scanNow()
@@ -326,16 +360,6 @@ fun BrowserScreen(
                 }
             }
             if (fullscreenView == null) {
-                Box(Modifier.fillMaxWidth().height(2.dp)) {
-                    if (controller.loading) {
-                        LinearProgressIndicator(
-                            progress = { controller.progress },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = c.primary,
-                            trackColor = c.surfaceVariant,
-                        )
-                    }
-                }
                 if (findOpen) {
                     FindBar(
                         controller = controller,
@@ -345,44 +369,92 @@ fun BrowserScreen(
                         },
                     )
                 }
-                Toolbar(
-                    vm = vm,
-                    blockedNow = blockedNow,
-                    menuOpen = menuOpen,
-                    onMenu = { menuOpen = it },
-                    onShield = { showProtection = true },
-                    onCopy = {
-                        clipboard.setText(AnnotatedString(controller.url))
-                        scope.launch { snackbar.showSnackbar(context.getString(R.string.browser_link_copied)) }
-                    },
-                    onSubmit = {
-                        focusManager.clearFocus()
-                        keyboard?.hide()
-                    },
-                    onHistory = { showHistory = true },
-                    onBookmarks = { showBookmarks = true },
-                    tabCount = tabs.size,
+                BrowserBottomBar(
+                    canBack = controller.canGoBack || (homeOverPage && !blank),
+                    canForward = controller.canGoForward && !homeOverPage,
+                    atHome = atHome,
                     incognito = incognito,
-                    desktopMode = activeTab?.desktop == true,
-                    onTabs = { showTabs = true },
-                    onNewTab = { vm.newTab() },
-                    onNewIncognito = { openPrivateTab(vm, context) },
-                    onDesktopToggle = { vm.toggleDesktopMode() },
-                    onFind = { findOpen = true },
-                    onZoom = { showZoom = true },
-                    onShare = {
-                        val link = controller.url
-                        if (link.isNotEmpty()) {
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, link)
-                            }
-                            context.startActivity(Intent.createChooser(intent, null))
-                        }
-                    },
+                    tabCount = tabs.size,
+                    onBack = { if (homeOverPage) homeOverPage = false else controller.goBack() },
+                    onForward = { controller.goForward() },
+                    onHome = { findOpen = false; controller.clearFind(); homeOverPage = true },
+                    onTabs = { vm.capturePreview(); showTabs = true },
+                    onMenu = { menuOpen = true },
                 )
             }
         }
+        if (fullscreenView == null) {
+            library?.let { start ->
+                LibraryScreen(
+                    vm = vm,
+                    start = start,
+                    onClose = { library = null },
+                    onOpen = { url -> library = null; homeOverPage = false; vm.openEntry(url) },
+                    onManageBookmarks = { showBookmarksManager = true },
+                    onManageHistory = { showHistoryManager = true },
+                )
+            }
+            if (showTabs) {
+                TabsScreen(vm = vm, onClose = { showTabs = false }, onNewPrivate = { openPrivateTab(vm, context); showTabs = false })
+            }
+        }
+    }
+
+    if (menuOpen) {
+        BrowserMenuSheet(
+            state = BrowserMenuState(
+                hasPage = !atHome && controller.url.startsWith("http"),
+                desktop = activeTab?.desktop == true,
+                adBlock = adBlockOn,
+                bookmarked = bookmarked,
+            ),
+            actions = BrowserMenuActions(
+                newTab = { vm.capturePreview(); vm.newTab() },
+                newPrivateTab = { vm.capturePreview(); openPrivateTab(vm, context) },
+                bookmarks = { library = LibraryTab.BOOKMARKS },
+                readingList = { library = LibraryTab.READING },
+                history = { library = LibraryTab.HISTORY },
+                downloads = onOpenDownloads,
+                toggleBookmark = { vm.toggleBookmark() },
+                addToReadingList = { if (vm.addCurrentToReadingList()) say(R.string.bx_reading_added) },
+                share = {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, controller.url)
+                    }
+                    context.startActivity(Intent.createChooser(intent, null))
+                },
+                copyLink = {
+                    clipboard.setText(AnnotatedString(controller.url))
+                    say(R.string.browser_link_copied)
+                },
+                find = { findOpen = true },
+                addToHomeScreen = {
+                    // A private page must not leave a trace on the launcher without being told.
+                    if (incognito) say(R.string.bx_private_no_pin)
+                    else if (!pinPageToHomeScreen(context, controller.url, controller.title)) say(R.string.bx_pin_unsupported)
+                },
+                textZoom = { showZoom = true },
+                toggleDesktop = { vm.toggleDesktopMode() },
+                toggleAdBlock = { vm.protection.setEnabled(it) },
+                protection = { showProtection = true },
+                settings = onOpenSettings,
+                exit = { showExit = true },
+            ),
+            onDismiss = { menuOpen = false },
+        )
+    }
+    if (showSecurity) {
+        SecurityDialog(security = security, url = controller.url, onDismiss = { showSecurity = false })
+    }
+    if (showExit) {
+        AlertDialog(
+            onDismissRequest = { showExit = false },
+            title = { Text(stringResource(R.string.bx_exit)) },
+            text = { Text(stringResource(R.string.bx_exit_body)) },
+            confirmButton = { TextButton(onClick = { showExit = false; onExit() }) { Text(stringResource(R.string.bx_exit)) } },
+            dismissButton = { TextButton(onClick = { showExit = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
 
     if (showMedia) {
@@ -398,22 +470,6 @@ fun BrowserScreen(
     if (showProtection) {
         ProtectionSheet(vm = vm, onDismiss = { showProtection = false })
     }
-    if (showHistory) {
-        HistorySheet(
-            vm = vm,
-            onDismiss = { showHistory = false },
-            onOpen = { url -> showHistory = false; vm.openEntry(url) },
-            onManage = { showHistory = false; showHistoryManager = true },
-        )
-    }
-    if (showBookmarks) {
-        BookmarksSheet(
-            vm = vm,
-            onDismiss = { showBookmarks = false },
-            onOpen = { url -> showBookmarks = false; vm.openEntry(url) },
-            onManage = { showBookmarks = false; showBookmarksManager = true },
-        )
-    }
     if (showHistoryManager) {
         HistoryManagerSheet(
             vm = vm,
@@ -426,13 +482,6 @@ fun BrowserScreen(
             vm = vm,
             onDismiss = { showBookmarksManager = false },
             onOpen = { url -> showBookmarksManager = false; vm.openEntry(url) },
-        )
-    }
-    if (showTabs) {
-        TabsSheet(
-            vm = vm,
-            onDismiss = { showTabs = false },
-            onSwitch = { tabId -> showTabs = false; vm.switchTab(tabId) },
         )
     }
     if (showZoom) {
@@ -499,63 +548,6 @@ private fun FindBar(controller: BrowserController, onClose: () -> Unit) {
     }
 }
 
-/** The tab switcher: every open tab with its title, an incognito marker where needed, and a close button. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TabsSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onSwitch: (String) -> Unit) {
-    val ctx = LocalContext.current
-    val c = Deeper.colors
-    val tabs by vm.tabs.collectAsStateWithLifecycle()
-    val activeTabId by vm.activeTabId.collectAsStateWithLifecycle()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
-            Text(stringResource(R.string.tabs_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(tabs, key = { it.id }) { tab ->
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(if (tab.id == activeTabId) c.primaryContainer else c.surfaceVariant)
-                            .clickable { onSwitch(tab.id) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (tab.incognito) {
-                            Icon(Icons.Rounded.VisibilityOff, contentDescription = stringResource(R.string.tabs_incognito), tint = c.textSecondary, modifier = Modifier.size(18.dp))
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                tab.title.ifBlank { tab.url.ifBlank { stringResource(R.string.tabs_new) } },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = c.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (tab.url.isNotEmpty()) {
-                                Text(tab.url, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                        IconButton(onClick = { vm.closeTab(tab.id) }) {
-                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.tabs_close))
-                        }
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { vm.newTab() }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.tabs_new))
-                }
-                OutlinedButton(onClick = { openPrivateTab(vm, ctx) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.tabs_new_incognito))
-                }
-            }
-        }
-    }
-}
-
 /** Text zoom for the active tab, 50% to 200%. */
 @Composable
 private fun ZoomDialog(zoom: Int, onZoom: (Int) -> Unit, onDismiss: () -> Unit) {
@@ -579,63 +571,34 @@ private fun ZoomDialog(zoom: Int, onZoom: (Int) -> Unit, onDismiss: () -> Unit) 
     )
 }
 
+/** Security state, the address itself, reload/stop and the blocked counter. */
 @Composable
-private fun Toolbar(
-    vm: BrowserViewModel,
-    blockedNow: Int,
-    menuOpen: Boolean,
-    onMenu: (Boolean) -> Unit,
-    onShield: () -> Unit,
-    onCopy: () -> Unit,
-    onSubmit: () -> Unit,
-    onHistory: () -> Unit,
-    onBookmarks: () -> Unit,
-    tabCount: Int,
+private fun AddressBar(
+    controller: BrowserController,
+    security: SiteSecurity,
     incognito: Boolean,
-    desktopMode: Boolean,
-    onTabs: () -> Unit,
-    onNewTab: () -> Unit,
-    onNewIncognito: () -> Unit,
-    onDesktopToggle: () -> Unit,
-    onFind: () -> Unit,
-    onZoom: () -> Unit,
-    onShare: () -> Unit,
+    blockedNow: Int,
+    onSecurity: () -> Unit,
+    onShield: () -> Unit,
+    onSubmit: (String) -> Unit,
 ) {
     val c = Deeper.colors
-    val controller = vm.controller
     val addressLabel = stringResource(R.string.browser_address_hint)
     var field by remember { mutableStateOf(TextFieldValue("")) }
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(controller.url, focused) {
         if (!focused) field = TextFieldValue(UrlInput.displayHost(controller.url))
     }
-    // Incognito tabs get a dark toolbar, so the mode is visible at a glance.
-    val barBackground = if (incognito) androidx.compose.ui.graphics.Color(0xFF202027) else c.surface
     Row(
-        Modifier.fillMaxWidth().background(barBackground).padding(horizontal = 4.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().background(if (incognito) c.primaryContainer else c.surface).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { controller.goBack() }, enabled = controller.canGoBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
-        }
-        IconButton(onClick = { controller.goForward() }, enabled = controller.canGoForward) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = stringResource(R.string.browser_forward))
-        }
         Row(
-            Modifier.weight(1f).height(44.dp).clip(CircleShape).background(c.surfaceVariant)
-                .border(1.dp, c.border, CircleShape).padding(horizontal = 14.dp)
-                .semantics { contentDescription = addressLabel },
+            Modifier.weight(1f).height(48.dp).clip(CircleShape).background(c.surfaceVariant)
+                .border(1.dp, c.border, CircleShape).semantics { contentDescription = addressLabel },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (incognito) {
-                Icon(
-                    Icons.Rounded.VisibilityOff,
-                    contentDescription = stringResource(R.string.tabs_incognito),
-                    tint = c.textSecondary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-            }
+            SecurityIndicator(security, incognito, onSecurity)
             BasicTextField(
                 value = field,
                 onValueChange = { field = it },
@@ -643,10 +606,7 @@ private fun Toolbar(
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.textPrimary, textDirection = TextDirection.Ltr),
                 cursorBrush = SolidColor(c.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = KeyboardType.Uri),
-                keyboardActions = KeyboardActions(onGo = {
-                    controller.load(field.text)
-                    onSubmit()
-                }),
+                keyboardActions = KeyboardActions(onGo = { onSubmit(field.text) }),
                 modifier = Modifier.weight(1f).onFocusChanged { state ->
                     focused = state.isFocused
                     if (state.isFocused) field = TextFieldValue(controller.url, selection = TextRange(0, controller.url.length))
@@ -654,191 +614,25 @@ private fun Toolbar(
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (field.text.isEmpty()) {
-                            Text(stringResource(R.string.browser_address_hint), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, maxLines = 1)
+                            Text(addressLabel, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, maxLines = 1)
                         }
                         inner()
                     }
                 },
             )
-        }
-        IconButton(onClick = { controller.reloadOrStop() }) {
-            if (controller.loading) {
-                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.browser_stop))
-            } else {
-                Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.browser_reload))
+            IconButton(onClick = { controller.reloadOrStop() }) {
+                if (controller.loading) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.browser_stop))
+                } else {
+                    Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.browser_reload))
+                }
             }
-        }
-        val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
-        val bookmarked = controller.url.isNotEmpty() && bookmarks.any { it.url == controller.url }
-        IconButton(onClick = { vm.toggleBookmark() }, enabled = controller.url.startsWith("http")) {
-            Icon(
-                if (bookmarked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                contentDescription = stringResource(R.string.browser_bookmark),
-                tint = if (bookmarked) c.primary else c.textSecondary,
-            )
         }
         IconButton(onClick = onShield) {
             BadgedBox(badge = { if (blockedNow > 0) Badge { Text(if (blockedNow > 99) "99+" else blockedNow.toString()) } }) {
                 Icon(Icons.Rounded.Shield, contentDescription = stringResource(R.string.protection_title))
             }
         }
-        IconButton(onClick = onTabs) {
-            BadgedBox(badge = { Badge { Text(tabCount.toString()) } }) {
-                Icon(Icons.Rounded.Tab, contentDescription = stringResource(R.string.tabs_title))
-            }
-        }
-        Box {
-            IconButton(onClick = { onMenu(true) }) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.tabs_new)) },
-                    leadingIcon = { Icon(Icons.Rounded.Add, null) },
-                    onClick = { onMenu(false); onNewTab() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.tabs_new_incognito)) },
-                    leadingIcon = { Icon(Icons.Rounded.VisibilityOff, null) },
-                    onClick = { onMenu(false); onNewIncognito() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.tabs_title)) },
-                    leadingIcon = { Icon(Icons.Rounded.Tab, null) },
-                    onClick = { onMenu(false); onTabs() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.browser_desktop_mode)) },
-                    leadingIcon = { Icon(Icons.Rounded.DesktopWindows, null) },
-                    trailingIcon = { if (desktopMode) Icon(Icons.Rounded.Check, null) },
-                    onClick = { onMenu(false); onDesktopToggle() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.browser_find)) },
-                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                    enabled = controller.url.isNotEmpty(),
-                    onClick = { onMenu(false); onFind() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.browser_text_zoom)) },
-                    leadingIcon = { Icon(Icons.Rounded.TextFields, null) },
-                    onClick = { onMenu(false); onZoom() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_share)) },
-                    leadingIcon = { Icon(Icons.Rounded.Share, null) },
-                    enabled = controller.url.isNotEmpty(),
-                    onClick = { onMenu(false); onShare() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.browser_copy_link)) },
-                    enabled = controller.url.isNotEmpty(),
-                    onClick = { onMenu(false); onCopy() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.browser_history)) },
-                    onClick = { onMenu(false); onHistory() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.browser_bookmarks)) },
-                    onClick = { onMenu(false); onBookmarks() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.protection_title)) },
-                    onClick = { onMenu(false); onShield() },
-                )
-            }
-        }
-    }
-}
-
-/**
- * The start page's quick links: one rounded tile per site in
- * [QUICK_LINKS]. Glyphs are drawn from Material icons and text — no
- * image files, nothing downloaded. Tiles are 64dp with the brand
- * name as their content description, and the row follows the layout
- * direction (RTL-safe).
- */
-@Composable
-private fun QuickLinksSection(onOpen: (String) -> Unit) {
-    val c = Deeper.colors
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.quick_links_title), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            QUICK_LINKS.forEach { link ->
-                QuickLinkTile(link, onClick = { onOpen(link.url) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickLinkTile(link: QuickLink, onClick: () -> Unit) {
-    val c = Deeper.colors
-    val tileShape = RoundedCornerShape(16.dp)
-    val instagramBrush = Brush.linearGradient(
-        listOf(Color(0xFFFEDA75), Color(0xFFFA7E1E), Color(0xFFD62976), Color(0xFF962FBF), Color(0xFF4F5BD5)),
-    )
-    val solid = when (link.brand) {
-        QuickLinkBrand.YOUTUBE -> Color(0xFFFF0000)
-        QuickLinkBrand.TIKTOK -> Color(0xFF000000)
-        QuickLinkBrand.INSTAGRAM -> Color(0xFFD62976)
-        QuickLinkBrand.FACEBOOK -> Color(0xFF1877F2)
-    }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(64.dp).clip(tileShape)
-                .then(if (link.brand == QuickLinkBrand.INSTAGRAM) Modifier.background(instagramBrush) else Modifier.background(solid))
-                .border(1.dp, c.border, tileShape)
-                .clickable(onClick = onClick)
-                .semantics { contentDescription = link.name },
-            contentAlignment = Alignment.Center,
-        ) {
-            when (link.brand) {
-                QuickLinkBrand.YOUTUBE -> Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
-                QuickLinkBrand.TIKTOK -> Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
-                QuickLinkBrand.INSTAGRAM -> CameraGlyph()
-                QuickLinkBrand.FACEBOOK -> Text("f", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(link.name, style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
-    }
-}
-
-/**
- * A camera glyph drawn in Compose — body, viewfinder bump and lens —
- * because PhotoCamera lives in material-icons-extended, which is not
- * a dependency of this app.
- */
-@Composable
-private fun CameraGlyph() {
-    Canvas(Modifier.size(32.dp)) {
-        val stroke = Stroke(width = 2.2.dp.toPx())
-        val bodyW = size.width * 0.92f
-        val bodyH = size.height * 0.66f
-        val bodyTop = size.height * 0.30f
-        drawRoundRect(
-            color = Color.White,
-            style = stroke,
-            topLeft = Offset(size.width * 0.36f, size.height * 0.14f),
-            size = Size(size.width * 0.28f, size.height * 0.18f),
-            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
-        )
-        drawRoundRect(
-            color = Color.White,
-            style = stroke,
-            topLeft = Offset((size.width - bodyW) / 2, bodyTop),
-            size = Size(bodyW, bodyH),
-            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
-        )
-        drawCircle(
-            color = Color.White,
-            style = stroke,
-            radius = size.height * 0.17f,
-            center = Offset(size.width / 2, bodyTop + bodyH / 2),
-        )
     }
 }
 

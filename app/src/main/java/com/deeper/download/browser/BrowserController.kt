@@ -73,6 +73,10 @@ class BrowserController(
     var customView by mutableStateOf<View?>(null)
         private set
 
+    /** True when the last page load was stopped because of its certificate. */
+    var certificateError by mutableStateOf(false)
+        private set
+
     /** Find-in-page results: the 1-based current match and the total (both 0 while searching or when there are none). */
     var findCurrent by mutableStateOf(0)
         private set
@@ -448,6 +452,7 @@ class BrowserController(
             pageHost = UrlInput.hostOf(link)
             loading = true
             failed = false
+            certificateError = false
             // D14: redirects, reloads and consent hops fire this again for the same document.
             // Only a genuinely different document wipes what was captured; a repeated start
             // for the same address keeps it. The YouTube entry is re-offered here too, so the
@@ -499,6 +504,8 @@ class BrowserController(
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
             handler.cancel()
             failed = true
+            // Sub-resources can fail too; only the page itself changes the address-bar indicator.
+            if (error.url == url) certificateError = true
         }
 
         @RequiresApi(Build.VERSION_CODES.O)
@@ -566,6 +573,11 @@ class BrowserController(
     private inner class Chrome : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             progress = newProgress / 100f
+        }
+
+        override fun onReceivedIcon(view: WebView, icon: Bitmap?) {
+            // Private tabs leave nothing behind, icons included.
+            if (icon != null && profileName == null) FaviconStore.put(context, view.url ?: url, icon)
         }
 
         override fun onReceivedTitle(view: WebView, received: String?) {

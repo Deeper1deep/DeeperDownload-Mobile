@@ -48,6 +48,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Pinned home-screen shortcuts (web pages only). -->
+        <activity
+            android:name=".OpenPageActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <service
             android:name=".platform.DownloadService"
             android:exported="false"
