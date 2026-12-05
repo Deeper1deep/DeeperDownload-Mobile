@@ -1,6 +1,7 @@
 package com.deeper.download.platform
 
 import com.deeper.download.core.FileCategory
+import com.deeper.download.core.PendingSweep
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
 import com.deeper.download.engine.hostOfUrl
@@ -134,7 +135,7 @@ class DownloadEngineHelpersTest {
     fun pendingEntriesExpireAfterAWeek() {
         assertTrue(
             "killed downloads must not litter the Downloads provider for a year (D32)",
-            FileSaver.PENDING_KEEP_SECONDS <= 7L * 24 * 3600,
+            PendingSweep.PENDING_KEEP_SECONDS <= 7L * 24 * 3600,
         )
     }
 }
