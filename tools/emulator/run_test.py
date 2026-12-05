@@ -177,15 +177,18 @@ def launch():
         time.sleep(1)
     else:
         raise AssertionError("app is not in front 30s after am start; focus: " + focus.strip()[:200])
-    # A fresh install opens on the first-run intro.
-    end = time.time() + 20
+    # A fresh install opens on the first-run intro. A tap can be lost while a slow
+    # emulator is still drawing the first frames, so keep trying until the intro is gone.
+    end = time.time() + 90
     while time.time() < end:
         root = dump()
         skip = find_all(root, "Skip", exact=True)
         if skip:
+            print("first-run intro shown, tapping Skip at", skip[0]["cx"], skip[0]["cy"])
             tap(skip[0])
-            break
-        if find_all(root, "Downloads"):
+            time.sleep(3)
+            continue
+        if find_all(root, "Browser"):
             break
         time.sleep(1.5)
     wait_for("Downloads", 40)
