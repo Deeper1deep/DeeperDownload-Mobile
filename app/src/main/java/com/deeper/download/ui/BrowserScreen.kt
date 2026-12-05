@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.webkit.CookieManager
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.Image
@@ -1206,6 +1205,7 @@ private fun MediaThumbnail(media: DetectedMedia, vm: BrowserViewModel) {
     }
 }
 
+
 /**
  * A bitmap for a media item: the image itself for pictures, a frame grabbed
  * at one second for videos and streams. Null when none can be made (audio,
@@ -1279,7 +1279,14 @@ private fun fetchThumbnailBytes(url: String, userAgent: String, pageUrl: String?
             val code = conn.responseCode
             if (code in 301..308 && code != 304) {
                 val location = conn.getHeaderField("Location") ?: return null
-                current = URL(URL(current), location).toString()
+                val next = URL(URL(current), location).toString()
+                // An unsafe redirect (downgrade, non-web scheme, public host to a local address) ends the load.
+                if (com.deeper.download.core.RequestSecurity.checkRedirect(current, next) !=
+                    com.deeper.download.core.RequestSecurity.RedirectVerdict.ALLOW
+                ) {
+                    return null
+                }
+                current = next
                 return@repeat
             }
             if (code !in 200..299) return null
