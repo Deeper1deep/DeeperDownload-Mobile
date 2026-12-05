@@ -107,7 +107,6 @@ class YouTubeExtractorMappingTest {
             extension = "m4a",
             mimeType = "audio/mp4",
             isVideoOnly = false,
-            isAudioOnly = true,
         )
         assertNull(option.codec)
         assertNull(option.audioLanguage)
@@ -129,7 +128,6 @@ class YouTubeExtractorMappingTest {
             extension = "mp4",
             mimeType = "video/mp4",
             isVideoOnly = true,
-            isAudioOnly = false,
             codec = "avc1.640028",
         )
         val audio = YouTubeStreamOption(
@@ -140,7 +138,6 @@ class YouTubeExtractorMappingTest {
             extension = "m4a",
             mimeType = "audio/mp4",
             isVideoOnly = false,
-            isAudioOnly = true,
             codec = "mp4a.40.2",
         )
         val video = ExtractedYouTubeVideo(
