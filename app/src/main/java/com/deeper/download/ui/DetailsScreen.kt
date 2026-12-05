@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -71,6 +72,8 @@ private fun eventText(e: DownloadEvent): String = when (e.code) {
     DownloadEvent.RESUMED -> stringResource(R.string.event_resumed)
     DownloadEvent.RETRY -> stringResource(R.string.event_retry) + (e.arg?.let { " ($it)" } ?: "")
     DownloadEvent.NETWORK_LOST -> stringResource(R.string.event_network_lost)
+    DownloadEvent.WIFI_HOLD -> stringResource(R.string.event_wifi_hold)
+    DownloadEvent.SAVE_FOLDER_FALLBACK -> stringResource(R.string.event_save_folder_fallback)
     DownloadEvent.FAILED -> stringResource(R.string.event_failed)
     DownloadEvent.COMPLETED -> stringResource(R.string.event_completed)
     else -> e.code
@@ -94,6 +97,7 @@ fun DetailsScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var confirmDelete by remember { mutableStateOf(false) }
+    var showRename by remember { mutableStateOf(false) }
 
     // Speed samples collected while this page is open.
     val samples = remember { mutableStateListOf<Long>() }
@@ -135,6 +139,9 @@ fun DetailsScreen(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(item.fileName, style = MaterialTheme.typography.titleLarge, color = c.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text(stringResource(statusLabel(item.status)), style = MaterialTheme.typography.labelLarge, color = statusColor(item.status))
+                    holdReasonLabel(item.holdReason)?.let { res ->
+                        Text(stringResource(res), style = MaterialTheme.typography.bodySmall, color = c.warning)
+                    }
                 }
             }
             if (item.status == DownloadStatus.FAILED) {
@@ -237,7 +244,7 @@ fun DetailsScreen(
                 }
             }
 
-            ActionRow(vm, item, snackbar) { confirmDelete = true }
+            ActionRow(vm, item, snackbar, onDelete = { confirmDelete = true }, onRename = { showRename = true })
 
             Panel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -253,6 +260,23 @@ fun DetailsScreen(
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (showRename && item.status == DownloadStatus.COMPLETED) {
+        RenameDialog(
+            currentName = item.fileName,
+            onDismiss = { showRename = false },
+            onConfirm = { newName ->
+                showRename = false
+                scope.launch {
+                    when (vm.rename(item.id, newName)) {
+                        null -> snackbar.showSnackbar(context.getString(R.string.snack_renamed))
+                        "no_change" -> Unit
+                        else -> snackbar.showSnackbar(context.getString(R.string.snack_rename_failed))
+                    }
+                }
+            },
+        )
     }
 
     if (confirmDelete) {
@@ -282,9 +306,50 @@ fun DetailsScreen(
     }
 }
 
+/** The rename dialog (D31): the user edits the stem; the extension is kept by the shared rename rules and is shown, not edited. */
+@Composable
+private fun RenameDialog(currentName: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    val c = Deeper.colors
+    val dot = currentName.lastIndexOf('.')
+    val stem = if (dot > 0) currentName.substring(0, dot) else currentName
+    val ext = if (dot > 0) currentName.substring(dot + 1) else ""
+    var text by remember(currentName) { mutableStateOf(stem) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.rename_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(stringResource(R.string.add_file_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (ext.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.rename_keeps_extension, ext),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.textSecondary,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(
+                onClick = { onConfirm(text) },
+                enabled = text.isNotBlank(),
+            ) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
 /** Only the actions that make sense for the current state are shown. */
 @Composable
-private fun ActionRow(vm: DownloadsViewModel, item: DownloadItem, snackbar: SnackbarHostState, onDelete: () -> Unit) {
+private fun ActionRow(vm: DownloadsViewModel, item: DownloadItem, snackbar: SnackbarHostState, onDelete: () -> Unit, onRename: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -325,6 +390,10 @@ private fun ActionRow(vm: DownloadsViewModel, item: DownloadItem, snackbar: Snac
                     },
                     Modifier.weight(1f).height(48.dp),
                 ) { Text(stringResource(R.string.action_share)) }
+                OutlinedButton(
+                    onClick = onRename,
+                    Modifier.weight(1f).height(48.dp),
+                ) { Text(stringResource(R.string.folder_rename)) }
             }
             DownloadStatus.SAVING -> Unit
         }

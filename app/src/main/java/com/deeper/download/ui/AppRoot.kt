@@ -2,6 +2,7 @@ package com.deeper.download.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -19,6 +20,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,10 +38,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.deeper.download.core.NotificationPermissionAction
+import com.deeper.download.core.notificationPermissionAction
+import com.deeper.download.core.shouldShowOnboarding
+import com.deeper.download.deeperApp
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.deeper.download.R
+import com.deeper.download.core.ChangelogEntry
+import com.deeper.download.core.clipboardOfferLink
+import com.deeper.download.core.entryForVersion
+import com.deeper.download.core.shouldShowWhatsNew
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: Int, val icon: ImageVector) {
@@ -47,20 +68,72 @@ private enum class Tab(val label: Int, val icon: ImageVector) {
 fun AppRoot(
     incomingLink: String?,
     onIncomingConsumed: () -> Unit,
+    /** A web page to show in the browser (from a home-screen shortcut). */
+    incomingPage: String?,
+    onPageConsumed: () -> Unit,
     /** Called when a download was started. Returns true when files will go to the app folder because storage access was refused. */
     onDownloadStarted: () -> Boolean,
 ) {
     val vm: DownloadsViewModel = viewModel()
+    val torrentVm: TorrentViewModel = viewModel()
     val c = Deeper.colors
     val context = LocalContext.current
+    val repo = context.deeperApp.settings
+    val appSettings by repo.settings.collectAsStateWithLifecycle()
+    var showNotifExplain by remember { mutableStateOf(false) }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        repo.update { it.copy(notificationAsked = true) }
+    }
+
+    // A download just started: the existing permission/storage flow runs,
+    // and the notification permission is asked for here — the first
+    // sensible moment — with a short explanation first (never at launch).
+    fun handleDownloadStarted(): Boolean {
+        val fallback = onDownloadStarted()
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (notificationPermissionAction(Build.VERSION.SDK_INT, granted, appSettings.notificationAsked, canAskAgain = false) ==
+            NotificationPermissionAction.ASK_WITH_EXPLANATION
+        ) {
+            showNotifExplain = true
+        }
+        return fallback
+    }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableStateOf(Tab.Downloads.ordinal) }
     var detailsId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showFiles by rememberSaveable { mutableStateOf(false) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var prefill by rememberSaveable { mutableStateOf("") }
+    var browserFullscreen by remember { mutableStateOf(false) }
+    val browserVm: BrowserViewModel = viewModel()
+    val view = LocalView.current
     val downloadsList = rememberLazyListState()
     val selection by vm.selection.collectAsStateWithLifecycle()
+
+    // What's New: after an update, show the current version's changelog
+    // entry once. A first install only records the version (no dialog).
+    val settingsRepo = context.deeperApp.settings
+    val currentVersionCode = remember {
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode.toInt() else @Suppress("DEPRECATION") info.versionCode
+        }.getOrDefault(0)
+    }
+    val changelog = remember { loadChangelog(context) }
+    var whatsNewEntry by remember { mutableStateOf<ChangelogEntry?>(null) }
+    LaunchedEffect(currentVersionCode) {
+        if (currentVersionCode > 0) {
+            val lastSeen = settingsRepo.settings.value.lastSeenVersionCode
+            when {
+                shouldShowWhatsNew(lastSeen, currentVersionCode) ->
+                    whatsNewEntry = entryForVersion(changelog, currentVersionCode)
+                lastSeen == 0 ->
+                    settingsRepo.update { it.copy(lastSeenVersionCode = currentVersionCode) }
+            }
+        }
+    }
 
     LaunchedEffect(incomingLink) {
         if (incomingLink != null) {
@@ -72,14 +145,56 @@ fun AppRoot(
         }
     }
 
+    LaunchedEffect(incomingPage) {
+        if (incomingPage != null) {
+            browserVm.openInNewTab(incomingPage)
+            tab = Tab.Browser.ordinal
+            detailsId = null
+            showFiles = false
+            onPageConsumed()
+        }
+    }
+
+    // Clipboard offer: once per app open, if the clipboard holds a link that
+    // was never offered before, offer it once (the offered link is remembered
+    // in a small preferences file, so the same link never gets offered twice).
+    var clipboardOffer by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences("clipboard_offer", android.content.Context.MODE_PRIVATE)
+        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        val text = runCatching {
+            clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+        }.getOrNull()
+        val offer = clipboardOfferLink(text, prefs.getString("last_offered_url", null))
+        if (offer != null) {
+            prefs.edit().putString("last_offered_url", offer).apply()
+            clipboardOffer = offer
+        }
+    }
+
+    LaunchedEffect(browserFullscreen) {
+        val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        if (browserFullscreen) controller.hide(WindowInsetsCompat.Type.systemBars()) else controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+
     val opened = detailsId
     if (opened != null) {
         DetailsScreen(vm, opened, onBack = { detailsId = null })
         return
     }
+    if (showFiles) {
+        FilesScreen(vm, onBack = { showFiles = false })
+        return
+    }
+
+    if (shouldShowOnboarding(appSettings.onboardingDone)) {
+        OnboardingScreen(onDone = { repo.update { it.copy(onboardingDone = true) } })
+        return
+    }
 
     Scaffold(
-        containerColor = c.background,
+        containerColor = if (tab == Tab.Browser.ordinal && !browserFullscreen) c.surface else c.background,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (tab == Tab.Downloads.ordinal && selection.isEmpty()) {
@@ -91,7 +206,7 @@ fun AppRoot(
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = c.surface) {
+            if (!browserFullscreen) NavigationBar(containerColor = c.surface) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t.ordinal,
@@ -118,12 +233,63 @@ fun AppRoot(
                     snackbar = snackbar,
                     onAddLink = { prefill = ""; showAdd = true },
                     onOpenDetails = { detailsId = it },
+                    onOpenFiles = { showFiles = true },
                 )
-                Tab.Browser -> ComingSoonScreen(stringResource(R.string.browser_soon_title), stringResource(R.string.browser_soon_body))
-                Tab.Torrent -> ComingSoonScreen(stringResource(R.string.torrent_soon_title), stringResource(R.string.torrent_soon_body))
+                Tab.Browser -> BrowserScreen(
+                    vm = browserVm,
+                    snackbar = snackbar,
+                    onLinkDownload = { link -> prefill = link; showAdd = true },
+                    onAdded = {
+                        val fallback = handleDownloadStarted()
+                        scope.launch {
+                            snackbar.showSnackbar(context.getString(R.string.snack_added))
+                            if (fallback) snackbar.showSnackbar(context.getString(R.string.snack_storage_fallback))
+                        }
+                    },
+                    onFullscreen = { browserFullscreen = it },
+                    onOpenDownloads = { tab = Tab.Downloads.ordinal },
+                    onOpenSettings = { tab = Tab.Settings.ordinal },
+                    onExit = {
+                        // Private data goes first. Running downloads keep their foreground service.
+                        browserVm.closePrivateTabs()
+                        (view.context as? android.app.Activity)?.finishAndRemoveTask()
+                    },
+                )
+                Tab.Torrent -> TorrentListScreen(torrentVm)
                 Tab.Settings -> SettingsScreen()
             }
+            if (tab == Tab.Downloads.ordinal) {
+                clipboardOffer?.let { link ->
+                    ClipboardOfferBanner(
+                        link = link,
+                        onDownload = {
+                            clipboardOffer = null
+                            prefill = link
+                            showAdd = true
+                        },
+                        onDismiss = { clipboardOffer = null },
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(12.dp),
+                    )
+                }
+            }
         }
+    }
+
+    if (showNotifExplain) {
+        AlertDialog(
+            onDismissRequest = { showNotifExplain = false },
+            title = { Text(stringResource(R.string.notif_explain_title)) },
+            text = { Text(stringResource(R.string.notif_explain_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showNotifExplain = false
+                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }) { Text(stringResource(R.string.notif_allow)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNotifExplain = false }) { Text(stringResource(R.string.notif_not_now)) }
+            },
+        )
     }
 
     if (showAdd) {
@@ -133,12 +299,56 @@ fun AppRoot(
             onDismiss = { showAdd = false },
             onStarted = {
                 showAdd = false
-                val fallback = onDownloadStarted()
+                val fallback = handleDownloadStarted()
                 scope.launch {
                     snackbar.showSnackbar(context.getString(R.string.snack_added))
                     if (fallback) snackbar.showSnackbar(context.getString(R.string.snack_storage_fallback))
                 }
             },
         )
+    }
+    whatsNewEntry?.let { entry ->
+        WhatsNewDialog(entry = entry, onDismiss = {
+            whatsNewEntry = null
+            settingsRepo.update { it.copy(lastSeenVersionCode = currentVersionCode) }
+        })
+    }
+
+}
+
+/** The small "Download this link?" banner shown once when the clipboard holds a new link. */
+@Composable
+private fun ClipboardOfferBanner(
+    link: String,
+    onDownload: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = Deeper.colors
+    Panel(modifier.fillMaxWidth()) {
+        androidx.compose.foundation.layout.Column(
+            Modifier.padding(14.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        ) {
+            Text(stringResource(R.string.clipboard_title), style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = c.textPrimary)
+            Text(
+                link,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                color = c.textSecondary,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+            ) {
+                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.clipboard_dismiss))
+                }
+                androidx.compose.material3.Button(onClick = onDownload) {
+                    Text(stringResource(R.string.clipboard_download))
+                }
+            }
+        }
     }
 }

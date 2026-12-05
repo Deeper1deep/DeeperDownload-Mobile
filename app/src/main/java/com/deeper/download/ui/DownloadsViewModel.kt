@@ -5,14 +5,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.deeper.download.deeperApp
 import com.deeper.download.core.FileCategory
+import com.deeper.download.core.RequestContext
+import com.deeper.download.core.isDuplicateDownload
 import com.deeper.download.core.isValidLink
 import com.deeper.download.engine.Analysis
 import com.deeper.download.engine.AnalysisException
 import com.deeper.download.engine.Candidate
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
-import com.deeper.download.engine.Http
 import com.deeper.download.engine.LinkAnalyzer
+import com.deeper.download.engine.NewPipeYouTubeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +36,29 @@ sealed interface AddState {
 
 class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
     private val engine = app.deeperApp.engine
-    private val analyzer = LinkAnalyzer(Http.newClient())
+    private val diagnostics = app.deeperApp.diagnostics
+
+    init {
+        // Download failures land in the local diagnostics log (once per
+        // item; the URL's query string is redacted by the log itself).
+        viewModelScope.launch {
+            var knownFailed = emptySet<Long>()
+            engine.items.collect { list ->
+                val failed = list.filter { it.status == DownloadStatus.FAILED }
+                for (item in failed) {
+                    if (item.id !in knownFailed) {
+                        val detail = item.diagnostics?.describe()?.takeIf { it.isNotEmpty() }?.let { " — $it" } ?: ""
+                        diagnostics.log("download", "FAILED ${item.fileName} — ${item.errorCode ?: "unknown"}$detail — ${item.url}")
+                    }
+                }
+                knownFailed = failed.map { it.id }.toSet()
+            }
+        }
+    }
+    private val analyzer = LinkAnalyzer(
+        app.deeperApp.httpClient,
+        NewPipeYouTubeSource(app.deeperApp.httpClient, app.deeperApp.requestContextProvider),
+    )
 
     val items: StateFlow<List<DownloadItem>> = engine.items
     val speedHistory: StateFlow<List<Long>> = engine.speedHistory
@@ -69,6 +93,27 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setFilter(value: DownloadFilter) {
         _filter.value = value
+    }
+
+    // ---- Grouping and sorting ----
+
+    private val _groupMode = MutableStateFlow(GroupMode.NONE)
+    val groupMode: StateFlow<GroupMode> = _groupMode.asStateFlow()
+
+    private val _sortMode = MutableStateFlow(SortMode.DATE)
+    val sortMode: StateFlow<SortMode> = _sortMode.asStateFlow()
+
+    /** The visible list, grouped and sorted as the user chose (see DownloadsOrganizer). */
+    val organized: StateFlow<List<DownloadSection>> =
+        combine(visible, _groupMode, _sortMode) { list, group, sort -> organizeDownloads(list, group, sort) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setGroupMode(value: GroupMode) {
+        _groupMode.value = value
+    }
+
+    fun setSortMode(value: SortMode) {
+        _sortMode.value = value
     }
 
     fun setQuery(value: String) {
@@ -107,6 +152,14 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun fileStillExists(item: DownloadItem): Boolean = engine.fileStillExists(item)
 
+    /**
+     * Renames a finished download (D31): the engine's rename, reusing
+     * the shared rename rules — no second rename implementation.
+     * Returns null on success, or a reason code (`not_finished`,
+     * `no_change`, `missing`, `storage`) the UI turns into a message.
+     */
+    suspend fun rename(id: Long, newName: String): String? = engine.rename(id, newName)
+
     // ---- Add-link flow ----
 
     private val _addState = MutableStateFlow<AddState>(AddState.Idle)
@@ -127,7 +180,9 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
         _addState.value = AddState.Checking
         analyzeJob = viewModelScope.launch {
             _addState.value = try {
-                AddState.Ready(analyzer.analyze(link))
+                // Add-Link has no page context: pass it explicitly
+                // (pageUrl = null) so probes never inherit a page (D33).
+                AddState.Ready(analyzer.analyze(link, RequestContext(pageUrl = null, userAgent = null)))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AnalysisException) {
@@ -146,5 +201,36 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
     fun start(candidates: List<Candidate>, nameOverride: String?) {
         engine.add(candidates, nameOverride)
         resetAdd()
+    }
+
+    // ---- Duplicate warning and batch import ----
+
+    /** True when [url] is already in the downloads list (spelling differences count as the same link). */
+    fun isDuplicate(url: String): Boolean =
+        url.isNotBlank() && isDuplicateDownload(url.trim(), items.value.map { it.url })
+
+    /** Splits a pasted text into links that would be added and links already in the list. */
+    fun batchPreview(text: String): BatchPreview = buildBatchPreview(text, items.value.map { it.url })
+
+    /**
+     * Probes every link with the same analyzer the single-link flow uses and
+     * adds everything it finds in one engine call. A link that fails to probe
+     * (dead, network down) is skipped and does not stop the others.
+     */
+    fun startBatch(links: List<String>) {
+        if (links.isEmpty()) return
+        viewModelScope.launch {
+            val all = ArrayList<Candidate>()
+            for (link in links) {
+                try {
+                    all += analyzer.analyze(link, RequestContext(pageUrl = null, userAgent = null)).candidates
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Skipped on purpose: one bad link must not block the batch.
+                }
+            }
+            if (all.isNotEmpty()) engine.add(all)
+        }
     }
 }

@@ -45,11 +45,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.deeper.download.R
 import com.deeper.download.core.FileCategory
+import com.deeper.download.core.HOLD_REASON_WIFI_ONLY
 import com.deeper.download.engine.DownloadStatus
 
 @Composable
 fun DeeperLogo(size: Dp, modifier: Modifier = Modifier) {
-    Image(painterResource(R.drawable.ic_logo_mark), contentDescription = null, modifier = modifier.size(size))
+    Image(painterResource(R.drawable.deeper_logo), contentDescription = null, modifier = modifier.size(size))
 }
 
 fun categoryIcon(category: FileCategory): ImageVector = when (category) {
@@ -114,6 +115,12 @@ fun statusLabel(status: DownloadStatus): Int = when (status) {
     DownloadStatus.SAVING -> R.string.status_saving
 }
 
+/** Label explaining why a setting holds a download back, or null when it is not held. */
+fun holdReasonLabel(holdReason: String?): Int? = when (holdReason) {
+    HOLD_REASON_WIFI_ONLY -> R.string.hold_wifi_only
+    else -> null
+}
+
 /** Draws recent speed as a soft line with a faint fill. A flat baseline when nothing is moving. */
 @Composable
 fun Sparkline(samples: List<Long>, modifier: Modifier = Modifier, height: Dp = 56.dp) {
@@ -175,6 +182,20 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier, actio
             Spacer(Modifier.height(4.dp))
             action()
         }
+    }
+}
+
+/** A smaller empty state for bottom sheets: logo, title and body, without taking the whole screen. */
+@Composable
+fun EmptyStateCompact(title: String, body: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        DeeperLogo(48.dp)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Deeper.colors.textPrimary, textAlign = TextAlign.Center)
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = Deeper.colors.textSecondary, textAlign = TextAlign.Center)
     }
 }
 
