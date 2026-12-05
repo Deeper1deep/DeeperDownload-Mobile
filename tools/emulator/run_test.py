@@ -102,6 +102,10 @@ def save_failure(name):
             f.write(adb("logcat", "-d", check=False))
         with open(os.path.join(OUT, tag + "_state.txt"), "w") as f:
             f.write(shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'; pm list packages | grep -i deeper; pidof " + PKG, check=False))
+        # also print it: the job log is readable even where the uploaded artifact is not
+        print("--- state:", shell("dumpsys window | grep -E 'mCurrentFocus'; pidof " + PKG, check=False).strip())
+        print("--- crash buffer:", shell("logcat -d -b crash | tail -n 60", check=False))
+        print("--- app lines:", shell("logcat -d | grep -E 'deeper|AndroidRuntime|libc |DEBUG |lowmemorykiller' | tail -n 60", check=False))
     except Exception as e:
         print("logcat failed:", e)
 
