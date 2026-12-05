@@ -321,6 +321,7 @@
     <string name="media_stream_note">Поток сохраняется как TS-файл склейкой частей, без перекодирования.</string>
     <string name="media_probe_failed">Файл недоступен. Возможно, сайту нужен вход в аккаунт.</string>
     <string name="error_stream">Этот поток идёт в прямом эфире или защищён и не может быть скачан.</string>
+    <string name="error_redirect_blocked">Загрузка остановлена: сервер перенаправил её на небезопасный адрес.</string>
     <string name="protection_title">Защита</string>
     <string name="protection_enabled">Блокировать рекламу и трекеры</string>
     <string name="protection_site_allowed">Разрешить рекламу на этом сайте</string>
