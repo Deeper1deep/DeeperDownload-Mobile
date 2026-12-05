@@ -114,7 +114,10 @@ def save_failure(name):
 def killed_by_system():
     """True when Android killed the app because a Google Play services provider it uses (fonts)
     died under it. That is the emulator image updating itself, not an app crash."""
-    log = adb("logcat", "-d", check=False).decode(errors="ignore")
+    try:
+        log = adb("logcat", "-d", check=False).decode(errors="ignore")
+    except subprocess.TimeoutExpired:
+        return False  # adb itself is stuck; report the step's own error
     return any("Killing" in l and PKG in l and "depends on provider com.google.android.gms" in l for l in log.splitlines())
 
 def step(name, fn):
