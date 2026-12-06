@@ -1292,6 +1292,11 @@ class DownloadEngine(
                 file.name in orphanNames ||
                     (file.name.endsWith(".meta.tmp") && now - file.lastModified() > ORPHAN_TMP_AGE_MS)
             }.forEach { file -> runCatching { file.delete() } }
+            // Work files of a stream being turned into MP4 ("<id>.hls.ts", "<id>.hls.mp4") whose download is gone.
+            files.filter { f ->
+                (f.name.endsWith(".hls.ts") || f.name.endsWith(".hls.mp4")) &&
+                    f.name.substringBefore('.').toLongOrNull().let { it == null || it !in liveIds }
+            }.forEach { file -> runCatching { file.delete() } }
         }
         val keepRefs = items.mapNotNull { it.targetRef }.toSet()
         val keepNames = items.map { it.fileName }.toSet()
