@@ -635,4 +635,5 @@
     <string name="update_install_denied">لم يُمنح إذن التثبيت. يمكنك إعادة المحاولة أو فتح الإعدادات.</string>
     <string name="update_dismiss">لاحقًا</string>
     <string name="update_current_version" formatted="true">الإصدار الحالي: %1$s</string>
+    <string name="event_remux_failed">تعذر تحويل الفيديو إلى MP4، تم الاحتفاظ بملف TS</string>
 </resources>

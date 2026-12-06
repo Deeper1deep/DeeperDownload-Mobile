@@ -634,4 +634,5 @@
     <string name="update_install_denied">No se concedió el permiso de instalación. Puedes reintentarlo o abrir Ajustes.</string>
     <string name="update_dismiss">Más tarde</string>
     <string name="update_current_version" formatted="true">Versión actual: %1$s</string>
+    <string name="event_remux_failed">No se pudo convertir a MP4, se conservó el archivo .ts</string>
 </resources>

@@ -634,4 +634,5 @@
     <string name="update_install_denied">Yükleme izni verilmedi. Tekrar deneyebilir veya Ayarlar’ı açabilirsiniz.</string>
     <string name="update_dismiss">Sonra</string>
     <string name="update_current_version" formatted="true">Mevcut sürüm: %1$s</string>
+    <string name="event_remux_failed">MP4\'e dönüştürülemedi, .ts dosyası korundu</string>
 </resources>

@@ -17,6 +17,8 @@ data class DownloadEvent(val time: Long, val code: String, val arg: String? = nu
         const val COMPLETED = "completed"
         const val WIFI_HOLD = "wifi_hold"
         const val SAVE_FOLDER_FALLBACK = "save_folder_fallback"
+        /** The stream could not be wrapped into an MP4; the original .ts file was kept. */
+        const val REMUX_FAILED = "remux_failed"
         /** The engine swapped in a refreshed URL after a 403/410 and retried once (D24). */
         const val REFRESHED = "refreshed"
     }

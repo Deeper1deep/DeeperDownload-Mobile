@@ -634,4 +634,5 @@
     <string name="update_install_denied">A permissão de instalação não foi concedida. Pode tentar novamente ou abrir as Definições.</string>
     <string name="update_dismiss">Mais tarde</string>
     <string name="update_current_version" formatted="true">Versão atual: %1$s</string>
+    <string name="event_remux_failed">Não foi possível converter para MP4, arquivo .ts mantido</string>
 </resources>

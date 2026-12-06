@@ -634,4 +634,5 @@
     <string name="update_install_denied">Разрешение на установку не выдано. Повторите попытку или откройте настройки.</string>
     <string name="update_dismiss">Позже</string>
     <string name="update_current_version" formatted="true">Текущая версия: %1$s</string>
+    <string name="event_remux_failed">Не удалось преобразовать в MP4, сохранён файл .ts</string>
 </resources>

@@ -803,6 +803,8 @@ class DownloadEngine(
                 update(id) {
                     it.copy(totalBytes = joinedBytes, downloadedBytes = joinedBytes, resumable = true, speedBps = 0, activeConnections = 0)
                 }
+            } else if (start.isStream && start.fileName.endsWith(".ts", ignoreCase = true)) {
+                downloadHlsAsMp4(id, start, meta, limiters, context, report)
             } else if (start.isStream) {
                 val result = hls.download(
                     HlsDownloader.Params(
@@ -981,6 +983,87 @@ class DownloadEngine(
         joined.delete()
         joinedMark.delete()
         return size
+    }
+
+    /**
+     * A stream saved as `.ts` is wrapped into an `.mp4` after the download: the pieces go to a work
+     * file, ffmpeg copies them into MP4 (no re-encoding, so it takes seconds), and the MP4 becomes
+     * the saved file. When ffmpeg cannot do it, the `.ts` is kept and the failure is recorded.
+     */
+    private suspend fun downloadHlsAsMp4(
+        id: Long,
+        start: DownloadItem,
+        meta: File,
+        limiters: List<RateLimiter>,
+        context: RequestContext?,
+        report: (Long, Long, Int) -> Unit,
+    ) {
+        val tsFile = File(metaDir, "$id.hls.ts")
+        val mp4File = File(metaDir, "$id.hls.mp4")
+        val result = hls.download(
+            HlsDownloader.Params(
+                playlistUrl = start.url,
+                target = { fileTarget(tsFile) },
+                meta = meta,
+                connections = start.connections,
+                limiters = limiters,
+                context = context,
+                preferredVariantUrl = start.url,
+            ),
+            report,
+        )
+        var source = tsFile
+        var remuxed = false
+        try {
+            FfmpegTool.remuxToMp4(tsFile, mp4File)
+            source = mp4File
+            remuxed = true
+        } catch (e: Throwable) {
+            // A pause or removal stops ffmpeg on purpose: that is not a failure. Anything else
+            // (ffmpeg refused the streams, library missing) keeps the .ts.
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            currentCoroutineContext().ensureActive()
+            mp4File.delete()
+        }
+        if (remuxed) {
+            val others = _items.value.filter { it.id != id }.map { it.fileName }.toSet()
+            val name = uniqueFileName(
+                prepareEditedName(start.fileName, "mp4", others, fallbackName = start.fileName),
+                others,
+                ignoreCase = true,
+            )
+            update(id) { it.copy(fileName = name, mimeType = "video/mp4") }
+        } else {
+            update(id) { it.withEvent(DownloadEvent.REMUX_FAILED) }
+        }
+        val size = source.length()
+        try {
+            withContext(Io.dispatcher) {
+                openTarget(id).use { target ->
+                    target.setLength(0)
+                    source.inputStream().use { input ->
+                        val buf = ByteArray(256 * 1024)
+                        var position = 0L
+                        while (true) {
+                            ensureActive()
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            target.write(buf, n, position)
+                            position += n
+                        }
+                    }
+                    target.sync()
+                }
+            }
+        } catch (e: IOException) {
+            if (e is StorageException) throw e
+            throw StorageException(e)
+        }
+        tsFile.delete()
+        mp4File.delete()
+        update(id) {
+            it.copy(totalBytes = size, downloadedBytes = size, resumable = true, speedBps = 0, activeConnections = 0)
+        }
     }
 
     private fun fileTarget(file: File): DownloadTarget = com.deeper.download.engine.FileTarget.open(file)

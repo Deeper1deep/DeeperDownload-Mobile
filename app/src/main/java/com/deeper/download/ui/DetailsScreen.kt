@@ -74,6 +74,7 @@ private fun eventText(e: DownloadEvent): String = when (e.code) {
     DownloadEvent.NETWORK_LOST -> stringResource(R.string.event_network_lost)
     DownloadEvent.WIFI_HOLD -> stringResource(R.string.event_wifi_hold)
     DownloadEvent.SAVE_FOLDER_FALLBACK -> stringResource(R.string.event_save_folder_fallback)
+    DownloadEvent.REMUX_FAILED -> stringResource(R.string.event_remux_failed)
     DownloadEvent.FAILED -> stringResource(R.string.event_failed)
     DownloadEvent.COMPLETED -> stringResource(R.string.event_completed)
     else -> e.code

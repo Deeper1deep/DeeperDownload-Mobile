@@ -634,4 +634,5 @@
     <string name="update_install_denied">Install permission wasn’t granted. You can retry or open Settings.</string>
     <string name="update_dismiss">Later</string>
     <string name="update_current_version" formatted="true">Current version: %1$s</string>
+    <string name="event_remux_failed">Could not convert to MP4, kept the original .ts file</string>
 </resources>
