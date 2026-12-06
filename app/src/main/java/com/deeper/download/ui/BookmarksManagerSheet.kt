@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -28,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -104,7 +105,7 @@ fun BookmarksManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (
     val searchResults = remember(library, query) { if (searching) library.searchBookmarks(query) else emptyList() }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = DeeperTokens.Space16)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.browser_bookmarks),
@@ -120,15 +121,17 @@ fun BookmarksManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (
                         DropdownMenuItem(text = { Text(stringResource(R.string.sort_date)) }, onClick = { sort = BookmarkSort.DATE; sortMenu = false })
                     }
                 }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close), tint = c.textSecondary)
+                }
             }
-            OutlinedTextField(
+            DeeperTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text(stringResource(R.string.search_hint)) },
-                singleLine = true,
+                label = stringResource(R.string.search_hint),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space4)) {
                 TextButton(onClick = { folderNameDialog = FolderNameTarget.Create(currentFolder) }) {
                     Text(stringResource(R.string.folder_new))
                 }
@@ -151,7 +154,7 @@ fun BookmarksManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (
                 }
             }
 
-            LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space2)) {
                 if (searching) {
                     items(searchResults, key = { it.url + (it.folderId ?: "") }) { bookmark ->
                         BookmarkRow(
@@ -189,10 +192,10 @@ fun BookmarksManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (
                     stringResource(R.string.folder_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.textSecondary,
-                    modifier = Modifier.padding(vertical = 16.dp),
+                    modifier = Modifier.padding(vertical = DeeperTokens.Space16),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DeeperTokens.Space16))
         }
     }
 
@@ -279,11 +282,11 @@ private fun FolderRow(
     val c = Deeper.colors
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable { onOpen() }.padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable { onOpen() }.padding(vertical = DeeperTokens.Space8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Folder, contentDescription = null, tint = c.primary)
-        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+        Icon(Icons.Rounded.Folder, contentDescription = null, tint = c.primary, modifier = Modifier.size(DeeperTokens.IconLarge))
+        Column(Modifier.weight(1f).padding(start = DeeperTokens.Space12)) {
             Text(folder.name, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(count.toString(), style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textMuted)
         }
@@ -309,9 +312,11 @@ private fun BookmarkRow(
     val c = Deeper.colors
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable { onOpen() }.padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable { onOpen() }.padding(vertical = DeeperTokens.Space8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SiteIcon(bookmark.url, bookmark.title, Modifier.size(36.dp))
+        Spacer(Modifier.width(DeeperTokens.Space12))
         Column(Modifier.weight(1f)) {
             Text(bookmark.title, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(bookmark.url, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -334,7 +339,7 @@ private fun FolderNameDialog(initial: String, onDismiss: () -> Unit, onSave: (St
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.folder_name)) },
         text = {
-            OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            DeeperTextField(value = name, onValueChange = { name = it }, modifier = Modifier.fillMaxWidth())
         },
         confirmButton = {
             TextButton(onClick = { onSave(name) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.action_save)) }
@@ -353,9 +358,9 @@ private fun EditBookmarkDialog(bookmark: FolderBookmark, onDismiss: () -> Unit, 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.bookmark_edit)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = url, onValueChange = { url = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Column(verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
+                DeeperTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth())
+                DeeperTextField(value = url, onValueChange = { url = it }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
@@ -384,14 +389,14 @@ private fun FolderPickerDialog(
                     Text(
                         stringResource(R.string.folder_root),
                         style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.fillMaxWidth().clickable { onPick(null) }.padding(vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { onPick(null) }.padding(vertical = DeeperTokens.Space12),
                     )
                 }
                 items(folders, key = { it.id }) { folder ->
                     Text(
                         folder.name,
                         style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.fillMaxWidth().clickable { onPick(folder.id) }.padding(vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { onPick(folder.id) }.padding(vertical = DeeperTokens.Space12),
                     )
                 }
             }

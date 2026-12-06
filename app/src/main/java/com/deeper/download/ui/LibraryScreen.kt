@@ -23,7 +23,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
 import com.deeper.download.browser.FaviconStore
@@ -60,9 +59,7 @@ fun LibraryScreen(
 
     Surface(Modifier.fillMaxSize(), color = c.background, contentColor = c.textPrimary) {
         Column {
-            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back)) }
-                Text(stringResource(tab.label), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            DeeperHeader(title = stringResource(tab.label), onBack = onClose) {
                 if (tab != LibraryTab.READING) {
                     TextButton(onClick = if (tab == LibraryTab.BOOKMARKS) onManageBookmarks else onManageHistory) {
                         Text(stringResource(R.string.data_manage))
@@ -85,7 +82,13 @@ fun LibraryScreen(
                 placeholder = { Text(stringResource(R.string.search_hint)) },
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = c.surfaceVariant,
+                    unfocusedContainerColor = c.surfaceVariant,
+                    focusedBorderColor = c.primary,
+                    unfocusedBorderColor = c.border,
+                ),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = DeeperTokens.Space16, vertical = DeeperTokens.Space8),
             )
             when (tab) {
                 LibraryTab.BOOKMARKS -> {
@@ -140,7 +143,7 @@ fun LibraryScreen(
                                         },
                                         style = MaterialTheme.typography.titleSmall,
                                         color = c.primary,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        modifier = Modifier.padding(horizontal = DeeperTokens.Space16, vertical = DeeperTokens.Space8),
                                     )
                                 }
                                 items(group.entries) { e ->

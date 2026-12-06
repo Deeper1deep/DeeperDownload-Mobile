@@ -17,12 +17,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
 import com.deeper.download.core.ClearRange
@@ -70,7 +70,7 @@ fun HistoryManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (St
     val dateFormat = remember { SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = DeeperTokens.Space16)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.browser_history),
@@ -81,12 +81,14 @@ fun HistoryManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (St
                 if (history.isNotEmpty()) {
                     TextButton(onClick = { showClear = true }) { Text(stringResource(R.string.browser_clear_history)) }
                 }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close), tint = c.textSecondary)
+                }
             }
-            OutlinedTextField(
+            DeeperTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text(stringResource(R.string.search_hint)) },
-                singleLine = true,
+                label = stringResource(R.string.search_hint),
                 modifier = Modifier.fillMaxWidth(),
             )
             if (selected.isNotEmpty()) {
@@ -103,16 +105,16 @@ fun HistoryManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (St
                     ) { Text(stringResource(R.string.history_delete_selected), color = c.error) }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(DeeperTokens.Space8))
             if (groups.isEmpty()) {
                 Text(
                     stringResource(R.string.browser_history_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.textSecondary,
-                    modifier = Modifier.padding(vertical = 24.dp),
+                    modifier = Modifier.padding(vertical = DeeperTokens.Space24),
                 )
             } else {
-                LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space2)) {
                     groups.forEach { group ->
                         item(key = "day-${group.dayIndex}") {
                             Text(
@@ -123,7 +125,7 @@ fun HistoryManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (St
                                 },
                                 style = MaterialTheme.typography.titleSmall,
                                 color = c.primary,
-                                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                                modifier = Modifier.padding(top = DeeperTokens.Space12, bottom = DeeperTokens.Space2),
                             )
                         }
                         items(group.entries, key = { it.url + it.visitedAt }) { entry ->
@@ -140,7 +142,7 @@ fun HistoryManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (St
                                         },
                                         onLongClick = { selected = selected + entry.url },
                                     )
-                                    .padding(vertical = 6.dp),
+                                    .padding(vertical = DeeperTokens.Space6),
                             ) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     if (isSelected) {
@@ -167,7 +169,7 @@ fun HistoryManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (St
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DeeperTokens.Space16))
         }
     }
 
@@ -196,7 +198,7 @@ private fun ClearRangeDialog(onDismiss: () -> Unit, onClear: (ClearRange) -> Uni
             Column {
                 labels.forEach { (range, label) ->
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        Modifier.fillMaxWidth().padding(vertical = DeeperTokens.Space2),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = chosen == range, onClick = { chosen = range })
