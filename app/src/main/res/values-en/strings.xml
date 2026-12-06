@@ -124,6 +124,7 @@
     <string name="analysis_stream_only">This page only offers a stream (m3u8/mpd), which this version can’t save as a single file.</string>
     <string name="analysis_unavailable">This video can’t be downloaded without signing in. It may be age-restricted, private, paid or blocked in your country.</string>
     <string name="analysis_playlist">YouTube playlists aren’t supported yet. Paste a single video link instead.</string>
+    <string name="analysis_facebook">Facebook only gives a video address to a signed-in browser. Open the link in the Deeper browser, sign in if needed and press play. The download button will appear.</string>
     <string name="cat_video">Video</string>
     <string name="cat_audio">Audio</string>
     <string name="cat_document">Document</string>
