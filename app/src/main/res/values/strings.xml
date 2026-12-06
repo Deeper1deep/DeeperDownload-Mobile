@@ -679,4 +679,27 @@
     <string name="protection_sw_on">طلبات عمّال الخدمة (service workers) مشمولة بالحماية.</string>
     <string name="protection_sw_off">إصدار WebView هذا لا يسمح بفلترة طلبات عمّال الخدمة، لذلك هي غير مشمولة.</string>
     <string name="protection_rules_loaded" formatted="true">القواعد المستخدمة: %1$d للشبكة، %2$d لإخفاء عناصر الصفحة. غير مدعومة وتم تخطيها: %3$d.</string>
+    <string name="perm_camera">الكاميرا</string>
+    <string name="perm_microphone">الميكروفون</string>
+    <string name="perm_location">الموقع</string>
+    <string name="perm_prompt_title">%1$s يطلب إذنًا</string>
+    <string name="perm_prompt_body">السماح للموقع باستخدام %1$s؟</string>
+    <string name="perm_remember">تذكّر قراري لهذا الموقع</string>
+    <string name="perm_private_once">التصفح الخاص: القرار لهذه الزيارة فقط.</string>
+    <string name="perm_allow">سماح</string>
+    <string name="perm_deny">رفض</string>
+    <string name="perm_manager_title">أذونات المواقع</string>
+    <string name="perm_manager_note">القرارات المحفوظة للكاميرا والميكروفون والموقع. المواقع بدون قرار محفوظ تسألك في كل مرة.</string>
+    <string name="perm_manager_empty">لا توجد قرارات محفوظة.</string>
+    <string name="perm_clear_site">مسح الموقع</string>
+    <string name="perm_state_allowed">مسموح</string>
+    <string name="perm_state_blocked">مرفوض</string>
+    <string name="perm_revoke">إلغاء</string>
+    <string name="perm_clear_all">مسح كل أذونات المواقع</string>
+    <string name="menu_site_permissions">أذونات المواقع</string>
+    <string name="media_via_player">من المشغّل</string>
+    <string name="media_via_request">من طلب الشبكة</string>
+    <string name="media_via_log">من سجل الصفحة</string>
+    <string name="media_via_link">من رابط</string>
+    <string name="media_via_meta">من بيانات الصفحة</string>
 </resources>

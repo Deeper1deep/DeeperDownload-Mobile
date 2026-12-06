@@ -143,7 +143,9 @@ import com.deeper.download.core.SheetRouting
 import com.deeper.download.browser.BrowserController
 import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.ListStatus
+import com.deeper.download.browser.MediaDisplay
 import com.deeper.download.browser.MediaKind
+import com.deeper.download.browser.MediaSource
 import com.deeper.download.browser.UrlInput
 import com.deeper.download.core.FailReason
 import com.deeper.download.core.MediaTab
@@ -190,6 +192,7 @@ fun BrowserScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     var showMedia by rememberSaveable { mutableStateOf(false) }
     var showProtection by rememberSaveable { mutableStateOf(false) }
+    var showSitePermissions by rememberSaveable { mutableStateOf(false) }
     var library by rememberSaveable { mutableStateOf<LibraryTab?>(null) }
     var showHistoryManager by rememberSaveable { mutableStateOf(false) }
     var showBookmarksManager by rememberSaveable { mutableStateOf(false) }
@@ -438,6 +441,7 @@ fun BrowserScreen(
                 toggleDesktop = { vm.toggleDesktopMode() },
                 toggleAdBlock = { vm.protection.setEnabled(it) },
                 protection = { showProtection = true },
+                sitePermissions = { showSitePermissions = true },
                 settings = onOpenSettings,
                 exit = { showExit = true },
             ),
@@ -466,6 +470,10 @@ fun BrowserScreen(
                 onAdded()
             },
         )
+    }
+    PageInteractionHost(controller)
+    if (showSitePermissions) {
+        SitePermissionsSheet(onDismiss = { showSitePermissions = false })
     }
     if (showProtection) {
         ProtectionSheet(vm = vm, onDismiss = { showProtection = false })
@@ -817,9 +825,27 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
                 val container = extensionOf(media.url)
                 if (container.isNotEmpty()) parts += container.uppercase()
                 if (media.height > 0) parts += "${media.height}p"
+                val mimeShown = media.mime?.substringBefore(';')?.trim().orEmpty()
+                if (mimeShown.isNotEmpty() && !mimeShown.equals("application/octet-stream", true)) parts += mimeShown
+                if (info !is MediaInfo.Stream && media.durationSeconds > 0) parts += Format.eta(media.durationSeconds.toLong())
                 if (info is MediaInfo.File && info.candidate.sizeBytes > 0) parts += Format.bytes(info.candidate.sizeBytes)
                 if (info is MediaInfo.Stream && info.durationSeconds > 0) parts += Format.eta(info.durationSeconds.toLong())
                 Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textSecondary)
+                val via = stringResource(
+                    when (media.source) {
+                        MediaSource.PLAYER -> R.string.media_via_player
+                        MediaSource.REQUEST -> R.string.media_via_request
+                        MediaSource.PERFORMANCE -> R.string.media_via_log
+                        MediaSource.LINK -> R.string.media_via_link
+                        MediaSource.META -> R.string.media_via_meta
+                    },
+                )
+                val site = UrlInput.hostOf(media.url).orEmpty()
+                Text(
+                    listOf(site, via, MediaDisplay.format(media.url, media.kind, media.mime)).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text(MediaDisplay.safeUrl(media.url), style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             when (info) {
                 null, MediaInfo.Loading -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = c.primary)

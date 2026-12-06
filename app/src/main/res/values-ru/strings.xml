@@ -678,4 +678,27 @@
     <string name="protection_sw_on">Запросы service worker защищены.</string>
     <string name="protection_sw_off">Эта версия WebView не умеет фильтровать запросы service worker, поэтому они не защищены.</string>
     <string name="protection_rules_loaded" formatted="true">Используется правил: %1$d сетевых, %2$d скрытия элементов. Не поддерживается и пропущено: %3$d.</string>
+    <string name="perm_camera">Camera</string>
+    <string name="perm_microphone">Microphone</string>
+    <string name="perm_location">Location</string>
+    <string name="perm_prompt_title">%1$s is asking for permission</string>
+    <string name="perm_prompt_body">Let this site use your %1$s?</string>
+    <string name="perm_remember">Remember my choice for this site</string>
+    <string name="perm_private_once">Private browsing: this choice is for this visit only.</string>
+    <string name="perm_allow">Allow</string>
+    <string name="perm_deny">Deny</string>
+    <string name="perm_manager_title">Site permissions</string>
+    <string name="perm_manager_note">Saved choices for camera, microphone and location. Sites with no saved choice ask you each time.</string>
+    <string name="perm_manager_empty">No saved choices.</string>
+    <string name="perm_clear_site">Clear site</string>
+    <string name="perm_state_allowed">Allowed</string>
+    <string name="perm_state_blocked">Blocked</string>
+    <string name="perm_revoke">Revoke</string>
+    <string name="perm_clear_all">Clear all site permissions</string>
+    <string name="menu_site_permissions">Site permissions</string>
+    <string name="media_via_player">found in player</string>
+    <string name="media_via_request">network request</string>
+    <string name="media_via_log">page network log</string>
+    <string name="media_via_link">page link</string>
+    <string name="media_via_meta">page metadata</string>
 </resources>

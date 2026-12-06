@@ -85,6 +85,9 @@ class BrowserController(
 
     private val collector = MediaCollector()
 
+    /** File picker, camera, microphone and location questions of this tab. */
+    val interactions = PageInteractions(context, profileName != null)
+
     /**
      * The headers the page itself sent with each captured media request (Referer, Origin,
      * User-Agent). Many CDNs answer 403 to a playlist or file unless these match what the
@@ -183,7 +186,7 @@ class BrowserController(
             javaScriptCanOpenWindowsAutomatically = true
             mediaPlaybackRequiresUserGesture = true
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            setGeolocationEnabled(false)
+            setGeolocationEnabled(true) // only answers after the user allows it, see PageInteractions
             builtInZoomControls = true
             displayZoomControls = false
             useWideViewPort = true
@@ -379,6 +382,7 @@ class BrowserController(
         main.removeCallbacksAndMessages(null)
         protection.removePolicyListener(policyListener)
         if (rendererGone || released) return // already destroyed
+        interactions.release()
         webView.stopLoading()
         webView.destroy()
     }
@@ -402,6 +406,7 @@ class BrowserController(
         }
         main.removeCallbacksAndMessages(null)
         exitFullscreen()
+        interactions.release()
         val dead = webView
         (dead.parent as? ViewGroup)?.removeView(dead)
         dead.stopLoading()
@@ -488,7 +493,11 @@ class BrowserController(
         // offer carrying the real page title refreshes a bare-host label.
         ensureYouTubeEntry()
         view.evaluateJavascript(PageScan.SCRIPT) { raw ->
-            val found = PageScan.parse(raw)
+            // Items seen only in the page's network log still obey the blocker: a blocked ad host is never offered.
+            val found = PageScan.parse(raw).filter { m ->
+                m.source != "perf" || !protection.isActiveFor(pageHost) ||
+                    protection.engine.check(m.url, pageHost, ResourceType.MEDIA) == null
+            }
             if (found.isNotEmpty() && collector.addPage(found, title.ifBlank { null })) refreshMedia()
         }
     }
@@ -697,6 +706,7 @@ class BrowserController(
         collector.clear()
         media = emptyList()
         rendererGone = true
+        interactions.release()
         (dead.parent as? ViewGroup)?.removeView(dead)
         runCatching { dead.destroy() }
     }
@@ -746,6 +756,21 @@ class BrowserController(
             // row and the filename carry the title, not the host.
             offerYouTubeMedia(view.url ?: url)
         }
+
+        override fun onShowFileChooser(
+            webView: WebView,
+            filePathCallback: android.webkit.ValueCallback<Array<Uri>>,
+            fileChooserParams: FileChooserParams?,
+        ): Boolean = interactions.onShowFileChooser(filePathCallback, fileChooserParams)
+
+        override fun onPermissionRequest(request: android.webkit.PermissionRequest) = interactions.onPermissionRequest(request)
+
+        override fun onPermissionRequestCanceled(request: android.webkit.PermissionRequest) = interactions.onPermissionRequestCanceled(request)
+
+        override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: android.webkit.GeolocationPermissions.Callback) =
+            interactions.onGeolocationPrompt(origin, callback)
+
+        override fun onGeolocationPermissionsHidePrompt() = interactions.onGeolocationHide()
 
         override fun onShowCustomView(view: View, callback: CustomViewCallback) {
             customViewCallback?.onCustomViewHidden()
