@@ -11,10 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -137,13 +142,20 @@ fun HistoryManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (St
                                     )
                                     .padding(vertical = 6.dp),
                             ) {
-                                Text(
-                                    (if (isSelected) "✓ " else "") + entry.title,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = if (isSelected) c.primary else c.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    if (isSelected) {
+                                        Icon(Icons.Rounded.Check, contentDescription = null, tint = c.primary, modifier = Modifier.size(DeeperTokens.IconMedium))
+                                        Spacer(Modifier.width(DeeperTokens.Space4))
+                                    }
+                                    Text(
+                                        entry.title,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = if (isSelected) c.primary else c.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                                 Text(entry.url, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     DateUtils.getRelativeTimeSpanString(entry.visitedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),

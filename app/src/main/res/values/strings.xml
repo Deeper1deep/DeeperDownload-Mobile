@@ -309,6 +309,7 @@
     <string name="tabs_new_incognito">تبويب تصفح خفي جديد</string>
     <string name="tabs_incognito">التصفح الخفي</string>
     <string name="tabs_close">إغلاق التبويب</string>
+    <string name="tabs_close_all">إغلاق كل التبويبات</string>
     <string name="browser_desktop_mode">وضع سطح المكتب</string>
     <string name="browser_find">بحث في الصفحة</string>
     <string name="browser_find_hint">بحث في الصفحة</string>

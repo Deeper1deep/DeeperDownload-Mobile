@@ -54,7 +54,7 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
             Spacer(Modifier.height(32.dp))
             DeeperLogo(64.dp)
             Spacer(Modifier.height(8.dp))
-            Text("Deeper", style = MaterialTheme.typography.headlineMedium, color = c.textPrimary)
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, color = c.textPrimary)
             Spacer(Modifier.height(20.dp))
             OutlinedTextField(
                 value = query,

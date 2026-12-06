@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.deeper.download.R
 
 private const val REPO_URL = "https://github.com/Deeper1deep/DeeperDownload-Mobile"
-private const val PRIVACY_URL = "https://github.com/Deeper1deep/DeeperDownload-Mobile/blob/phase-3-browser/docs/PRIVACY.md"
-private const val NOTICES_URL = "https://github.com/Deeper1deep/DeeperDownload-Mobile/blob/phase-3-browser/THIRD_PARTY_NOTICES.md"
+private const val PRIVACY_URL = "https://github.com/Deeper1deep/DeeperDownload-Mobile/blob/main/docs/PRIVACY.md"
+private const val NOTICES_URL = "https://github.com/Deeper1deep/DeeperDownload-Mobile/blob/main/THIRD_PARTY_NOTICES.md"
 private const val TELEGRAM_URL = "https://t.me/llil7y"
 
 /** The About sheet: what the app is, its license, and where its pages live. Opened from Settings. */
@@ -70,7 +70,7 @@ fun AboutSheet(onDismiss: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 DeeperLogo(44.dp)
                 Column(Modifier.padding(start = 12.dp)) {
-                    Text("Deeper Download", style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
                     Text(
                         stringResource(R.string.settings_version) + " " + version,
                         style = MaterialTheme.typography.bodySmall.merge(NumberStyle),

@@ -292,6 +292,7 @@
     <string name="tabs_new_incognito">Nueva pestaña de incógnito</string>
     <string name="tabs_incognito">Incógnito</string>
     <string name="tabs_close">Cerrar pestaña</string>
+    <string name="tabs_close_all">Cerrar todas las pestañas</string>
     <string name="browser_desktop_mode">Modo de escritorio</string>
     <string name="browser_find">Buscar en la página</string>
     <string name="browser_find_hint">Buscar en la página</string>

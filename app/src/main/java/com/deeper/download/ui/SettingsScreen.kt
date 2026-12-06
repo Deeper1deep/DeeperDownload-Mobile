@@ -343,7 +343,7 @@ fun SettingsScreen() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         DeeperLogo(40.dp)
                         Column(Modifier.padding(start = 12.dp)) {
-                            Text("Deeper Download", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+                            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
                             Text(stringResource(R.string.settings_version) + " " + version, style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textSecondary)
                         }
                     }

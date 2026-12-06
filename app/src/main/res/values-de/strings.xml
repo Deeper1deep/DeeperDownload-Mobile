@@ -292,6 +292,7 @@
     <string name="tabs_new_incognito">Neuer Inkognito-Tab</string>
     <string name="tabs_incognito">Inkognito</string>
     <string name="tabs_close">Tab schließen</string>
+    <string name="tabs_close_all">Alle Tabs schließen</string>
     <string name="browser_desktop_mode">Desktop-Modus</string>
     <string name="browser_find">Auf Seite suchen</string>
     <string name="browser_find_hint">Auf Seite suchen</string>

@@ -292,6 +292,7 @@
     <string name="tabs_new_incognito">Nova aba anônima</string>
     <string name="tabs_incognito">Anônimo</string>
     <string name="tabs_close">Fechar aba</string>
+    <string name="tabs_close_all">Fechar todas as abas</string>
     <string name="browser_desktop_mode">Modo desktop</string>
     <string name="browser_find">Localizar na página</string>
     <string name="browser_find_hint">Localizar na página</string>

@@ -292,6 +292,7 @@
     <string name="tabs_new_incognito">Новая вкладка инкогнито</string>
     <string name="tabs_incognito">Инкогнито</string>
     <string name="tabs_close">Закрыть вкладку</string>
+    <string name="tabs_close_all">Закрыть все вкладки</string>
     <string name="browser_desktop_mode">Режим рабочего стола</string>
     <string name="browser_find">Найти на странице</string>
     <string name="browser_find_hint">Найти на странице</string>

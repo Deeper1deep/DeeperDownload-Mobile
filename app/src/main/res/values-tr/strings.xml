@@ -292,6 +292,7 @@
     <string name="tabs_new_incognito">Yeni gizli sekme</string>
     <string name="tabs_incognito">Gizli</string>
     <string name="tabs_close">Sekmeyi kapat</string>
+    <string name="tabs_close_all">Tüm sekmeleri kapat</string>
     <string name="browser_desktop_mode">Masaüstü modu</string>
     <string name="browser_find">Sayfada bul</string>
     <string name="browser_find_hint">Sayfada bul</string>

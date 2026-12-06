@@ -292,6 +292,7 @@
     <string name="tabs_new_incognito">Nouvel onglet de navigation privée</string>
     <string name="tabs_incognito">Navigation privée</string>
     <string name="tabs_close">Fermer l\'onglet</string>
+    <string name="tabs_close_all">Fermer tous les onglets</string>
     <string name="browser_desktop_mode">Mode bureau</string>
     <string name="browser_find">Rechercher dans la page</string>
     <string name="browser_find_hint">Rechercher dans la page</string>

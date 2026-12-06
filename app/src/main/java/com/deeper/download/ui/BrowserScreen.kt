@@ -395,7 +395,7 @@ fun BrowserScreen(
                 )
             }
             if (showTabs) {
-                TabsScreen(vm = vm, onClose = { showTabs = false }, onNewPrivate = { openPrivateTab(vm, context); showTabs = false })
+                TabsScreen(vm = vm, onClose = { showTabs = false }, onNewPrivate = { if (!openPrivateTab(vm)) say(R.string.private_unsupported); showTabs = false })
             }
         }
     }
@@ -410,7 +410,7 @@ fun BrowserScreen(
             ),
             actions = BrowserMenuActions(
                 newTab = { vm.capturePreview(); vm.newTab() },
-                newPrivateTab = { vm.capturePreview(); openPrivateTab(vm, context) },
+                newPrivateTab = { vm.capturePreview(); if (!openPrivateTab(vm)) say(R.string.private_unsupported) },
                 bookmarks = { library = LibraryTab.BOOKMARKS },
                 readingList = { library = LibraryTab.READING },
                 history = { library = LibraryTab.HISTORY },
@@ -494,13 +494,11 @@ fun BrowserScreen(
 }
 
 /** The find-in-page bar: query, match count, previous/next, close. */
-/** Opens a private tab, or says why it cannot be done: private tabs need a WebView that can isolate their data. */
-private fun openPrivateTab(vm: BrowserViewModel, context: android.content.Context) {
-    if (!vm.privateSupported) {
-        android.widget.Toast.makeText(context, R.string.private_unsupported, android.widget.Toast.LENGTH_LONG).show()
-        return
-    }
+/** Opens a private tab. Returns false when private tabs are unsupported, so the caller can say why. */
+private fun openPrivateTab(vm: BrowserViewModel): Boolean {
+    if (!vm.privateSupported) return false
     vm.newTab(incognito = true)
+    return true
 }
 
 @Composable

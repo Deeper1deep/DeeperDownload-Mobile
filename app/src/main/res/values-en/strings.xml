@@ -308,6 +308,7 @@
     <string name="tabs_new_incognito">New incognito tab</string>
     <string name="tabs_incognito">Incognito</string>
     <string name="tabs_close">Close tab</string>
+    <string name="tabs_close_all">Close all tabs</string>
     <string name="browser_desktop_mode">Desktop mode</string>
     <string name="browser_find">Find in page</string>
     <string name="browser_find_hint">Find in page</string>

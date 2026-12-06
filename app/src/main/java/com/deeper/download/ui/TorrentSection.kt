@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,6 +57,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -271,20 +273,44 @@ private fun torrentMetaLine(item: TorrentItem, peersText: String?): String {
 @Composable
 fun TorrentRemoveDialog(item: TorrentItem, onDismiss: () -> Unit, onConfirm: (Boolean) -> Unit) {
     val completed = item.record.phase == TorrentPhase.COMPLETED
+    var deleteFiles by remember { mutableStateOf(false) }
+    // The confirm action: for a completed torrent the checkbox decides whether
+    // the exported files go too; for an unfinished one the argument stays
+    // false exactly as before (its partial files are deleted by the engine).
+    val confirmOnlyTask = completed && !deleteFiles
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.torrent_remove_title)) },
-        text = { Text(stringResource(if (completed) R.string.torrent_remove_body_done else R.string.torrent_remove_body_active)) },
-        confirmButton = {
-            Column(horizontalAlignment = Alignment.End) {
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(if (completed) R.string.torrent_remove_body_done else R.string.torrent_remove_body_active))
                 if (completed) {
-                    TextButton(onClick = { onConfirm(false) }) { Text(stringResource(R.string.torrent_remove_task_only)) }
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = MinTouch)
+                            .clickable(role = Role.Checkbox, onClick = { deleteFiles = !deleteFiles }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = deleteFiles, onCheckedChange = { deleteFiles = it })
+                        Text(
+                            stringResource(R.string.torrent_remove_with_files),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Deeper.colors.textPrimary,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
                 }
-                TextButton(onClick = { onConfirm(completed) }) {
-                    Text(stringResource(R.string.torrent_remove_with_files), color = Deeper.colors.error)
-                }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.delete_keep)) }
             }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(if (completed) deleteFiles else false) }) {
+                Text(
+                    stringResource(if (confirmOnlyTask) R.string.torrent_remove_task_only else R.string.torrent_remove_with_files),
+                    color = if (confirmOnlyTask) Deeper.colors.textPrimary else Deeper.colors.error,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.delete_keep)) }
         },
     )
 }
