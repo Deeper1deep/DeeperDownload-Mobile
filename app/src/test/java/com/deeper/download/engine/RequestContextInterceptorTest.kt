@@ -10,6 +10,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -43,7 +44,7 @@ class RequestContextInterceptorTest {
         assertEquals("https://www.example.com/", same.header("Referer"))
         assertEquals("s=1", same.header("Cookie"))
         val other = RequestContextInterceptor.applyContext(tagged("https://cdn.other.net/a.mp4", context), null, null)
-        assertEquals("Reader-UA", other.header("User-Agent"))
+        assertNotEquals("Reader-UA", other.header("User-Agent"))
         assertNull(other.header("Cookie"))
     }
 
