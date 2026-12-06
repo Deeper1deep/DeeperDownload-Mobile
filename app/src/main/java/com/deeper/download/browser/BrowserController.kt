@@ -130,6 +130,21 @@ class BrowserController(
     /** Called when the current page's title arrives or changes. */
     var onTitleChanged: (() -> Unit)? = null
 
+    /**
+     * Called when the page asks for a new window (`target="_blank"`, `window.open`):
+     * the owner opens a real browser tab for the address and returns true. Returning
+     * false (or no callback) loads the address in this tab, the old behaviour.
+     */
+    var onNewWindowRequest: ((String) -> Boolean)? = null
+
+    /**
+     * True after [releaseWebView]: the WebView is destroyed and the tab shows
+     * nothing until [ensureWebView] recreates it. The tab record (address,
+     * title, modes) is untouched, so a released tab looks normal in the switcher.
+     */
+    var released by mutableStateOf(false)
+        private set
+
     /** Per-tab modes, kept so a WebView rebuilt after a renderer crash comes back configured the same way. */
     private var desktopMode = false
     private var textZoomPercent = 100
@@ -309,9 +324,54 @@ class BrowserController(
     fun destroy() {
         // No delayed page scan may run against a destroyed WebView.
         main.removeCallbacksAndMessages(null)
-        if (rendererGone) return // already destroyed
+        if (rendererGone || released) return // already destroyed
         webView.stopLoading()
         webView.destroy()
+    }
+
+    /**
+     * Releases this tab's WebView under memory pressure. The page's state
+     * (history, scroll position, form data) is saved to [store] under [key]
+     * first, so [ensureWebView] brings the tab back where it was. Normal tabs
+     * only save state; a private tab's state never leaves its profile, so it
+     * is simply reloaded on return. Refused while the page is loading or in
+     * fullscreen, after a renderer crash (already handled), and for the
+     * visible tab (the caller checks).
+     */
+    fun releaseWebView(store: TabStateStore, key: String) {
+        if (released || rendererGone) return
+        if (loading || customView != null) return
+        if (profileName == null && key.isNotEmpty() && url.startsWith("http")) {
+            val state = android.os.Bundle()
+            runCatching { webView.saveState(state) }
+            if (!state.isEmpty) store.save(key, state)
+        }
+        main.removeCallbacksAndMessages(null)
+        exitFullscreen()
+        val dead = webView
+        (dead.parent as? ViewGroup)?.removeView(dead)
+        dead.stopLoading()
+        dead.destroy()
+        released = true
+        loading = false
+        progress = 0f
+    }
+
+    /**
+     * Recreates the WebView after [releaseWebView]: the saved state when there
+     * is one (the page comes back with its scroll position, usually from
+     * cache), the last address as a plain load otherwise.
+     */
+    fun ensureWebView(store: TabStateStore, key: String) {
+        if (!released) return
+        webView = createWebView()
+        released = false
+        failed = false
+        val restored = profileName == null && key.isNotEmpty() &&
+            store.load(key)?.let { state ->
+                runCatching { webView.restoreState(state) }.isSuccess
+            } == true
+        if (!restored && url.startsWith("http")) webView.loadUrl(url)
     }
 
     // ---- Media and cosmetic helpers ----
@@ -670,7 +730,11 @@ class BrowserController(
             } else if (protection.isActiveFor(pageHost) && protection.engine.check(link, pageHost, ResourceType.DOCUMENT) != null) {
                 protection.recordPopup()
             } else {
-                webView.loadUrl(link)
+                // A new window becomes a real tab (foreground or background, the
+                // owner decides). When no tab can be opened — the tab limit — the
+                // address loads in this tab, as before.
+                val opened = onNewWindowRequest?.invoke(link) == true
+                if (!opened) webView.loadUrl(link)
             }
         }
     }

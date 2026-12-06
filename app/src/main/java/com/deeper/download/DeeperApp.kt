@@ -59,6 +59,14 @@ class DeeperApp : Application() {
     /** True while any screen of the app is visible; the floating bubble only shows when it is false. */
     val inForeground = kotlinx.coroutines.flow.MutableStateFlow(false)
 
+    /** Set by the browser view model: releases background tab WebViews on system memory pressure. */
+    @Volatile var tabMemoryHandler: ((Int) -> Unit)? = null
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        tabMemoryHandler?.invoke(level)
+    }
+
     /** After an app update, drop the web view cache once so pages never show stale content (for example old ad rules). */
     private fun clearBrowserCacheAfterUpdate() {
         runCatching {

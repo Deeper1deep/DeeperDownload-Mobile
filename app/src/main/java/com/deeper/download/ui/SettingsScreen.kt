@@ -357,6 +357,10 @@ fun SettingsScreen() {
                         repo.update { it.copy(browserMode = v) }
                     }
                 }
+                PrivacySwitch(
+                    stringResource(R.string.settings_tabs_background),
+                    settings.openTabsInBackground,
+                ) { v -> repo.update { it.copy(openTabsInBackground = v) } }
                 PrivacyRow(stringResource(R.string.engine_title)) { showEngine = true }
             }
 

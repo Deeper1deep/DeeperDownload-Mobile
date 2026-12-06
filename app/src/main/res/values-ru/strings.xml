@@ -651,4 +651,5 @@
     <string name="player_aspect">Размер картинки</string>
     <string name="player_rotate">Повернуть экран</string>
     <string name="player_error">Не удалось воспроизвести файл</string>
+    <string name="settings_tabs_background">Открывать новые вкладки в фоне</string>
 </resources>

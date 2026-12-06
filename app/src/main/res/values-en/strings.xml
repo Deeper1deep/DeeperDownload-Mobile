@@ -651,4 +651,5 @@
     <string name="player_aspect">Picture size</string>
     <string name="player_rotate">Rotate screen</string>
     <string name="player_error">This file could not be played</string>
+    <string name="settings_tabs_background">Open new tabs in the background</string>
 </resources>

@@ -113,10 +113,11 @@ class BrowserStore(private val file: File) {
         root.put("bookmarks", bookmarkArray)
         val tabsArray = JSONArray()
         tabs.forEach {
-            tabsArray.put(
-                JSONObject().put("url", it.url).put("title", it.title)
-                    .put("desktop", it.desktop).put("textZoom", it.textZoom),
-            )
+            val o = JSONObject().put("url", it.url).put("title", it.title)
+                .put("desktop", it.desktop).put("textZoom", it.textZoom)
+            if (it.pinned) o.put("pinned", true)
+            if (it.stateKey.isNotEmpty()) o.put("stateKey", it.stateKey)
+            tabsArray.put(o)
         }
         root.put("tabs", tabsArray)
         root.put("activeTab", activeTab)
@@ -197,6 +198,8 @@ class BrowserStore(private val file: File) {
                     title = o.optString("title"),
                     desktop = o.optBoolean("desktop"),
                     textZoom = o.optInt("textZoom", 100),
+                    pinned = o.optBoolean("pinned"),
+                    stateKey = o.optString("stateKey"),
                 )
             }.getOrNull()
         }

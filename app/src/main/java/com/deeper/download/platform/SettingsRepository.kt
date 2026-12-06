@@ -53,6 +53,8 @@ data class AppSettings(
      * flag is not stored or used: the engine applies the app-wide [wifiOnly] setting instead.
      */
     val schedule: DownloadSchedule? = null,
+    /** New tabs opened by pages (target=_blank / window.open) load in the background instead of taking focus. */
+    val openTabsInBackground: Boolean = false,
 )
 
 /** Small key-value store for user choices. Nothing here ever leaves the device. */
@@ -84,6 +86,7 @@ class SettingsRepository(context: Context) {
         lastUpdateCheckMillis = prefs.getLong(K_LAST_UPDATE_CHECK, 0).coerceAtLeast(0),
         dismissedUpdateVersionCode = prefs.getInt(K_DISMISSED_UPDATE_VERSION, 0).coerceAtLeast(0),
         schedule = readSchedule(),
+        openTabsInBackground = prefs.getBoolean(K_TABS_BACKGROUND, false),
     )
 
     private fun readSchedule(): DownloadSchedule? {
@@ -120,6 +123,7 @@ class SettingsRepository(context: Context) {
             .putInt(K_SCHEDULE_START, next.schedule?.startMinutesOfDay ?: -1)
             .putInt(K_SCHEDULE_END, next.schedule?.endMinutesOfDay ?: -1)
             .putInt(K_SCHEDULE_DAYS, scheduleDaysToMask(next.schedule?.days ?: ScheduleDay.entries.toSet()))
+            .putBoolean(K_TABS_BACKGROUND, next.openTabsInBackground)
             .apply()
         state.value = next
     }
@@ -151,5 +155,6 @@ class SettingsRepository(context: Context) {
         private const val K_SCHEDULE_START = "schedule_start"
         private const val K_SCHEDULE_END = "schedule_end"
         private const val K_SCHEDULE_DAYS = "schedule_days"
+        private const val K_TABS_BACKGROUND = "tabs_open_background"
     }
 }

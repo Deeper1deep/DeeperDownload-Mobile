@@ -651,4 +651,5 @@
     <string name="player_aspect">Taille de l’image</string>
     <string name="player_rotate">Pivoter l’écran</string>
     <string name="player_error">Impossible de lire ce fichier</string>
+    <string name="settings_tabs_background">Ouvrir les nouveaux onglets en arrière-plan</string>
 </resources>

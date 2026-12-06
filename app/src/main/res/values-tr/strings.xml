@@ -651,4 +651,5 @@
     <string name="player_aspect">Görüntü boyutu</string>
     <string name="player_rotate">Ekranı döndür</string>
     <string name="player_error">Bu dosya oynatılamadı</string>
+    <string name="settings_tabs_background">Yeni sekmeleri arka planda aç</string>
 </resources>

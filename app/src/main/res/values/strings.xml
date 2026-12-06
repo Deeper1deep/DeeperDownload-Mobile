@@ -652,4 +652,5 @@
     <string name="player_aspect">حجم الصورة</string>
     <string name="player_rotate">تدوير الشاشة</string>
     <string name="player_error">تعذر تشغيل هذا الملف</string>
+    <string name="settings_tabs_background">فتح التبويبات الجديدة في الخلفية</string>
 </resources>
