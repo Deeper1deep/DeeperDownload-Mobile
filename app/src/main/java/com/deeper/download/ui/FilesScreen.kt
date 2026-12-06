@@ -2,11 +2,7 @@ package com.deeper.download.ui
 
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,9 +16,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Share
@@ -42,11 +36,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
 import com.deeper.download.core.FileCategory
@@ -104,28 +96,22 @@ fun FilesScreen(vm: DownloadsViewModel, onBack: () -> Unit) {
 
     Scaffold(containerColor = c.background, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { if (category != null) chosen = null else onBack() }) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = c.textPrimary)
-                }
-                Text(
-                    stringResource(if (category == null) R.string.files_title else categoryLabel(category)),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = c.textPrimary,
-                )
-            }
+            DeeperHeader(
+                title = stringResource(if (category == null) R.string.files_title else categoryLabel(category)),
+                onBack = { if (category != null) chosen = null else onBack() },
+            )
             if (category == null) {
                 Text(
                     stringResource(R.string.files_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = c.textSecondary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = DeeperTokens.Space20, vertical = DeeperTokens.Space4),
                 )
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(DeeperTokens.Space16),
+                    horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
+                    verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(FileCategory.entries.toList(), key = { it.name }) { cat ->
@@ -139,8 +125,8 @@ fun FilesScreen(vm: DownloadsViewModel, onBack: () -> Unit) {
                     EmptyState(stringResource(R.string.files_empty_title), stringResource(R.string.files_empty_body))
                 } else {
                     LazyColumn(
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(DeeperTokens.Space16),
+                        verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         items(list, key = { it.id }) { item ->
@@ -167,48 +153,50 @@ fun FilesScreen(vm: DownloadsViewModel, onBack: () -> Unit) {
 @Composable
 private fun CategoryCard(category: FileCategory, count: Int, bytes: Long, onClick: () -> Unit) {
     val c = Deeper.colors
-    val shape = MaterialTheme.shapes.large
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.surface)
-            .border(1.dp, c.border, shape)
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        FileTypeBadge(category)
-        Text(stringResource(categoryLabel(category)), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
-        Text(
-            if (count == 0) stringResource(R.string.files_none) else "$count · ${Format.bytes(bytes)}",
-            style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
-            color = c.textSecondary,
-        )
+    DeeperCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(DeeperTokens.Space16),
+            verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space8),
+        ) {
+            FileTypeBadge(category)
+            Text(stringResource(categoryLabel(category)), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+            Text(
+                if (count == 0) stringResource(R.string.files_none) else "$count · ${Format.bytes(bytes)}",
+                style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
+                color = c.textSecondary,
+            )
+        }
     }
 }
 
 @Composable
 private fun FileRow(item: DownloadItem, onOpen: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit) {
     val c = Deeper.colors
-    val shape = MaterialTheme.shapes.large
     val date = remember(item.createdAt) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.createdAt)) }
-    Row(
-        Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.border, shape).clickable(onClick = onOpen).padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FileTypeBadge(item.category)
-        Spacer(Modifier.size(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.fileName, style = MaterialTheme.typography.titleSmall, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(Format.bytes(item.totalBytes.coerceAtLeast(item.downloadedBytes)).takeIf { item.downloadedBytes > 0 || item.totalBytes > 0 }, date).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
-                color = c.textSecondary,
-            )
+    DeeperCard(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth()
+                .padding(
+                    start = DeeperTokens.Space12,
+                    top = DeeperTokens.Space8,
+                    bottom = DeeperTokens.Space8,
+                    end = DeeperTokens.Space4,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FileTypeBadge(item.category)
+            Spacer(Modifier.size(DeeperTokens.Space12))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space2)) {
+                Text(item.fileName, style = MaterialTheme.typography.titleSmall, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOfNotNull(Format.bytes(item.totalBytes.coerceAtLeast(item.downloadedBytes)).takeIf { item.downloadedBytes > 0 || item.totalBytes > 0 }, date).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
+                    color = c.textSecondary,
+                )
+            }
+            IconButton(onClick = onOpen) { Icon(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.action_open), tint = c.primary) }
+            IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, stringResource(R.string.action_share), tint = c.textSecondary) }
+            IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, stringResource(R.string.action_delete), tint = c.textSecondary) }
         }
-        IconButton(onClick = onOpen) { Icon(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.action_open), tint = c.primary) }
-        IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, stringResource(R.string.action_share), tint = c.textSecondary) }
-        IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, stringResource(R.string.action_delete), tint = c.textSecondary) }
     }
 }

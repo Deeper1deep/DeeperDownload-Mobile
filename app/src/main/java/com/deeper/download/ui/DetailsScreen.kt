@@ -11,15 +11,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Button
@@ -27,10 +26,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,11 +43,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
 import com.deeper.download.core.Format
@@ -117,12 +112,7 @@ fun DetailsScreen(
         containerColor = c.background,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), tint = c.textSecondary)
-                }
-                Text(stringResource(R.string.details_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
-            }
+            DeeperHeader(title = stringResource(R.string.details_title), onBack = onBack)
         },
     ) { padding ->
         Column(
@@ -130,38 +120,55 @@ fun DetailsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = DeeperTokens.Space16, vertical = DeeperTokens.Space8),
+            verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FileTypeBadge(item.category, 56.dp)
-                Spacer(Modifier.size(14.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FileTypeBadge(item.category)
+                Spacer(Modifier.size(DeeperTokens.Space12))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space4)) {
                     Text(item.fileName, style = MaterialTheme.typography.titleLarge, color = c.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(statusLabel(item.status)), style = MaterialTheme.typography.labelLarge, color = statusColor(item.status))
+                    DeeperStatusChip(
+                        text = stringResource(statusLabel(item.status)),
+                        tone = when (item.status) {
+                            DownloadStatus.COMPLETED -> DeeperStatusTone.Success
+                            DownloadStatus.FAILED -> DeeperStatusTone.Error
+                            DownloadStatus.WAITING_NETWORK -> DeeperStatusTone.Warning
+                            DownloadStatus.PAUSED, DownloadStatus.QUEUED -> DeeperStatusTone.Neutral
+                            else -> DeeperStatusTone.Info
+                        },
+                    )
                     holdReasonLabel(item.holdReason)?.let { res ->
-                        Text(stringResource(res), style = MaterialTheme.typography.bodySmall, color = c.warning)
+                        DeeperInfoBanner(text = stringResource(res), tone = DeeperStatusTone.Warning)
                     }
                 }
             }
             if (item.status == DownloadStatus.FAILED) {
-                Text(errorText(item.errorCode), style = MaterialTheme.typography.bodyMedium, color = c.error)
+                DeeperInfoBanner(text = errorText(item.errorCode), tone = DeeperStatusTone.Error)
             }
 
             Panel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(DeeperTokens.Space16), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12)) {
                     val pct = if (item.status == DownloadStatus.COMPLETED) 100 else (item.progress * 100).toInt()
-                    Text(
-                        if (item.totalBytes > 0 || item.status == DownloadStatus.COMPLETED) "$pct%" else "—",
-                        style = MaterialTheme.typography.headlineLarge.merge(NumberStyle),
-                        color = c.textPrimary,
-                    )
-                    LinearProgressIndicator(
-                        progress = { if (item.status == DownloadStatus.COMPLETED) 1f else item.progress },
-                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                        color = statusColor(item.status),
-                        trackColor = c.surfaceVariant,
-                        drawStopIndicator = {},
+                    // Unknown totals omit the percentage entirely instead of
+                    // showing a placeholder: the bar and the size line below
+                    // already say what is known.
+                    if (item.totalBytes > 0 || item.status == DownloadStatus.COMPLETED) {
+                        Text(
+                            "$pct%",
+                            style = MaterialTheme.typography.headlineLarge.merge(NumberStyle),
+                            color = c.textPrimary,
+                        )
+                    }
+                    DeeperProgressBar(
+                        progress = if (item.status == DownloadStatus.DOWNLOADING && item.totalBytes <= 0) {
+                            null
+                        } else if (item.status == DownloadStatus.COMPLETED) {
+                            1f
+                        } else {
+                            item.progress
+                        },
+                        height = DeeperTokens.Space8,
                     )
                     val sizeText = if (item.totalBytes > 0) {
                         "${Format.bytes(item.downloadedBytes)} / ${Format.bytes(item.totalBytes)}"
@@ -169,14 +176,14 @@ fun DetailsScreen(
                         Format.bytes(item.downloadedBytes) + " / " + stringResource(R.string.details_unknown_size)
                     }
                     Text(sizeText, style = MaterialTheme.typography.bodyMedium.merge(NumberStyle), color = c.textSecondary)
-                    Row(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space12)) {
                         val eta = Format.etaSeconds(item.downloadedBytes, item.totalBytes, item.speedBps)
-                        LabeledValue(stringResource(R.string.details_speed), if (item.isRunning) Format.speed(item.speedBps) else "—", Modifier.weight(1f))
-                        LabeledValue(
-                            stringResource(R.string.details_eta),
-                            if (item.status == DownloadStatus.DOWNLOADING && eta >= 0) Format.eta(eta) else "—",
-                            Modifier.weight(1f),
-                        )
+                        if (item.isRunning) {
+                            LabeledValue(stringResource(R.string.details_speed), Format.speed(item.speedBps), Modifier.weight(1f))
+                        }
+                        if (item.status == DownloadStatus.DOWNLOADING && eta >= 0) {
+                            LabeledValue(stringResource(R.string.details_eta), Format.eta(eta), Modifier.weight(1f))
+                        }
                         LabeledValue(
                             stringResource(R.string.details_connections),
                             stringResource(R.string.details_connections_value, item.activeConnections, item.connections),
@@ -188,15 +195,15 @@ fun DetailsScreen(
 
             if (item.status != DownloadStatus.COMPLETED) {
                 Panel(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.details_chart_title), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
-                        Sparkline(samples.toList(), height = 72.dp)
+                    Column(Modifier.padding(DeeperTokens.Space16), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
+                        SectionTitle(stringResource(R.string.details_chart_title))
+                        Sparkline(samples.toList(), height = DeeperTokens.Space40 + DeeperTokens.Space32)
                     }
                 }
             }
 
             Panel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.padding(DeeperTokens.Space16), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LabeledValue(stringResource(R.string.details_source), item.url, Modifier.weight(1f), numeric = false)
                         IconButton(onClick = {
@@ -222,9 +229,9 @@ fun DetailsScreen(
                         numeric = false,
                     )
                     if (item.status != DownloadStatus.COMPLETED) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(stringResource(R.string.details_speed_limit), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space6)) {
+                            SectionTitle(stringResource(R.string.details_speed_limit))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
                                 items(SettingsRepository.SPEED_LIMIT_OPTIONS, key = { it }) { limit ->
                                     FilterChip(
                                         selected = item.speedLimitBps == limit,
@@ -247,18 +254,18 @@ fun DetailsScreen(
             ActionRow(vm, item, snackbar, onDelete = { confirmDelete = true }, onRename = { showRename = true })
 
             Panel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.details_history), style = MaterialTheme.typography.titleSmall, color = c.textSecondary)
+                Column(Modifier.padding(DeeperTokens.Space16), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
+                    SectionTitle(stringResource(R.string.details_history))
                     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
                     item.events.asReversed().forEach { e ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
                             Text(fmt.format(Date(e.time)), style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textMuted)
                             Text(eventText(e), style = MaterialTheme.typography.bodySmall, color = c.textPrimary)
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(DeeperTokens.Space24))
         }
     }
 
@@ -318,12 +325,11 @@ private fun RenameDialog(currentName: String, onDismiss: () -> Unit, onConfirm: 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rename_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+            Column(verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
+                DeeperTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text(stringResource(R.string.add_file_name)) },
-                    singleLine = true,
+                    label = stringResource(R.string.add_file_name),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (ext.isNotEmpty()) {
@@ -352,14 +358,14 @@ private fun RenameDialog(currentName: String, onDismiss: () -> Unit, onConfirm: 
 private fun ActionRow(vm: DownloadsViewModel, item: DownloadItem, snackbar: SnackbarHostState, onDelete: () -> Unit, onRename: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
         when (item.status) {
             DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED, DownloadStatus.WAITING_NETWORK ->
-                Button(onClick = { vm.pause(listOf(item.id)) }, Modifier.weight(1f).height(48.dp)) { Text(stringResource(R.string.action_pause)) }
+                Button(onClick = { vm.pause(listOf(item.id)) }, Modifier.weight(1f).heightIn(min = MinTouch)) { Text(stringResource(R.string.action_pause)) }
             DownloadStatus.PAUSED ->
-                Button(onClick = { vm.resume(listOf(item.id)) }, Modifier.weight(1f).height(48.dp)) { Text(stringResource(R.string.action_resume)) }
+                Button(onClick = { vm.resume(listOf(item.id)) }, Modifier.weight(1f).heightIn(min = MinTouch)) { Text(stringResource(R.string.action_resume)) }
             DownloadStatus.FAILED ->
-                Button(onClick = { vm.retry(listOf(item.id)) }, Modifier.weight(1f).height(48.dp)) { Text(stringResource(R.string.action_retry)) }
+                Button(onClick = { vm.retry(listOf(item.id)) }, Modifier.weight(1f).heightIn(min = MinTouch)) { Text(stringResource(R.string.action_retry)) }
             DownloadStatus.COMPLETED -> {
                 Button(
                     onClick = {
@@ -376,7 +382,7 @@ private fun ActionRow(vm: DownloadsViewModel, item: DownloadItem, snackbar: Snac
                             }
                         }
                     },
-                    Modifier.weight(1f).height(48.dp),
+                    Modifier.weight(1f).heightIn(min = MinTouch),
                 ) { Text(stringResource(R.string.action_open)) }
                 OutlinedButton(
                     onClick = {
@@ -388,16 +394,16 @@ private fun ActionRow(vm: DownloadsViewModel, item: DownloadItem, snackbar: Snac
                             }
                         }
                     },
-                    Modifier.weight(1f).height(48.dp),
+                    Modifier.weight(1f).heightIn(min = MinTouch),
                 ) { Text(stringResource(R.string.action_share)) }
                 OutlinedButton(
                     onClick = onRename,
-                    Modifier.weight(1f).height(48.dp),
+                    Modifier.weight(1f).heightIn(min = MinTouch),
                 ) { Text(stringResource(R.string.folder_rename)) }
             }
             DownloadStatus.SAVING -> Unit
         }
-        OutlinedButton(onClick = onDelete, Modifier.height(48.dp)) {
+        OutlinedButton(onClick = onDelete, Modifier.heightIn(min = MinTouch)) {
             Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = Deeper.colors.error)
         }
     }
