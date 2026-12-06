@@ -24,11 +24,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
@@ -43,15 +50,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -260,14 +263,34 @@ fun DownloadsScreen(
                 title = stringResource(R.string.empty_title),
                 body = stringResource(R.string.empty_body),
             ) {
-                androidx.compose.material3.Button(onClick = onAddLink) { Text(stringResource(R.string.action_add_link)) }
+                PrimaryButton(stringResource(R.string.action_add_link), onClick = onAddLink, icon = Icons.Rounded.Add)
             }
         } else {
+            val card: @Composable (DownloadItem) -> Unit = { item ->
+                DownloadCard(
+                    item = item,
+                    selected = item.id in selection,
+                    selectionMode = selection.isNotEmpty(),
+                    onClick = { if (selection.isNotEmpty()) vm.toggleSelected(item.id) else onOpenDetails(item.id) },
+                    onLongClick = { vm.toggleSelected(item.id) },
+                    onPause = { vm.pause(listOf(item.id)) },
+                    onResume = { vm.resume(listOf(item.id)) },
+                    onRetry = { vm.retry(listOf(item.id)) },
+                    onOpen = { open(item) },
+                    onShare = { share(item) },
+                    onDetails = { onOpenDetails(item.id) },
+                    onDelete = { confirmDelete = setOf(item.id) },
+                    onCopyLink = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(item.url))
+                        say(context.getString(R.string.snack_link_copied))
+                    },
+                )
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.xs, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 item(key = "summary") { SummaryCard(all, history) }
                 item(key = "filters") {
@@ -314,51 +337,13 @@ fun DownloadsScreen(
                     }
                 }
                 if (filter != DownloadFilter.TORRENTS && groupMode == GroupMode.NONE) {
-                    items(organized.firstOrNull()?.items.orEmpty(), key = { it.id }) { item ->
-                        DownloadCard(
-                            item = item,
-                            selected = item.id in selection,
-                            selectionMode = selection.isNotEmpty(),
-                            onClick = { if (selection.isNotEmpty()) vm.toggleSelected(item.id) else onOpenDetails(item.id) },
-                            onLongClick = { vm.toggleSelected(item.id) },
-                            onPause = { vm.pause(listOf(item.id)) },
-                            onResume = { vm.resume(listOf(item.id)) },
-                            onRetry = { vm.retry(listOf(item.id)) },
-                            onOpen = { open(item) },
-                            onShare = { share(item) },
-                            onDetails = { onOpenDetails(item.id) },
-                            onDelete = { confirmDelete = setOf(item.id) },
-                            onCopyLink = {
-                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(item.url))
-                                say(context.getString(R.string.snack_link_copied))
-                            },
-                        )
-                    }
+                    items(organized.firstOrNull()?.items.orEmpty(), key = { it.id }) { item -> card(item) }
                 } else if (filter != DownloadFilter.TORRENTS) {
                     organized.forEach { section ->
                         item(key = "section-" + (section.statusGroup?.name ?: section.category?.name ?: "")) {
                             SectionHeader(section)
                         }
-                        items(section.items, key = { it.id }) { item ->
-                            DownloadCard(
-                                item = item,
-                                selected = item.id in selection,
-                                selectionMode = selection.isNotEmpty(),
-                                onClick = { if (selection.isNotEmpty()) vm.toggleSelected(item.id) else onOpenDetails(item.id) },
-                                onLongClick = { vm.toggleSelected(item.id) },
-                                onPause = { vm.pause(listOf(item.id)) },
-                                onResume = { vm.resume(listOf(item.id)) },
-                                onRetry = { vm.retry(listOf(item.id)) },
-                                onOpen = { open(item) },
-                                onShare = { share(item) },
-                                onDetails = { onOpenDetails(item.id) },
-                                onDelete = { confirmDelete = setOf(item.id) },
-                                onCopyLink = {
-                                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(item.url))
-                                    say(context.getString(R.string.snack_link_copied))
-                                },
-                            )
-                        }
+                        items(section.items, key = { it.id }) { item -> card(item) }
                     }
                 }
             }
@@ -405,12 +390,7 @@ private fun TopHeader(
 ) {
     var menu by remember { mutableStateOf(false) }
     val c = Deeper.colors
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            DeeperLogo(32.dp)
-            Spacer(Modifier.size(10.dp))
-            Text("Deeper", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
-            Spacer(Modifier.weight(1f))
+    AppHeader(stringResource(R.string.nav_downloads)) {
             IconButton(onClick = onSearch) {
                 Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.action_search), tint = c.textSecondary)
             }
@@ -446,13 +426,6 @@ private fun TopHeader(
                     )
                 }
             }
-        }
-        Text(
-            stringResource(R.string.nav_downloads),
-            style = MaterialTheme.typography.headlineLarge,
-            color = c.textPrimary,
-            modifier = Modifier.padding(top = 4.dp, end = 8.dp),
-        )
     }
 }
 
@@ -470,7 +443,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> U
             onValueChange = onQuery,
             singleLine = true,
             placeholder = { Text(stringResource(R.string.search_hint)) },
-            shape = RoundedCornerShape(14.dp),
+            shape = MaterialTheme.shapes.medium,
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = c.surfaceVariant,
                 unfocusedContainerColor = c.surfaceVariant,
@@ -496,7 +469,7 @@ private fun SelectionBar(
     val c = Deeper.colors
     var exportMenu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().background(c.primaryContainer).padding(horizontal = Spacing.sm, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onClear) {
@@ -546,30 +519,36 @@ private fun SummaryCard(items: List<DownloadItem>, history: List<Long>) {
     val active = items.count { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.SAVING }
     val queued = items.count { it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.WAITING_NETWORK }
     val completed = items.count { it.status == DownloadStatus.COMPLETED }
-    Panel(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.summary_current_speed), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
-            Text(
-                Format.speed(speed),
-                style = MaterialTheme.typography.headlineMedium.merge(NumberStyle),
-                color = c.textPrimary,
-            )
+    val failed = items.count { it.status == DownloadStatus.FAILED }
+    val totalBytes = items.sumOf { if (it.status == DownloadStatus.COMPLETED) it.totalBytes.coerceAtLeast(it.downloadedBytes) else it.downloadedBytes }
+    DeeperCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.summary_current_speed), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
+                    Text(
+                        Format.speed(speed),
+                        style = MaterialTheme.typography.headlineMedium.merge(NumberStyle),
+                        color = c.textPrimary,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.summary_total_downloaded), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
+                    Text(
+                        Format.bytes(totalBytes),
+                        style = MaterialTheme.typography.titleMedium.merge(NumberStyle),
+                        color = c.textPrimary,
+                    )
+                }
+            }
             Sparkline(history)
             Row(Modifier.fillMaxWidth()) {
-                Counter(active, stringResource(R.string.summary_active), Modifier.weight(1f))
-                Counter(queued, stringResource(R.string.summary_queued), Modifier.weight(1f))
-                Counter(completed, stringResource(R.string.summary_completed), Modifier.weight(1f))
+                SummaryCounter(active, stringResource(R.string.summary_active), Icons.Rounded.Download, c.primary, Modifier.weight(1f))
+                SummaryCounter(queued, stringResource(R.string.summary_queued), Icons.Rounded.Schedule, c.warning, Modifier.weight(1f))
+                SummaryCounter(completed, stringResource(R.string.summary_completed), Icons.Rounded.CheckCircle, c.success, Modifier.weight(1f))
+                SummaryCounter(failed, stringResource(R.string.summary_failed), Icons.Rounded.ErrorOutline, c.error, Modifier.weight(1f))
             }
         }
-    }
-}
-
-@Composable
-private fun Counter(value: Int, label: String, modifier: Modifier) {
-    val c = Deeper.colors
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value.toString(), style = MaterialTheme.typography.titleLarge.merge(NumberStyle), color = c.textPrimary)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
     }
 }
 
@@ -580,6 +559,7 @@ private fun FilterRow(selected: DownloadFilter, onSelect: (DownloadFilter) -> Un
         DownloadFilter.ALL to R.string.filter_all,
         DownloadFilter.ACTIVE to R.string.filter_active,
         DownloadFilter.COMPLETED to R.string.filter_completed,
+        DownloadFilter.FAILED to R.string.filter_failed,
         DownloadFilter.VIDEOS to R.string.filter_videos,
         DownloadFilter.TORRENTS to R.string.filter_torrents,
     )
@@ -589,17 +569,12 @@ private fun FilterRow(selected: DownloadFilter, onSelect: (DownloadFilter) -> Un
                 selected = selected == filter,
                 onClick = { onSelect(filter) },
                 label = { Text(stringResource(label)) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = c.primaryContainer,
-                    selectedLabelColor = c.onPrimaryContainer,
-                    labelColor = c.textSecondary,
-                ),
+                colors = deeperChipColors(),
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ViewOptionsSheet(
     groupMode: GroupMode,
@@ -609,17 +584,13 @@ private fun ViewOptionsSheet(
     onDismiss: () -> Unit,
 ) {
     val c = Deeper.colors
-    val sheetState = rememberModalBottomSheetState()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
-            Text(
-                stringResource(R.string.view_options_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = c.textPrimary,
-            )
-            Spacer(Modifier.height(12.dp))
-            ViewRow(groupMode, sortMode, onGroup, onSort)
-        }
+    DeeperSheet(onDismiss = onDismiss) {
+        Text(
+            stringResource(R.string.view_options_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = c.textPrimary,
+        )
+        ViewRow(groupMode, sortMode, onGroup, onSort)
     }
 }
 
@@ -663,11 +634,7 @@ private fun <T> ChipLine(label: String, options: List<Pair<T, Int>>, selected: T
                     selected = value == selected,
                     onClick = { onSelect(value) },
                     label = { Text(stringResource(labelRes)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = c.primaryContainer,
-                        selectedLabelColor = c.onPrimaryContainer,
-                        labelColor = c.textSecondary,
-                    ),
+                    colors = deeperChipColors(),
                 )
             }
         }
@@ -725,17 +692,16 @@ private fun DownloadCard(
     onCopyLink: () -> Unit,
 ) {
     val c = Deeper.colors
-    val shape = MaterialTheme.shapes.large
     var menu by remember { mutableStateOf(false) }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(if (selected) c.primaryContainer else c.surface)
-            .border(1.dp, if (selected) c.primary else c.border, shape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-    ) {
-        Row(Modifier.padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 6.dp), verticalAlignment = Alignment.Top) {
+    val animatedProgress by animateFloatAsState(targetValue = item.progress, animationSpec = tween(400), label = "download-progress")
+    DeeperCard(Modifier.fillMaxWidth(), selected = selected) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
             FileTypeBadge(item.category)
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -750,14 +716,14 @@ private fun DownloadCard(
                     val color = statusColor(item.status)
                     if (item.status == DownloadStatus.DOWNLOADING && item.totalBytes <= 0) {
                         LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                             color = color,
                             trackColor = c.surfaceVariant,
                         )
                     } else {
                         LinearProgressIndicator(
-                            progress = { item.progress },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                            progress = { animatedProgress },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                             color = color,
                             trackColor = c.surfaceVariant,
                             drawStopIndicator = {},
@@ -881,6 +847,7 @@ internal fun DeleteDialog(items: List<DownloadItem>, onDismiss: () -> Unit, onCo
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Deeper.colors.surface,
         title = { Text(title) },
         text = {
             Column {
@@ -935,17 +902,11 @@ private fun NotificationPermissionBanner(vm: DownloadsViewModel) {
     if (dismissed || (action != NotificationPermissionAction.SHOW_DENIED_BANNER && action != NotificationPermissionAction.SHOW_SETTINGS_BANNER)) {
         return
     }
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(MaterialTheme.shapes.medium).background(c.warning.copy(alpha = 0.12f)).padding(start = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.notif_banner_text),
-            style = MaterialTheme.typography.bodyMedium,
-            color = c.textPrimary,
-            modifier = Modifier.weight(1f),
-        )
+    InfoBanner(
+        text = stringResource(R.string.notif_banner_text),
+        tone = BannerTone.WARNING,
+        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+        action = {
         TextButton(onClick = {
             if (action == NotificationPermissionAction.SHOW_DENIED_BANNER) {
                 launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -963,5 +924,6 @@ private fun NotificationPermissionBanner(vm: DownloadsViewModel) {
         IconButton(onClick = { dismissed = true }) {
             Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close), tint = c.textSecondary)
         }
-    }
+        },
+    )
 }

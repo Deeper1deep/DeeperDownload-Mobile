@@ -60,9 +60,7 @@ fun LibraryScreen(
 
     Surface(Modifier.fillMaxSize(), color = c.background, contentColor = c.textPrimary) {
         Column {
-            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back)) }
-                Text(stringResource(tab.label), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            ScreenHeader(stringResource(tab.label), onBack = onClose) {
                 if (tab != LibraryTab.READING) {
                     TextButton(onClick = if (tab == LibraryTab.BOOKMARKS) onManageBookmarks else onManageHistory) {
                         Text(stringResource(R.string.data_manage))
@@ -85,7 +83,7 @@ fun LibraryScreen(
                 placeholder = { Text(stringResource(R.string.search_hint)) },
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
             )
             when (tab) {
                 LibraryTab.BOOKMARKS -> {
@@ -140,7 +138,7 @@ fun LibraryScreen(
                                         },
                                         style = MaterialTheme.typography.titleSmall,
                                         color = c.primary,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
                                     )
                                 }
                                 items(group.entries) { e ->

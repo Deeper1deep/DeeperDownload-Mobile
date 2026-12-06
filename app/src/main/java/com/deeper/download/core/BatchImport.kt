@@ -18,3 +18,23 @@ fun parseBatchInput(text: String): List<String> = extractAllSharedLinks(text)
  */
 fun dedupeAgainst(existing: Set<String>, incoming: List<String>): List<String> =
     incoming.filter { it !in existing }
+
+/**
+ * The pieces of [text] that were clearly meant as web links but are not usable
+ * ones: they start like a link ("http:", "https:", "www.") or contain "://", yet no valid
+ * http(s) link can be taken from them (for example "htp://x.com", "https://",
+ * "http://nodot"). Plain words and magnet links are not reported. Order of
+ * appearance is kept and repeats are dropped. [parseBatchInput] ignores these
+ * silently; this is what lets the import preview say how many were skipped.
+ */
+fun parseBatchInvalid(text: String): List<String> =
+    text.split(Regex("\\s+"))
+        .map { it.trim().trimStart('(', '[', '{', '<', '"', '\'').trimEnd('>', '.', ',', ';', ':', '!', '?', ')', ']', '}', '"', '\'', '،', '؛') }
+        .filter { it.isNotEmpty() }
+        .filter { token ->
+            val lower = token.lowercase()
+            !lower.startsWith("magnet:") &&
+                (lower.startsWith("http:") || lower.startsWith("https:") || lower.startsWith("www.") || lower.contains("://")) &&
+                !isValidLink(token) && extractFirstUrl(token) == null
+        }
+        .distinct()

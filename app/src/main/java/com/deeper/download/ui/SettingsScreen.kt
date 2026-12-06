@@ -123,7 +123,7 @@ private fun PrivacyLine(text: String) {
 }
 
 @Composable
-private fun deeperSwitchColors() = SwitchDefaults.colors(
+internal fun deeperSwitchColors() = SwitchDefaults.colors(
     checkedTrackColor = Deeper.colors.primary,
     checkedThumbColor = Deeper.colors.onPrimary,
     uncheckedTrackColor = Deeper.colors.surfaceVariant,
@@ -159,6 +159,7 @@ fun SettingsScreen() {
     val c = Deeper.colors
     var languageDialog by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var showDiagnostics by remember { mutableStateOf(false) }
     var showClearData by remember { mutableStateOf(false) }
     val browserVm: BrowserViewModel = viewModel()
     val updateVm: AppUpdateViewModel = viewModel()
@@ -183,12 +184,7 @@ fun SettingsScreen() {
     val currentTag = AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore(',').substringBefore('-')
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text(
-            stringResource(R.string.nav_settings),
-            style = MaterialTheme.typography.headlineLarge,
-            color = c.textPrimary,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-        )
+        AppHeader(stringResource(R.string.nav_settings))
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SectionTitle(stringResource(R.string.settings_section_downloads))
             Panel(Modifier.fillMaxWidth()) {
@@ -279,6 +275,7 @@ fun SettingsScreen() {
                     )
                     if (askBubblePermission) {
                         AlertDialog(
+                            containerColor = c.surface,
                             onDismissRequest = { askBubblePermission = false },
                             title = { Text(stringResource(R.string.bubble_permission_title)) },
                             text = { Text(stringResource(R.string.bubble_permission_body)) },
@@ -362,6 +359,7 @@ fun SettingsScreen() {
                     settings.openTabsInBackground,
                 ) { v -> repo.update { it.copy(openTabsInBackground = v) } }
                 PrivacyRow(stringResource(R.string.engine_title)) { showEngine = true }
+                PrivacyRow(stringResource(R.string.diagnostics_title)) { showDiagnostics = true }
             }
 
             SectionTitle(stringResource(R.string.browser_clear_data))
@@ -444,6 +442,7 @@ fun SettingsScreen() {
 
     if (showClearData) {
         AlertDialog(
+            containerColor = c.surface,
             onDismissRequest = { showClearData = false },
             title = { Text(stringResource(R.string.clear_data_title)) },
             text = { Text(stringResource(R.string.clear_data_body)) },
@@ -466,6 +465,9 @@ fun SettingsScreen() {
     if (showEngine) {
         BrowserEngineSheet(onDismiss = { showEngine = false })
     }
+    if (showDiagnostics) {
+        DiagnosticsSheet(onDismiss = { showDiagnostics = false })
+    }
     if (showFilterLists) {
         FilterListsSheet(protection = protection, onDismiss = { showFilterLists = false })
     }
@@ -478,6 +480,7 @@ fun SettingsScreen() {
 
     if (languageDialog) {
         AlertDialog(
+            containerColor = c.surface,
             onDismissRequest = { languageDialog = false },
             title = { Text(stringResource(R.string.settings_language)) },
             text = {

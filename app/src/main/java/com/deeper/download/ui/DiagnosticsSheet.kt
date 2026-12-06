@@ -15,11 +15,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,16 +41,15 @@ import com.deeper.download.deeperApp
 @Composable
 fun DiagnosticsSheet(onDismiss: () -> Unit) {
     val c = Deeper.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     val diagnostics = remember { context.deeperApp.diagnostics }
     var text by remember { mutableStateOf(diagnostics.text()) }
     var copied by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
+    DeeperSheet(onDismiss = onDismiss, skipPartial = true) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.diagnostics_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)

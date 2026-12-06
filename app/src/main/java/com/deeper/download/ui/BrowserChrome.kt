@@ -36,7 +36,7 @@ fun SiteIcon(url: String, title: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val version = FaviconStore.version
     val icon = remember(url, version) { FaviconStore.get(context, url) }
-    Box(modifier.clip(RoundedCornerShape(10.dp)).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(Radii.sm)).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
         if (icon != null) {
             Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(0.65f))
         } else {
@@ -59,7 +59,7 @@ fun SecurityIndicator(security: SiteSecurity, incognito: Boolean, onClick: () ->
             if (incognito && security == SiteSecurity.NONE) Icons.Rounded.VisibilityOff else icon,
             contentDescription = stringResource(label),
             tint = tint,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(IconSizes.md),
         )
     }
 }
@@ -73,9 +73,10 @@ fun SecurityDialog(security: SiteSecurity, url: String, onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Deeper.colors.surface,
         title = { Text(stringResource(title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(siteHost(url).orEmpty(), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(body))
             }
@@ -163,17 +164,17 @@ fun BrowserMenuSheet(state: BrowserMenuState, actions: BrowserMenuActions, onDis
         fun item(icon: ImageVector, label: Int, enabled: Boolean = true, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
             Row(
                 Modifier.fillMaxWidth().clickable(enabled = enabled) { onDismiss(); onClick() }
-                    .heightIn(min = 48.dp).padding(horizontal = 24.dp),
+                    .heightIn(min = 48.dp).padding(horizontal = Spacing.xl),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(icon, contentDescription = null, tint = if (enabled) c.textPrimary else c.textMuted)
-                Spacer(Modifier.width(20.dp))
+                Spacer(Modifier.width(Spacing.lg + Spacing.xs))
                 Text(stringResource(label), Modifier.weight(1f), color = if (enabled) c.textPrimary else c.textMuted)
                 trailing?.invoke()
             }
         }
         @Composable
-        fun divider() = HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), color = c.border)
+        fun divider() = HorizontalDivider(Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.xs), color = c.border)
         val page = state.hasPage
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
             item(Icons.Rounded.Add, R.string.tabs_new, onClick = actions.newTab)
@@ -197,10 +198,10 @@ fun BrowserMenuSheet(state: BrowserMenuState, actions: BrowserMenuActions, onDis
             item(Icons.Rounded.TextFields, R.string.browser_text_zoom, onClick = actions.textZoom)
             divider()
             item(Icons.Rounded.DesktopWindows, R.string.browser_desktop_mode, trailing = {
-                Switch(checked = state.desktop, onCheckedChange = null)
+                Switch(checked = state.desktop, onCheckedChange = null, colors = deeperSwitchColors())
             }, onClick = actions.toggleDesktop)
             item(Icons.Rounded.Block, R.string.bx_ad_blocker, trailing = {
-                Switch(checked = state.adBlock, onCheckedChange = null)
+                Switch(checked = state.adBlock, onCheckedChange = null, colors = deeperSwitchColors())
             }, onClick = { actions.toggleAdBlock(!state.adBlock) })
             item(Icons.Rounded.Shield, R.string.browser_protection_settings, onClick = actions.protection)
             item(Icons.Rounded.Lock, R.string.menu_site_permissions, onClick = actions.sitePermissions)

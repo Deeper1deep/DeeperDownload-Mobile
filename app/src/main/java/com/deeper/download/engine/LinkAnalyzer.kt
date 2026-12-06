@@ -64,6 +64,8 @@ data class Candidate(
     val mergeContainer: String? = null,
     val sourceKey: String? = null,
     val sourcePage: String? = null,
+    /** Human quality label (`720p`, `128 kbps`…) for YouTube quality choices; null for every other candidate. */
+    val qualityLabel: String? = null,
 ) {
     val category: FileCategory get() = FileCategories.of(fileName, mimeType)
 }
@@ -269,6 +271,7 @@ class LinkAnalyzer(
             mergeContainer = option.mergeContainer,
             sourceKey = option.sourceKey,
             sourcePage = pageUrl,
+            qualityLabel = option.label.ifBlank { null },
         )
     }
 

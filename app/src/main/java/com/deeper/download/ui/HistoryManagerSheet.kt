@@ -16,12 +16,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,7 +51,6 @@ import java.util.TimeZone
 @Composable
 fun HistoryManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
     val c = Deeper.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val history by vm.history.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -64,8 +61,8 @@ fun HistoryManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (St
     val groups = remember(history, query, now) { groupHistoryByDay(searchHistory(history, query), now, offsetMinutes) }
     val dateFormat = remember { SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
+    DeeperSheet(onDismiss = onDismiss, skipPartial = true) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.browser_history),
@@ -98,7 +95,7 @@ fun HistoryManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (St
                     ) { Text(stringResource(R.string.history_delete_selected), color = c.error) }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.sm))
             if (groups.isEmpty()) {
                 Text(
                     stringResource(R.string.browser_history_empty),
@@ -155,7 +152,7 @@ fun HistoryManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (St
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Spacing.lg))
         }
     }
 
@@ -179,6 +176,7 @@ private fun ClearRangeDialog(onDismiss: () -> Unit, onClear: (ClearRange) -> Uni
     )
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Deeper.colors.surface,
         title = { Text(stringResource(R.string.browser_clear_history)) },
         text = {
             Column {

@@ -52,6 +52,7 @@ private fun EntryBlock(entry: ChangelogEntry, showHeader: Boolean) {
 @Composable
 fun WhatsNewDialog(entry: ChangelogEntry, onDismiss: () -> Unit) {
     AlertDialog(
+        containerColor = Deeper.colors.surface,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.whats_new_title) + " — " + entry.versionName) },
         text = {
@@ -70,6 +71,7 @@ fun WhatsNewDialog(entry: ChangelogEntry, onDismiss: () -> Unit) {
 fun WhatsNewHistoryDialog(entries: List<ChangelogEntry>, onDismiss: () -> Unit) {
     val c = Deeper.colors
     AlertDialog(
+        containerColor = Deeper.colors.surface,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.whats_new_title)) },
         text = {

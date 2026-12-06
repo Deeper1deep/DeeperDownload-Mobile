@@ -701,4 +701,17 @@
     <string name="media_via_log">page network log</string>
     <string name="media_via_link">page link</string>
     <string name="media_via_meta">page metadata</string>
+    <string name="filter_failed">Com falha</string>
+    <string name="summary_failed">Falhas</string>
+    <string name="batch_invalid" formatted="true">%1$d links inválidos serão ignorados</string>
+    <string name="tabs_close_all_body">Todas as guias abertas, inclusive as privadas, serão fechadas. Uma nova guia em branco será aberta.</string>
+    <string name="files_search_hint">Pesquisar arquivos</string>
+    <string name="files_view_grid">Visualização em grade</string>
+    <string name="files_view_list">Visualização em lista</string>
+    <string name="files_no_results">Nenhum arquivo encontrado</string>
+    <string name="add_quality_title">Qualidade</string>
+    <string name="media_already_downloaded">Já está nos seus downloads</string>
+    <string name="settings_section_storage">Armazenamento</string>
+    <string name="settings_section_advanced">Avançado</string>
+    <string name="summary_total_downloaded">Total baixado</string>
 </resources>

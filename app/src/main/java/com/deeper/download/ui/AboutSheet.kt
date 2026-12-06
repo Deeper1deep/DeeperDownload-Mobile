@@ -16,11 +16,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,8 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.deeper.download.R
 
 private const val REPO_URL = "https://github.com/Deeper1deep/DeeperDownload-Mobile"
-private const val PRIVACY_URL = "https://github.com/Deeper1deep/DeeperDownload-Mobile/blob/phase-3-browser/docs/PRIVACY.md"
-private const val NOTICES_URL = "https://github.com/Deeper1deep/DeeperDownload-Mobile/blob/phase-3-browser/THIRD_PARTY_NOTICES.md"
+private const val PRIVACY_URL = "https://github.com/Deeper1deep/DeeperDownload-Mobile/blob/main/docs/PRIVACY.md"
+private const val NOTICES_URL = "https://github.com/Deeper1deep/DeeperDownload-Mobile/blob/main/THIRD_PARTY_NOTICES.md"
 private const val TELEGRAM_URL = "https://t.me/llil7y"
 
 /** The About sheet: what the app is, its license, and where its pages live. Opened from Settings. */
@@ -43,7 +41,6 @@ private const val TELEGRAM_URL = "https://t.me/llil7y"
 @Composable
 fun AboutSheet(onDismiss: () -> Unit) {
     val c = Deeper.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     var showDiagnostics by remember { mutableStateOf(false) }
     val version = remember {
@@ -62,9 +59,9 @@ fun AboutSheet(onDismiss: () -> Unit) {
         WhatsNewHistoryDialog(entries = changelog, onDismiss = { showWhatsNew = false })
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
+    DeeperSheet(onDismiss = onDismiss, skipPartial = true) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -68,9 +68,7 @@ fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Un
     BackHandler(onBack = onClose)
     Surface(Modifier.fillMaxSize(), color = c.background, contentColor = c.textPrimary) {
         Column {
-            Row(Modifier.padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back)) }
-                Text(stringResource(R.string.tabs_title) + " (" + tabs.size + ")", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            ScreenHeader(stringResource(R.string.tabs_title) + " (" + tabs.size + ")", onBack = onClose) {
                 IconButton(onClick = onNewPrivate) { Icon(Icons.Rounded.VisibilityOff, stringResource(R.string.tabs_new_incognito)) }
                 Box {
                     IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.tabs_menu)) }
@@ -98,9 +96,9 @@ fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Un
                 columns = GridCells.Adaptive(150.dp),
                 state = gridState,
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(Spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 items(items, key = {
                     when (it) {
@@ -216,7 +214,7 @@ fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Un
             PrimaryButton(
                 stringResource(R.string.tabs_new),
                 onClick = { vm.newTab(); onClose() },
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(12.dp),
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(Spacing.md),
                 enabled = tabs.size < MAX_TABS,
                 icon = Icons.Rounded.Add,
             )
@@ -226,6 +224,7 @@ fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Un
     if (showRecentlyClosed) {
         AlertDialog(
             onDismissRequest = { showRecentlyClosed = false },
+            containerColor = c.surface,
             confirmButton = { TextButton(onClick = { showRecentlyClosed = false }) { Text(stringResource(R.string.action_back)) } },
             title = { Text(stringResource(R.string.tabs_recently_closed)) },
             text = {
