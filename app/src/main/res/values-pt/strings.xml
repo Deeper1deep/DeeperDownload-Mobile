@@ -116,6 +116,7 @@
     <string name="analysis_stream_only">Esta página só oferece uma transmissão (m3u8/mpd), que esta versão não consegue guardar como um só ficheiro.</string>
     <string name="analysis_unavailable">Este vídeo não pode ser baixado sem iniciar sessão. Pode ter restrição de idade, ser privado, pago ou bloqueado no seu país.</string>
     <string name="analysis_playlist">As playlists do YouTube ainda não são compatíveis. Cole o link de um único vídeo.</string>
+    <string name="analysis_facebook">O Facebook só fornece o endereço de um vídeo a um navegador com sessão iniciada. Abra o link no navegador do Deeper, entre na conta se precisar e reproduza o vídeo. O botão de download vai aparecer.</string>
     <string name="cat_video">Vídeo</string>
     <string name="cat_audio">Áudio</string>
     <string name="cat_document">Documento</string>
