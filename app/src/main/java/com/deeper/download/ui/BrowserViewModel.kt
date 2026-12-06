@@ -425,6 +425,25 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (!activeIsPrivate()) controller.load(url)
     }
 
+    /** Normal tabs (never private ones) and the index of the active one among them, for a backup. */
+    fun tabSnapshotsForBackup(): Pair<List<com.deeper.download.core.TabSnapshot>, Int> {
+        val normal = _tabs.value.filter { !it.incognito }
+        return snapshotsOf(_tabs.value) to normal.indexOfFirst { it.id == _activeTabId.value }.coerceAtLeast(0)
+    }
+
+    /**
+     * Restores a backup by adding to what is here: bookmarks and folders are merged (nothing is removed or
+     * duplicated), the reading list is merged, and the saved tabs are opened only when [openTabs] is set.
+     * Returns how many bookmarks were added.
+     */
+    fun restoreFromBackup(data: com.deeper.download.core.BrowserBackupData, openTabs: Boolean): Int {
+        val (merged, added) = com.deeper.download.core.mergeLibraries(_bookmarkLibrary.value, data.library)
+        updateLibrary(merged)
+        updateHome(_home.value.copy(reading = com.deeper.download.core.mergeReading(_home.value.reading, data.reading)))
+        if (openTabs) data.tabs.forEach { openInNewTab(it.url) }
+        return added
+    }
+
     /** Closes every private tab, which also deletes the private profile. Used by Exit. */
     fun closePrivateTabs() {
         _tabs.value.filter { it.incognito }.forEach { closeTab(it.id) }
@@ -446,6 +465,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val browserSaveSignal = Channel<Unit>(Channel.CONFLATED)
 
     init {
+        // Reads the chosen search engine into the address rules before the first page is loaded.
+        com.deeper.download.platform.BrowserExtras.get(getApplication())
         val (storedHistory, _) = browserStore.load()
         _history.value = storedHistory
         _bookmarkLibrary.value = browserStore.loadLibrary()

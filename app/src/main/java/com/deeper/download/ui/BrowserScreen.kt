@@ -201,6 +201,9 @@ fun BrowserScreen(
     var showZoom by remember { mutableStateOf(false) }
     var findOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var showPageTools by remember { mutableStateOf(false) }
+    var addrText by remember { mutableStateOf("") }
+    var addrFocused by remember { mutableStateOf(false) }
     val session by vm.protection.session.collectAsStateWithLifecycle()
     val blockedNow = session.ads + session.trackers + session.popups
     val fullscreenView = controller.customView
@@ -214,6 +217,11 @@ fun BrowserScreen(
         scope.launch { snackbar.showSnackbar(context.getString(message)) }
     }
     fun open(address: String) {
+        // What was searched for is remembered (never from a private tab), for the address bar's search history.
+        if (!incognito && com.deeper.download.core.isSearchInput(address)) {
+            com.deeper.download.platform.BrowserExtras.get(context).recordSearch(address.trim())
+        }
+        addrFocused = false
         homeOverPage = false
         focusManager.clearFocus()
         keyboard?.hide()
@@ -252,6 +260,7 @@ fun BrowserScreen(
                     onSecurity = { showSecurity = true },
                     onShield = { showProtection = true },
                     onSubmit = { open(it) },
+                    onFieldChange = { text, focus -> addrText = text; addrFocused = focus },
                 )
                 Box(Modifier.fillMaxWidth().height(2.dp)) {
                     if (controller.loading) {
@@ -262,6 +271,17 @@ fun BrowserScreen(
                             trackColor = c.surfaceVariant,
                         )
                     }
+                }
+                if (addrFocused) {
+                    // The address as it was loaded counts as "nothing typed yet".
+                    val clipText = remember(addrFocused) { if (com.deeper.download.platform.BrowserExtras.get(context).settings.value.clipboardSuggest) clipboard.getText()?.text else null }
+                    AddressSuggestionsPanel(
+                        vm = vm,
+                        text = if (addrText == controller.url) "" else addrText,
+                        incognito = incognito,
+                        clipboardText = clipText,
+                        onPick = { open(it.url ?: it.text) },
+                    )
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -438,12 +458,14 @@ fun BrowserScreen(
                 toggleDesktop = { vm.toggleDesktopMode() },
                 toggleAdBlock = { vm.protection.setEnabled(it) },
                 protection = { showProtection = true },
+                pageTools = { showPageTools = true },
                 settings = onOpenSettings,
                 exit = { showExit = true },
             ),
             onDismiss = { menuOpen = false },
         )
     }
+    PageToolsHost(vm = vm, showTools = showPageTools, onDismissTools = { showPageTools = false }, snackbar = snackbar)
     if (showSecurity) {
         SecurityDialog(security = security, url = controller.url, onDismiss = { showSecurity = false })
     }
@@ -581,11 +603,13 @@ private fun AddressBar(
     onSecurity: () -> Unit,
     onShield: () -> Unit,
     onSubmit: (String) -> Unit,
+    onFieldChange: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     val c = Deeper.colors
     val addressLabel = stringResource(R.string.browser_address_hint)
     var field by remember { mutableStateOf(TextFieldValue("")) }
     var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(field.text, focused) { onFieldChange(field.text, focused) }
     LaunchedEffect(controller.url, focused) {
         if (!focused) field = TextFieldValue(UrlInput.displayHost(controller.url))
     }
