@@ -2,6 +2,7 @@ package com.deeper.download.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -215,8 +216,8 @@ private fun QualityRow(
     // clipped. The whole row and the button download the same variant
     // with the same call, exactly as before.
     val rowModifier = if (recommended) {
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(DeeperTokens.RadiusMedium)
-            .background(c.surfaceVariant).border(DeeperTokens.Hairline, c.border, DeeperTokens.RadiusMedium)
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(DeeperTokens.RadiusMedium))
+            .background(c.surfaceVariant).border(DeeperTokens.Hairline, c.border, RoundedCornerShape(DeeperTokens.RadiusMedium))
             .clickable { onDownload(variant) }.padding(horizontal = DeeperTokens.Space12, vertical = DeeperTokens.Space8)
     } else {
         Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable { onDownload(variant) }.padding(vertical = DeeperTokens.Space4)
@@ -235,7 +236,7 @@ private fun QualityRow(
                         style = MaterialTheme.typography.labelSmall,
                         color = c.onPrimaryContainer,
                         maxLines = 1,
-                        modifier = Modifier.clip(DeeperTokens.RadiusSmall).background(c.primaryContainer).padding(horizontal = DeeperTokens.Space6, vertical = DeeperTokens.Space2),
+                        modifier = Modifier.clip(RoundedCornerShape(DeeperTokens.RadiusSmall)).background(c.primaryContainer).padding(horizontal = DeeperTokens.Space6, vertical = DeeperTokens.Space2),
                     )
                 }
             }
