@@ -14,11 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +43,6 @@ import com.deeper.download.core.invalidRuleLineNumbers
 fun CustomRulesSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
     val c = Deeper.colors
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var text by remember { mutableStateOf(protection.userRulesText()) }
     val invalid = remember(text) { invalidRuleLineNumbers(text) }
 
@@ -69,10 +66,10 @@ fun CustomRulesSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
+    DeeperSheet(onDismiss = onDismiss, skipPartial = true) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm + 2.dp),
         ) {
             Text(stringResource(R.string.privacy_custom_rules), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
             Text(stringResource(R.string.rules_hint), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
@@ -90,7 +87,7 @@ fun CustomRulesSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
                     color = c.error,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 OutlinedButton(onClick = { importPicker.launch(arrayOf("text/plain")) }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.rules_import))
                 }
@@ -104,7 +101,7 @@ fun CustomRulesSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
             ) {
                 Text(stringResource(R.string.rules_save))
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Spacing.lg))
         }
     }
 }

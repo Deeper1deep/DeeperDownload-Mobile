@@ -2,8 +2,6 @@ package com.deeper.download.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
@@ -30,18 +32,15 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,7 +98,7 @@ private fun torrentPhaseColor(phase: TorrentPhase): Color {
 fun TorrentPhaseChip(phase: TorrentPhase) {
     val color = torrentPhaseColor(phase)
     Box(
-        Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 2.dp),
+        Modifier.clip(CircleShape).background(color.copy(alpha = TintAlpha.normal)).padding(horizontal = Spacing.sm, vertical = 2.dp),
     ) {
         Text(stringResource(torrentPhaseLabel(phase)), style = MaterialTheme.typography.labelSmall, color = color)
     }
@@ -108,25 +107,14 @@ fun TorrentPhaseChip(phase: TorrentPhase) {
 /** The banners above the torrent list: engine failure and the Wi-Fi-only block. */
 @Composable
 fun TorrentBanners(torrentVm: TorrentViewModel) {
-    val c = Deeper.colors
     val startError by torrentVm.startError.collectAsStateWithLifecycle()
     val wifiBlocked by torrentVm.wifiBlocked.collectAsStateWithLifecycle()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         if (startError != null) {
-            Text(
-                stringResource(R.string.torrent_engine_error),
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.error,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.error.copy(alpha = 0.10f)).padding(12.dp),
-            )
+            InfoBanner(stringResource(R.string.torrent_engine_error), tone = BannerTone.ERROR)
         }
         if (wifiBlocked) {
-            Text(
-                stringResource(R.string.torrent_wifi_blocked),
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.warning,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.warning.copy(alpha = 0.12f)).padding(12.dp),
-            )
+            InfoBanner(stringResource(R.string.torrent_wifi_blocked), tone = BannerTone.WARNING)
         }
     }
 }
@@ -144,15 +132,10 @@ fun TorrentCard(
     val clipboard = LocalClipboardManager.current
     var menu by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
-    val shape = MaterialTheme.shapes.large
-
-    Box(
-        Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.border, shape)
-            .clickable { onShowDetails(record.infoHash) },
-    ) {
+    DeeperCard(Modifier.fillMaxWidth(), onClick = { onShowDetails(record.infoHash) }) {
         Row(Modifier.padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 6.dp), verticalAlignment = Alignment.Top) {
             FileTypeBadge(FileCategory.TORRENT)
-            Spacer(Modifier.size(12.dp))
+            Spacer(Modifier.size(Spacing.md))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(record.name, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -169,9 +152,10 @@ fun TorrentCard(
                     } else {
                         record.progress
                     }
+                    val animatedProgress by animateFloatAsState(targetValue = progress, animationSpec = tween(400), label = "torrent-progress")
                     LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                        progress = { animatedProgress },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                         color = torrentPhaseColor(record.phase),
                         trackColor = c.surfaceVariant,
                         drawStopIndicator = {},
@@ -273,6 +257,7 @@ fun TorrentRemoveDialog(item: TorrentItem, onDismiss: () -> Unit, onConfirm: (Bo
     val completed = item.record.phase == TorrentPhase.COMPLETED
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Deeper.colors.surface,
         title = { Text(stringResource(R.string.torrent_remove_title)) },
         text = { Text(stringResource(if (completed) R.string.torrent_remove_body_done else R.string.torrent_remove_body_active)) },
         confirmButton = {
@@ -290,16 +275,14 @@ fun TorrentRemoveDialog(item: TorrentItem, onDismiss: () -> Unit, onConfirm: (Bo
 }
 
 /** Everything known about one torrent, in a sheet. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TorrentDetailsSheet(item: TorrentItem, onDismiss: () -> Unit) {
     val c = Deeper.colors
     val record = item.record
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
+    DeeperSheet(onDismiss = onDismiss, skipPartial = true) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(record.name, style = MaterialTheme.typography.titleLarge, color = c.textPrimary, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -324,7 +307,7 @@ fun TorrentDetailsSheet(item: TorrentItem, onDismiss: () -> Unit) {
                 Text(record.errorMessage, style = MaterialTheme.typography.bodyMedium, color = c.error)
             }
             if (record.files.isNotEmpty()) {
-                Text(stringResource(R.string.torrent_files), style = MaterialTheme.typography.titleSmall, color = c.textPrimary, modifier = Modifier.padding(top = 6.dp))
+                Text(stringResource(R.string.torrent_files), style = MaterialTheme.typography.titleSmall, color = c.textPrimary, modifier = Modifier.padding(top = Spacing.sm))
                 record.files.forEach { file ->
                     Row(Modifier.fillMaxWidth()) {
                         Text(file.path, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -332,7 +315,7 @@ fun TorrentDetailsSheet(item: TorrentItem, onDismiss: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Spacing.lg))
         }
     }
 }
@@ -365,8 +348,8 @@ fun TorrentListScreen(torrentVm: TorrentViewModel) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.md, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item(key = "banners") { TorrentBanners(torrentVm) }
             if (items.isEmpty()) {
@@ -374,7 +357,7 @@ fun TorrentListScreen(torrentVm: TorrentViewModel) {
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 48.dp),
+                            .padding(vertical = Spacing.xxl + Spacing.lg),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Image(
@@ -382,7 +365,7 @@ fun TorrentListScreen(torrentVm: TorrentViewModel) {
                             contentDescription = null,
                             modifier = Modifier.size(96.dp),
                         )
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(Spacing.lg))
                         Text(
                             stringResource(R.string.torrent_empty),
                             style = MaterialTheme.typography.bodyMedium,
@@ -400,7 +383,7 @@ fun TorrentListScreen(torrentVm: TorrentViewModel) {
             onClick = { showAdd = true },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(16.dp),
+                .padding(Spacing.lg),
             containerColor = c.primary,
             contentColor = c.onPrimary,
         ) {

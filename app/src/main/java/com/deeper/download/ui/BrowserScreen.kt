@@ -10,7 +10,6 @@ import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import android.content.Intent
@@ -85,7 +84,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -95,7 +93,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -120,6 +117,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.rounded.CheckCircle
+import com.deeper.download.core.isDuplicateDownload
+import com.deeper.download.deeperApp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -476,6 +476,7 @@ fun BrowserScreen(
     if (showExit) {
         AlertDialog(
             onDismissRequest = { showExit = false },
+            containerColor = Deeper.colors.surface,
             title = { Text(stringResource(R.string.bx_exit)) },
             text = { Text(stringResource(R.string.bx_exit_body)) },
             confirmButton = { TextButton(onClick = { showExit = false; onExit() }) { Text(stringResource(R.string.bx_exit)) } },
@@ -583,6 +584,7 @@ private fun FindBar(controller: BrowserController, onClose: () -> Unit) {
 private fun ZoomDialog(zoom: Int, onZoom: (Int) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Deeper.colors.surface,
         title = { Text(stringResource(R.string.browser_text_zoom)) },
         text = {
             Column {
@@ -622,12 +624,12 @@ private fun AddressBar(
         if (!focused) field = TextFieldValue(UrlInput.displayHost(controller.url))
     }
     Row(
-        Modifier.fillMaxWidth().background(if (incognito) c.primaryContainer else c.surface).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().background(if (incognito) c.primaryContainer else c.surface).padding(start = Spacing.md, end = Spacing.xs, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             Modifier.weight(1f).height(48.dp).clip(CircleShape).background(c.surfaceVariant)
-                .border(1.dp, c.border, CircleShape).semantics { contentDescription = addressLabel },
+                .border(BorderWidth.hairline, c.border, CircleShape).semantics { contentDescription = addressLabel },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SecurityIndicator(security, incognito, onSecurity)
@@ -714,9 +716,10 @@ private val mediaChipOptions = listOf(
 @Composable
 private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () -> Unit) {
     val c = Deeper.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val infos by vm.info.collectAsStateWithLifecycle()
     val items = vm.controller.media
+    val downloads by LocalContext.current.deeperApp.engine.items.collectAsStateWithLifecycle()
+    val existingUrls = remember(downloads) { downloads.map { it.url } }
     val tabs by vm.tabs.collectAsStateWithLifecycle()
     val activeTabId by vm.activeTabId.collectAsStateWithLifecycle()
     val activeIncognito = tabs.firstOrNull { it.id == activeTabId }?.incognito == true
@@ -726,8 +729,8 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
     val effectiveChip = if (chip != MediaChip.ALL && items.none { it.chipKind(infos[it.url]) == chip }) MediaChip.ALL else chip
     val visible = if (effectiveChip == MediaChip.ALL) items else items.filter { it.chipKind(infos[it.url]) == effectiveChip }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
+    DeeperSheet(onDismiss = onDismiss, skipPartial = true) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.media_title),
@@ -767,11 +770,7 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                             selected = effectiveChip == chipKind,
                             onClick = { chip = chipKind },
                             label = { Text(stringResource(label) + " (" + count + ")") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = c.primaryContainer,
-                                selectedLabelColor = c.onPrimaryContainer,
-                                labelColor = c.textSecondary,
-                            ),
+                            colors = deeperChipColors(),
                         )
                     }
                 }
@@ -779,7 +778,7 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                 LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(visible, key = { it.url }) { media ->
                         LaunchedEffect(media.url) { vm.ensureInfo(media) }
-                        MediaRow(media, infos[media.url], vm, onAdded, onPreview = { preview = it })
+                        MediaRow(media, infos[media.url], vm, onAdded, onPreview = { preview = it }, alreadyDownloaded = isDuplicateDownload(media.url, existingUrls))
                         HorizontalDivider(color = c.border)
                     }
                 }
@@ -814,7 +813,7 @@ private fun withReason(message: String, reason: FailReason?): String {
 }
 
 @Composable
-private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewModel, onAdded: () -> Unit, onPreview: (DetectedMedia) -> Unit) {
+private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewModel, onAdded: () -> Unit, onPreview: (DetectedMedia) -> Unit, alreadyDownloaded: Boolean = false) {
     val c = Deeper.colors
     if (info is MediaInfo.Stream && info.youTube) {
         YouTubeMediaEntry(media, info, vm, onAdded, onPreview = { onPreview(media) }) { MediaThumbnail(media, vm) }
@@ -840,6 +839,9 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
                     else -> media.label
                 }
                 Text(name, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (alreadyDownloaded) {
+                    StatusPill(stringResource(R.string.media_already_downloaded), c.warning, Icons.Rounded.CheckCircle)
+                }
                 val parts = ArrayList<String>()
                 // A stream whose every variant is sound-only is an
                 // Audio entry, not a Video one — even when the page
@@ -1171,6 +1173,7 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
     val c = Deeper.colors
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Deeper.colors.surface,
         title = { Text(((if (info is MediaInfo.Stream || info is MediaInfo.File) vm.defaultFileName(media) else null) ?: media.label), maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1289,7 +1292,7 @@ private fun Note(text: String, error: Boolean) {
         text,
         style = MaterialTheme.typography.bodySmall,
         color = if (error) Deeper.colors.error else Deeper.colors.textMuted,
-        modifier = Modifier.padding(top = 4.dp),
+        modifier = Modifier.padding(top = Spacing.xs),
     )
 }
 
@@ -1298,7 +1301,6 @@ private fun Note(text: String, error: Boolean) {
 private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
     val c = Deeper.colors
     val protection = vm.protection
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val enabled by protection.enabled.collectAsStateWithLifecycle()
     val session by protection.session.collectAsStateWithLifecycle()
     val totals by protection.totals.collectAsStateWithLifecycle()
@@ -1306,10 +1308,10 @@ private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
     val allowed by protection.allowedSites.collectAsStateWithLifecycle()
     val host = vm.controller.pageHost
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
+    DeeperSheet(onDismiss = onDismiss, skipPartial = true) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Shield, contentDescription = null, tint = if (enabled) c.secondary else c.textMuted, modifier = Modifier.size(28.dp))
@@ -1405,8 +1407,8 @@ private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
 @Composable
 private fun CounterRow(title: String, ads: Int, trackers: Int, popups: Int) {
     val c = Deeper.colors
-    Panel(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    DeeperCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(title, style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Counter(R.string.protection_ads, ads)

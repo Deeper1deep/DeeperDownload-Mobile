@@ -702,4 +702,17 @@
     <string name="media_via_log">من سجل الصفحة</string>
     <string name="media_via_link">من رابط</string>
     <string name="media_via_meta">من بيانات الصفحة</string>
+    <string name="filter_failed">فاشلة</string>
+    <string name="summary_failed">فاشلة</string>
+    <string name="batch_invalid" formatted="true">%1$d من الروابط غير صالحة وسيتم تخطيها</string>
+    <string name="tabs_close_all_body">سيتم إغلاق كل التبويبات المفتوحة بما فيها الخاصة، وسيُفتح تبويب فارغ جديد.</string>
+    <string name="files_search_hint">ابحث في الملفات</string>
+    <string name="files_view_grid">عرض شبكي</string>
+    <string name="files_view_list">عرض قائمة</string>
+    <string name="files_no_results">لا توجد ملفات مطابقة</string>
+    <string name="add_quality_title">الجودة</string>
+    <string name="media_already_downloaded">موجود في تنزيلاتك</string>
+    <string name="settings_section_storage">التخزين</string>
+    <string name="settings_section_advanced">متقدم</string>
+    <string name="summary_total_downloaded">إجمالي المُنزَّل</string>
 </resources>

@@ -14,13 +14,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +49,6 @@ import com.deeper.download.core.validateFilterListUrl
 @Composable
 fun FilterListsSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
     val c = Deeper.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val lists by protection.lists.collectAsStateWithLifecycle()
     val seeds by protection.seedLists.collectAsStateWithLifecycle()
     val updating = lists.any { it.updating }
@@ -69,10 +66,10 @@ fun FilterListsSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
     var newUrl by remember { mutableStateOf("") }
     var addError by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
+    DeeperSheet(onDismiss = onDismiss, skipPartial = true) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm + 2.dp),
         ) {
             Text(stringResource(R.string.privacy_filter_lists), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
 
@@ -85,7 +82,7 @@ fun FilterListsSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
                         stringResource(R.string.lists_update_result, summary!!.updatedCount, summary!!.failedNames.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (summary!!.allOk) c.textSecondary else c.error,
-                        modifier = Modifier.padding(start = 12.dp),
+                        modifier = Modifier.padding(start = Spacing.md),
                     )
                 }
             }
@@ -142,7 +139,7 @@ fun FilterListsSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
             ) {
                 Text(stringResource(R.string.lists_add))
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Spacing.lg))
         }
     }
 }
@@ -166,7 +163,7 @@ private fun DownloadableRow(status: ListStatus, onToggle: (Boolean) -> Unit, onR
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(status.list.name, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, modifier = Modifier.weight(1f))
-            Switch(checked = status.enabled, onCheckedChange = onToggle)
+            Switch(checked = status.enabled, onCheckedChange = onToggle, colors = deeperSwitchColors())
         }
         Text(
             status.list.url,

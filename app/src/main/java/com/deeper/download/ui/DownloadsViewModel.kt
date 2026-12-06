@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class DownloadFilter { ALL, ACTIVE, COMPLETED, VIDEOS, TORRENTS }
+enum class DownloadFilter { ALL, ACTIVE, COMPLETED, FAILED, VIDEOS, TORRENTS }
 
 sealed interface AddState {
     data object Idle : AddState
@@ -83,6 +83,7 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
                     DownloadFilter.ALL -> true
                     DownloadFilter.ACTIVE -> item.status != DownloadStatus.COMPLETED && item.status != DownloadStatus.FAILED
                     DownloadFilter.COMPLETED -> item.status == DownloadStatus.COMPLETED
+                    DownloadFilter.FAILED -> item.status == DownloadStatus.FAILED
                     DownloadFilter.VIDEOS -> item.category == FileCategory.VIDEO
                     DownloadFilter.TORRENTS -> item.category == FileCategory.TORRENT
                 }

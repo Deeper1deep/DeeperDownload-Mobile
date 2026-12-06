@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -79,13 +80,13 @@ fun OnboardingScreen(onDone: () -> Unit) {
     val last = isLastOnboardingPage(pageIndex)
 
     Column(
-        Modifier.fillMaxSize().background(c.background).navigationBarsPadding().padding(horizontal = 24.dp),
+        Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding().padding(horizontal = Spacing.xl),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             if (!last) {
                 TextButton(onClick = onDone) { Text(stringResource(R.string.onboarding_skip)) }
             } else {
-                Spacer(Modifier.height(48.dp))
+                Spacer(Modifier.height(IconSizes.xl))
             }
         }
         Column(
@@ -97,7 +98,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 Modifier.size(96.dp).clip(CircleShape).background(c.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(pageIcon(page), contentDescription = null, tint = c.primary, modifier = Modifier.size(48.dp))
+                Icon(pageIcon(page), contentDescription = null, tint = c.primary, modifier = Modifier.size(IconSizes.xl))
             }
             Spacer(Modifier.height(28.dp))
             Text(
@@ -106,7 +107,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 color = c.textPrimary,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Spacing.md))
             Text(
                 pageBody(page),
                 style = MaterialTheme.typography.bodyLarge,
@@ -121,7 +122,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
         ) {
             ONBOARDING_PAGES.indices.forEach { i ->
                 Box(
-                    Modifier.padding(horizontal = 4.dp).size(if (i == pageIndex) 10.dp else 8.dp).clip(CircleShape)
+                    Modifier.padding(horizontal = Spacing.xs).size(if (i == pageIndex) 10.dp else 8.dp).clip(CircleShape)
                         .background(if (i == pageIndex) c.primary else c.border),
                 )
             }
@@ -136,6 +137,6 @@ fun OnboardingScreen(onDone: () -> Unit) {
         ) {
             Text(stringResource(if (last) R.string.onboarding_start else R.string.onboarding_next))
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Spacing.lg))
     }
 }

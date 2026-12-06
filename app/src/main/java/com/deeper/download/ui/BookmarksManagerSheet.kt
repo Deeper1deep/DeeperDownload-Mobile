@@ -25,11 +25,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +61,6 @@ import com.deeper.download.core.searchBookmarks
 fun BookmarksManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
     val c = Deeper.colors
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val library by vm.bookmarkLibrary.collectAsStateWithLifecycle()
 
     var currentFolder by remember { mutableStateOf<String?>(null) }
@@ -101,8 +98,8 @@ fun BookmarksManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (
     val folderBookmarks = remember(library, currentFolder, sort) { library.bookmarksIn(currentFolder, sort) }
     val searchResults = remember(library, query) { if (searching) library.searchBookmarks(query) else emptyList() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
+    DeeperSheet(onDismiss = onDismiss, skipPartial = true) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.browser_bookmarks),
@@ -126,7 +123,7 @@ fun BookmarksManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 TextButton(onClick = { folderNameDialog = FolderNameTarget.Create(currentFolder) }) {
                     Text(stringResource(R.string.folder_new))
                 }
@@ -190,7 +187,7 @@ fun BookmarksManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Spacing.lg))
         }
     }
 
@@ -213,6 +210,7 @@ fun BookmarksManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (
     deleteFolderTarget?.let { folder ->
         AlertDialog(
             onDismissRequest = { deleteFolderTarget = null },
+            containerColor = Deeper.colors.surface,
             title = { Text(stringResource(R.string.folder_delete)) },
             text = { Text(folder.name) },
             confirmButton = {
@@ -330,6 +328,7 @@ private fun FolderNameDialog(initial: String, onDismiss: () -> Unit, onSave: (St
     var name by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Deeper.colors.surface,
         title = { Text(stringResource(R.string.folder_name)) },
         text = {
             OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -349,6 +348,7 @@ private fun EditBookmarkDialog(bookmark: FolderBookmark, onDismiss: () -> Unit, 
     var url by remember { mutableStateOf(bookmark.url) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Deeper.colors.surface,
         title = { Text(stringResource(R.string.bookmark_edit)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -375,6 +375,7 @@ private fun FolderPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Deeper.colors.surface,
         title = { Text(title) },
         text = {
             LazyColumn(Modifier.fillMaxWidth()) {

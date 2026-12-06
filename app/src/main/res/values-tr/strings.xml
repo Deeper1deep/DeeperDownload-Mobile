@@ -701,4 +701,17 @@
     <string name="media_via_log">page network log</string>
     <string name="media_via_link">page link</string>
     <string name="media_via_meta">page metadata</string>
+    <string name="filter_failed">Başarısız</string>
+    <string name="summary_failed">Başarısız</string>
+    <string name="batch_invalid" formatted="true">%1$d geçersiz bağlantı atlanacak</string>
+    <string name="tabs_close_all_body">Gizli olanlar dahil tüm açık sekmeler kapatılacak. Yeni bir boş sekme açılacak.</string>
+    <string name="files_search_hint">Dosyalarda ara</string>
+    <string name="files_view_grid">Izgara görünümü</string>
+    <string name="files_view_list">Liste görünümü</string>
+    <string name="files_no_results">Eşleşen dosya yok</string>
+    <string name="add_quality_title">Kalite</string>
+    <string name="media_already_downloaded">Zaten indirilenlerde</string>
+    <string name="settings_section_storage">Depolama</string>
+    <string name="settings_section_advanced">Gelişmiş</string>
+    <string name="summary_total_downloaded">Toplam indirilen</string>
 </resources>

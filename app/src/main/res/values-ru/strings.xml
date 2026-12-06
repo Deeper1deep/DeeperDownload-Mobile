@@ -701,4 +701,17 @@
     <string name="media_via_log">page network log</string>
     <string name="media_via_link">page link</string>
     <string name="media_via_meta">page metadata</string>
+    <string name="filter_failed">Ошибки</string>
+    <string name="summary_failed">Ошибки</string>
+    <string name="batch_invalid" formatted="true">Недействительных ссылок: %1$d — они будут пропущены</string>
+    <string name="tabs_close_all_body">Все открытые вкладки, включая приватные, будут закрыты. Откроется новая пустая вкладка.</string>
+    <string name="files_search_hint">Поиск файлов</string>
+    <string name="files_view_grid">Сетка</string>
+    <string name="files_view_list">Список</string>
+    <string name="files_no_results">Ничего не найдено</string>
+    <string name="add_quality_title">Качество</string>
+    <string name="media_already_downloaded">Уже в ваших загрузках</string>
+    <string name="settings_section_storage">Хранилище</string>
+    <string name="settings_section_advanced">Дополнительно</string>
+    <string name="summary_total_downloaded">Всего загружено</string>
 </resources>

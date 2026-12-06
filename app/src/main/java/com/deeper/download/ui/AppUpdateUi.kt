@@ -154,6 +154,7 @@ fun UpdateDialogs(
 
     if (state.showInstallBlocked && manifest != null) {
         AlertDialog(
+            containerColor = Deeper.colors.surface,
             onDismissRequest = { if (!state.forced) vm.hideInstallBlocked() },
             title = { Text(stringResource(R.string.update_install_blocked_title)) },
             text = {
@@ -188,6 +189,7 @@ fun UpdateDialogs(
             null
         }
         AlertDialog(
+            containerColor = Deeper.colors.surface,
             onDismissRequest = {},
             title = { Text(stringResource(R.string.update_downloading)) },
             text = {
@@ -220,6 +222,7 @@ fun UpdateDialogs(
     if (state.forced && manifest != null) {
         val metered = linkState.metered
         AlertDialog(
+            containerColor = Deeper.colors.surface,
             // Non-dismissible: no dismiss button, back/backdrop does nothing.
             onDismissRequest = {},
             title = { Text(stringResource(R.string.update_forced_title)) },
@@ -278,6 +281,7 @@ fun UpdateDialogs(
     if (state.showConfirm && manifest != null && !state.forced) {
         val metered = linkState.metered
         AlertDialog(
+            containerColor = Deeper.colors.surface,
             onDismissRequest = { vm.hideConfirm() },
             title = { Text(stringResource(R.string.update_confirm_title)) },
             text = {
