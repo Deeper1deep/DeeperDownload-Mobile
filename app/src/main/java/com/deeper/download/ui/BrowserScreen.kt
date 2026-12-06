@@ -1287,9 +1287,42 @@ private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
                 }
             }
 
+            if (host != null) {
+                val jsOff by protection.jsDisabledSites.collectAsStateWithLifecycle()
+                val jsAllowed = remember(jsOff, host) { protection.isJavaScriptAllowed(host) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.protection_js_site), style = MaterialTheme.typography.bodyLarge, color = c.textPrimary)
+                        Text(stringResource(R.string.protection_js_note), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                    }
+                    DeeperSwitch(jsAllowed) { protection.setJavaScriptAllowed(host, it) }
+                }
+            }
+
             CounterRow(stringResource(R.string.protection_this_page), session.ads, session.trackers, session.popups)
             CounterRow(stringResource(R.string.protection_all_time), totals.ads, totals.trackers, totals.popups)
             Text(stringResource(R.string.protection_cosmetic_note), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+
+            HorizontalDivider(color = c.border)
+            Text(stringResource(R.string.protection_stats_title), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+            val stats = remember(session, totals, host) { protection.stats(host) }
+            val diag = remember(lists) { protection.engine.diagnostics }
+            Text(stringResource(R.string.protection_stats_checked, stats.checked), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            if (host != null) {
+                Text(
+                    stringResource(R.string.protection_stats_site, stats.thisSite.ads, stats.thisSite.trackers, stats.thisSite.popups),
+                    style = MaterialTheme.typography.bodySmall, color = c.textSecondary,
+                )
+            }
+            Text(stringResource(R.string.protection_stats_sw, stats.serviceWorkerBlocked), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            Text(
+                stringResource(if (com.deeper.download.browser.ServiceWorkerGuard.available()) R.string.protection_sw_on else R.string.protection_sw_off),
+                style = MaterialTheme.typography.bodySmall, color = c.textMuted,
+            )
+            Text(
+                stringResource(R.string.protection_rules_loaded, diag.networkRules, diag.cosmeticRules, diag.unsupportedTotal),
+                style = MaterialTheme.typography.bodySmall, color = c.textMuted,
+            )
 
             HorizontalDivider(color = c.border)
             Row(verticalAlignment = Alignment.CenterVertically) {

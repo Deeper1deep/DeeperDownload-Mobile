@@ -635,4 +635,20 @@
     <string name="update_dismiss">Más tarde</string>
     <string name="update_current_version" formatted="true">Versión actual: %1$s</string>
     <string name="event_remux_failed">No se pudo convertir a MP4, se conservó el archivo .ts</string>
+    <string name="privacy_block_tracking">Protección contra rastreo</string>
+    <string name="privacy_block_popups">Bloquear ventanas emergentes y redirecciones</string>
+    <string name="privacy_clear_cookies">Borrar cookies</string>
+    <string name="privacy_clear_cache">Borrar caché</string>
+    <string name="privacy_clear_site_data">Borrar datos de sitios (almacenamiento)</string>
+    <string name="privacy_cleared">Hecho</string>
+    <string name="privacy_dnt_note">No rastrear es solo una petición. Los sitios pueden ignorarla.</string>
+    <string name="protection_js_site">JavaScript en este sitio</string>
+    <string name="protection_js_note">Al desactivarlo se recarga la página. Muchos sitios no funcionan sin él.</string>
+    <string name="protection_stats_title">Solicitudes protegidas</string>
+    <string name="protection_stats_checked" formatted="true">Solicitudes revisadas: %1$d</string>
+    <string name="protection_stats_sw" formatted="true">Bloqueadas en service workers: %1$d</string>
+    <string name="protection_stats_site" formatted="true">Este sitio: %1$d anuncios, %2$d rastreadores, %3$d ventanas emergentes</string>
+    <string name="protection_sw_on">Las solicitudes de los service workers están cubiertas.</string>
+    <string name="protection_sw_off">Esta versión de WebView no puede filtrar solicitudes de service workers, así que no están cubiertas.</string>
+    <string name="protection_rules_loaded" formatted="true">Reglas en uso: %1$d de red, %2$d para ocultar elementos. No compatibles y omitidas: %3$d.</string>
 </resources>

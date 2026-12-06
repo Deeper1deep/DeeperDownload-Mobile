@@ -635,4 +635,20 @@
     <string name="update_dismiss">Later</string>
     <string name="update_current_version" formatted="true">Current version: %1$s</string>
     <string name="event_remux_failed">Could not convert to MP4, kept the original .ts file</string>
+    <string name="privacy_block_tracking">Tracking protection</string>
+    <string name="privacy_block_popups">Block pop-ups and redirects</string>
+    <string name="privacy_clear_cookies">Clear cookies</string>
+    <string name="privacy_clear_cache">Clear cache</string>
+    <string name="privacy_clear_site_data">Clear site data (storage)</string>
+    <string name="privacy_cleared">Done</string>
+    <string name="privacy_dnt_note">Do Not Track is only a request. Sites can ignore it.</string>
+    <string name="protection_js_site">JavaScript on this site</string>
+    <string name="protection_js_note">Turning it off reloads the page. Many sites do not work without it.</string>
+    <string name="protection_stats_title">Protected requests</string>
+    <string name="protection_stats_checked" formatted="true">Requests checked: %1$d</string>
+    <string name="protection_stats_sw" formatted="true">Blocked in service workers: %1$d</string>
+    <string name="protection_stats_site" formatted="true">This site: %1$d ads, %2$d trackers, %3$d pop-ups</string>
+    <string name="protection_sw_on">Service worker requests are covered.</string>
+    <string name="protection_sw_off">This WebView version cannot filter service worker requests, so they are not covered.</string>
+    <string name="protection_rules_loaded" formatted="true">Rules in use: %1$d network, %2$d page-hiding. Not supported and skipped: %3$d.</string>
 </resources>

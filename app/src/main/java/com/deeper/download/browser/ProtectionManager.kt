@@ -34,6 +34,16 @@ data class ListStatus(
 
 data class BlockCounts(val ads: Int = 0, val trackers: Int = 0, val popups: Int = 0)
 
+/** What the privacy dashboard shows beyond the blocked counts. All numbers come from real requests seen by the engine. */
+data class ProtectionStats(
+    /** Requests the engine looked at while protection was active, since the app started. */
+    val checked: Long,
+    /** Blocked requests that came from a service worker, since the app started. */
+    val serviceWorkerBlocked: Long,
+    /** Blocked in the page the user is on (by site), since the app started. */
+    val thisSite: BlockCounts,
+)
+
 /**
  * Owns the ad and tracker filter lists: loads them, downloads fresh copies about once a day,
  * remembers which sites are allowed, and counts what was blocked.
@@ -88,6 +98,99 @@ class ProtectionManager(
     val today: StateFlow<BlockCounts> = _today.asStateFlow()
 
     private var updateJob: Job? = null
+
+    // ---- Policy switches (every one changes what the browser does) ----
+
+    private val _cosmetic = MutableStateFlow(prefs.getBoolean(K_COSMETIC, true))
+
+    /** Hide ad boxes inside pages (cosmetic filtering). Network blocking is separate. */
+    val cosmeticEnabled: StateFlow<Boolean> = _cosmetic.asStateFlow()
+
+    private val _tracking = MutableStateFlow(prefs.getBoolean(K_TRACKING, true))
+
+    /** Block requests that the tracker lists (EasyPrivacy and the built-in tracker rules) match. */
+    val trackingProtection: StateFlow<Boolean> = _tracking.asStateFlow()
+
+    private val _popups = MutableStateFlow(prefs.getBoolean(K_POPUP_BLOCK, true))
+
+    /** Stop pop-ups and redirects nobody asked for. */
+    val popupBlocking: StateFlow<Boolean> = _popups.asStateFlow()
+
+    private val _jsOff = MutableStateFlow(prefs.getStringSet(K_JS_OFF, emptySet()).orEmpty().toSet())
+
+    /** Registrable domains where JavaScript is switched off. */
+    val jsDisabledSites: StateFlow<Set<String>> = _jsOff.asStateFlow()
+
+    private val checkedCount = java.util.concurrent.atomic.AtomicLong()
+    private val swBlockedCount = java.util.concurrent.atomic.AtomicLong()
+    private val siteCounts = java.util.concurrent.ConcurrentHashMap<String, BlockCounts>()
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<Runnable>()
+
+    /** Called (from any thread) whenever a switch, the site list or the engine changes, so open pages can refresh. */
+    fun addPolicyListener(l: Runnable) { listeners.addIfAbsent(l) }
+
+    fun removePolicyListener(l: Runnable) { listeners.remove(l) }
+
+    private fun policyChanged() { listeners.forEach { runCatching { it.run() } } }
+
+    fun setCosmeticEnabled(value: Boolean) {
+        if (_cosmetic.value == value) return
+        _cosmetic.value = value
+        prefs.edit().putBoolean(K_COSMETIC, value).apply()
+        policyChanged()
+    }
+
+    fun setTrackingProtection(value: Boolean) {
+        _tracking.value = value
+        prefs.edit().putBoolean(K_TRACKING, value).apply()
+    }
+
+    fun setPopupBlocking(value: Boolean) {
+        _popups.value = value
+        prefs.edit().putBoolean(K_POPUP_BLOCK, value).apply()
+    }
+
+    fun isJavaScriptAllowed(host: String?): Boolean =
+        host == null || _jsOff.value.none { Domains.isSameOrSub(host, it) }
+
+    fun setJavaScriptAllowed(host: String, allowed: Boolean) {
+        val base = Domains.base(host)
+        _jsOff.update { if (allowed) it.filterNot { d -> d == base }.toSet() else it + base }
+        prefs.edit().putStringSet(K_JS_OFF, _jsOff.value).apply()
+        policyChanged()
+    }
+
+    /**
+     * The single place that decides about a request: protection must be on for the page's site, the engine
+     * must match, and the tracker switch must allow a tracker block. Counts what it checks and what it blocks.
+     * [fromServiceWorker] marks requests made by a service worker.
+     */
+    fun decide(url: String, pageHost: String?, type: ResourceType, fromServiceWorker: Boolean = false, explicitType: Boolean = false): BlockKind? {
+        if (!isActiveFor(pageHost)) return null
+        checkedCount.incrementAndGet()
+        val kind = engine.check(url, pageHost, type, explicitType) ?: return null
+        if (kind == BlockKind.TRACKER && !_tracking.value) return null
+        if (fromServiceWorker) swBlockedCount.incrementAndGet()
+        record(kind, pageHost)
+        return kind
+    }
+
+    /** Whether opening [url] as a new window or as an unrequested redirect should be stopped; counts it when so. */
+    fun decidePopup(url: String, pageHost: String?): Boolean {
+        if (!_popups.value || !isActiveFor(pageHost)) return false
+        if (engine.check(url, pageHost, ResourceType.POPUP) == null) return false
+        recordPopup(pageHost)
+        return true
+    }
+
+    /** True when an unrequested new window from this page should be refused (pop-up blocking on and protection active). */
+    fun blocksUnrequestedWindows(pageHost: String?): Boolean = _popups.value && isActiveFor(pageHost)
+
+    fun stats(pageHost: String?): ProtectionStats = ProtectionStats(
+        checkedCount.get(),
+        swBlockedCount.get(),
+        pageHost?.let { siteCounts[Domains.base(it)] } ?: BlockCounts(),
+    )
 
     private fun loadCustomLists(): List<FilterList> {
         val raw = prefs.getString(K_CUSTOM_LISTS, null) ?: return emptyList()
@@ -174,24 +277,36 @@ class ProtectionManager(
     fun setEnabled(value: Boolean) {
         _enabled.value = value
         prefs.edit().putBoolean(K_ENABLED, value).apply()
+        policyChanged()
     }
 
     fun setSiteAllowed(host: String, allowed: Boolean) {
         val base = Domains.base(host)
         _allowed.update { if (allowed) it + base else it.filterNot { d -> d == base }.toSet() }
         prefs.edit().putStringSet(K_ALLOWED, _allowed.value).apply()
+        policyChanged()
     }
 
     fun isSiteAllowed(host: String?): Boolean = host != null && _allowed.value.any { Domains.isSameOrSub(host, it) }
 
-    fun record(kind: BlockKind) {
+    private fun bumpSite(pageHost: String?, kind: BlockKind?) {
+        if (pageHost == null) return
+        if (siteCounts.size > 500) siteCounts.clear()
+        siteCounts.merge(Domains.base(pageHost), if (kind == BlockKind.AD) BlockCounts(ads = 1) else if (kind == BlockKind.TRACKER) BlockCounts(trackers = 1) else BlockCounts(popups = 1)) { a, b ->
+            BlockCounts(a.ads + b.ads, a.trackers + b.trackers, a.popups + b.popups)
+        }
+    }
+
+    fun record(kind: BlockKind, pageHost: String? = null) {
+        bumpSite(pageHost, kind)
         _session.update { if (kind == BlockKind.AD) it.copy(ads = it.ads + 1) else it.copy(trackers = it.trackers + 1) }
         _totals.update { if (kind == BlockKind.AD) it.copy(ads = it.ads + 1) else it.copy(trackers = it.trackers + 1) }
         bumpToday(kind, popup = false)
         saveTotalsSometimes()
     }
 
-    fun recordPopup() {
+    fun recordPopup(pageHost: String? = null) {
+        bumpSite(pageHost, null)
         _session.update { it.copy(popups = it.popups + 1) }
         _totals.update { it.copy(popups = it.popups + 1) }
         bumpToday(null, popup = true)
@@ -221,6 +336,7 @@ class ProtectionManager(
 
     /** Clears the session, today and lifetime counters. */
     fun resetCounters() {
+        siteCounts.clear()
         _session.value = BlockCounts()
         _totals.value = BlockCounts()
         _today.value = BlockCounts()
@@ -361,6 +477,7 @@ class ProtectionManager(
             }
         }
         engine = builder.build()
+        policyChanged()
         _lists.update { all -> all.map { it.copy(ruleLines = counts[it.list.id] ?: 0) } }
         _seedLists.update { all -> all.map { it.copy(ruleLines = seedCounts[it.list.id] ?: 0) } }
     }
@@ -373,6 +490,10 @@ class ProtectionManager(
         private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val MAX_LIST_BYTES = 20L * 1024 * 1024
         private const val K_ENABLED = "enabled"
+        private const val K_COSMETIC = "cosmetic_enabled"
+        private const val K_TRACKING = "tracking_protection"
+        private const val K_POPUP_BLOCK = "popup_blocking"
+        private const val K_JS_OFF = "js_off_sites"
         private const val K_ALLOWED = "allowed"
         private const val K_ADS = "total_ads"
         private const val K_TRACKERS = "total_trackers"
