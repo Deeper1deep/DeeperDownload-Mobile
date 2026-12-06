@@ -112,9 +112,14 @@ already lived in `ui/Kit.kt` and is reused, not redefined.
 
 ## 3. Component API (Phase 2a, in `ui/Components.kt`)
 
-Existing components were not rewritten and no existing signature changed.
-New code builds from these; later phases adopt them at the call sites
-listed in §6. All components take text as `String` parameters from the
+Existing components were not rewritten in Phase 2a. Two signature-level
+changes happened in later phases (see §9): the public
+`TorrentPhaseChip` composable was removed in Phase 4 (it was used only
+inside `ui/TorrentSection.kt`; `torrentPhaseLabel()` was kept), and the
+private `openPrivateTab` in `ui/BrowserScreen.kt` now returns a Boolean
+(Phase 2a, both call sites updated). No other existing signature changed.
+New code builds from these; Phases 2b–4 adopted them at the call sites
+listed in §9. All components take text as `String` parameters from the
 caller — no user-visible literal lives in this file.
 
 ```kotlin
@@ -227,10 +232,12 @@ fr/es/de/pt/tr/ru translations are careful best-effort and **unreviewed**:
 fr "Fermer tous les onglets", es "Cerrar todas las pestañas",
 de "Alle Tabs schließen", pt "Fechar todas as abas",
 tr "Tüm sekmeleri kapat", ru "Закрыть все вкладки".
-No caller uses the key yet; the TabsScreen close-all action (later phase)
-is its first use. Every file's key count rose by exactly 1 (default 616,
+The key's first (and only) caller is the TabsScreen close-all action
+(Phase 3, `ui/TabsScreen.kt`), which reuses the existing `closeTab`
+primitive per tab. Every file's key count rose by exactly 1 (default 616,
 others 615 — the default alone also holds `app_name`, which is
-`translatable="false"`); no duplicate names exist.
+`translatable="false"`); no duplicate names exist. No other string key
+was added anywhere in the redesign (verified in the Phase 5 review).
 
 Candidates deliberately **not** added — an existing key already covers
 the meaning, verified in all 8 files:
@@ -322,13 +329,64 @@ Left intentionally, for later phases (do not treat as oversights):
   (proper names), "Deepe" (developer handle), "YouTube" (brand),
   "Magnet" (icon name), and the two "Deeper" wordmarks above. All
   reviewed; none is a translatable UI string.
-- **Call-site adoption is a later phase.** `DeeperHeader` (Details,
-  Files, Library, Tabs), `SheetHeader` (all `DeeperSheet`/`ModalBottomSheet`
-  call sites), `DeeperInfoBanner` (OfflineBanner-adjacent copies),
-  `DeeperTextField` (raw `OutlinedTextField` sites) and
-  `DeeperProgressBar` (raw `LinearProgressIndicator` sites) are built
-  and ready but not yet wired in. Wiring them is mechanical; this phase
-  deliberately did not refactor screens it was not redesigning.
+- **Call-site adoption is complete (Phases 2b–4).** `DeeperHeader`
+  (Details, Files, Library, Tabs), `SheetHeader` (12 sheet sites),
+  `DeeperInfoBanner`, `DeeperTextField`, `DeeperProgressBar` and
+  `DeeperSegmentedRow` are all wired in; see §9 for the commit list.
+  `DeeperSheet` was deliberately *not* adopted by text-field sheets
+  (Add Link, Batch, Custom Rules, Allowed Sites, Filter Lists,
+  Bookmarks, History) because it provides no `imePadding()` or scroll —
+  those sheets keep their own `ModalBottomSheet` plus `SheetHeader`.
+  Inset handling across `DeeperSheet` call sites is inconsistent (see
+  §9, review finding M1) and must be verified on a gesture-navigation
+  device before release.
+
+## 9. Phases 2b–5 — adoption, review, and known gaps (addendum, 2026-12-06)
+
+Commits on `redesign/complete-ui-v1` after Phase 2a (`5b35640`):
+
+- `8ece349` Downloads list restyle + `DownloadFilter.FAILED` (the only
+  ViewModel logic change in the branch, plus its `visible` branch).
+- `cd71f52` Add Link + batch import restyle (no quality selector, no
+  invalid-link list — both need new logic and were not faked).
+- `a78a66a` Details + Files restyle (all 8 file categories kept).
+- `6e9772d` Browser home / chrome / sheet chrome (logic untouched).
+- `dd3eec0` Tabs + Library (close-all via existing `closeTab`).
+- `4ecc1c7` Protection sheets + media rows (single rename control,
+  format lines from real metadata, SDK gating preserved).
+- `ed96025` Torrent restyle (`TorrentPhaseChip` consolidated into
+  `DeeperStatusChip`; remove-dialog outcomes preserved exactly).
+- `62007a1` Onboarding hero (code-drawn arc, §1 brand moment), About,
+  Diagnostics, WhatsNew (data path untouched).
+- `6c96ca5` Settings sections + clipboard-offer banner (every control
+  calls the same stored setting as before; no fake settings).
+
+Phase 5 was an independent static review (diff base `2155af6b` vs head
+`6c96ca5`, 36 files): **zero Blockers found** — no compile-breaking
+defect, dangling reference, missing string, signature break, engine
+change, or fake feature by static inspection; `build.gradle.kts`,
+`AndroidManifest.xml`, workflows and the update system are byte-identical
+to base, and no `core/`/`engine/`/`platform/`/`browser/`/`torrent/` file
+changed. That is a static-review result only: **no build, test, lint,
+emulator, or device result exists for this branch.** CI (build + tests
++ lint) and real-device checks are still required — open a PR to get CI,
+then test on a phone. Open review items (verify on device; fix if
+confirmed): M1 inconsistent sheet bottom insets; M2 Details omits
+speed/ETA/percentage instead of showing "—" when unknown (layout
+shifts); M3 Torrent details file list is unbounded inside a
+non-scrolling sheet; M4 View-options label width in long locales;
+plus minor items (unused import in LibraryScreen, dead
+`bx_blocked_total` key in all 8 files, unused motion/elevation tokens,
+onboarding arc cap overlap at full sweep, FilterLists status wrapping,
+empty-tabs edge case). Known gaps left deliberately (no fake UI):
+quality selector in Add Link, invalid-link list in batch preview,
+duplicate-media detection, certificate details, torrent upload/seeding
+controls, home-page/search-engine settings, storage-usage settings, a
+Settings Advanced section, `saveFolderUri`/`browserMode` stored but not
+read by the engine, WhatsNew bullets ar/en only, two Toasts without a
+SnackbarHost in scope (Bookmarks import result, Custom Rules import
+error). Full review record: `~/workspace/tools/redesign/` (local only,
+not in the repo).
 
 ## 7. Skills application (how the installed skills were used)
 
