@@ -19,6 +19,7 @@ import com.deeper.download.core.SheetRoute
 import com.deeper.download.core.SheetRouting
 import com.deeper.download.core.YouTubeFormats
 import com.deeper.download.core.YouTubePresentation
+import com.deeper.download.core.YouTubeQualityList
 import com.deeper.download.core.YoutubeUrls
 import com.deeper.download.core.pairVideoWithAudio
 import kotlinx.coroutines.sync.withLock
@@ -31,13 +32,18 @@ import com.deeper.download.core.openBrowserTab
 import com.deeper.download.core.qualityLabel
 import com.deeper.download.core.prepareEditedName
 import com.deeper.download.core.resolvedDownloadName
-import com.deeper.download.core.streamQualityLabel
 import com.deeper.download.core.urlFileName
 import com.deeper.download.core.restoredTabs
 import com.deeper.download.core.snapshotsOf
 import com.deeper.download.core.HistoryEntry
 import com.deeper.download.core.RequestHeaders
 import com.deeper.download.core.addVisit
+import com.deeper.download.core.addShortcut
+import com.deeper.download.core.editShortcut
+import com.deeper.download.core.removeShortcut
+import com.deeper.download.core.addToReadingList
+import com.deeper.download.core.setRead
+import com.deeper.download.core.removeFromReadingList
 import com.deeper.download.core.BookmarkLibrary
 import com.deeper.download.core.BookmarkMergeStats
 import com.deeper.download.core.ClearRange
@@ -108,12 +114,25 @@ data class StreamVariant(
     val isAudioOnly: Boolean = false,
     /** Frames per second, 0 when unknown; shown with the resolution label when genuine. */
     val fps: Int = 0,
-    /** Sound file joined to [url] after both download (a picture-only file); null for a single file. */
-    val audioUrl: String? = null,
     /** Headers the file's server needs (from the video-page reader). */
     val headers: Map<String, String> = emptyMap(),
     /** Offered as an MP3: the sound is converted with ffmpeg after download. */
     val toMp3: Boolean = false,
+    /**
+     * Paired YouTube variants only: the second (audio) stream's URL and
+     * the merged output container (`mp4`/`webm`), carried into the
+     * download candidate so the engine downloads both legs and merges
+     * them. Null for combined streams, audio-only variants and HLS.
+     * A variant with [separateAudio] true and [audioUrl] set is a
+     * complete download and must not be refused.
+     */
+    val audioUrl: String? = null,
+    val mergeContainer: String? = null,
+    /** The stable quality key and the page it came from, for fresh re-resolution after a 403/410. Null except for YouTube quality-list variants. */
+    val sourceKey: String? = null,
+    val sourcePage: String? = null,
+    /** YouTube video variants only: the reported picture codec, shown on the format line. */
+    val videoCodec: String? = null,
 )
 
 /** What the app has learned about one detected item. */
@@ -135,6 +154,8 @@ sealed interface MediaInfo {
         val title: String? = null,
         /** True when every variant carries sound only: the sheet shows this entry under Audio, never as a video download. */
         val audioOnly: Boolean = false,
+        /** A YouTube video: the sheet lays it out as recommended, other formats, audio and advanced sources. */
+        val youTube: Boolean = false,
     ) : MediaInfo
     data class StreamFailed(val reason: FailReason? = null) : MediaInfo
     data object StreamUnsupported : MediaInfo
@@ -286,6 +307,33 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** Small pictures of tabs for the switcher; memory only. */
+    val previews = androidx.compose.runtime.mutableStateMapOf<String, android.graphics.Bitmap>()
+
+    /** Pictures the visible page before the screen leaves it. */
+    fun capturePreview() {
+        val id = _activeTabId.value
+        val current = controllers[id] ?: return
+        if (current.url.isEmpty() || current.rendererGone) {
+            previews.remove(id)
+            return
+        }
+        val view = current.webView
+        if (view.width <= 0 || view.height <= 0) return
+        runCatching {
+            val scale = 0.3f
+            val shot = android.graphics.Bitmap.createBitmap(
+                (view.width * scale).toInt(), (minOf(view.height, view.width * 3 / 2) * scale).toInt(),
+                android.graphics.Bitmap.Config.RGB_565,
+            )
+            val canvas = android.graphics.Canvas(shot)
+            canvas.scale(scale, scale)
+            canvas.translate(-view.scrollX.toFloat(), -view.scrollY.toFloat())
+            view.draw(canvas)
+            previews[id] = shot
+        }
+    }
+
     fun switchTab(tabId: String) {
         if (_tabs.value.none { it.id == tabId }) return
         _activeTabId.value = tabId
@@ -296,6 +344,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun closeTab(tabId: String) {
         val closing = _tabs.value.firstOrNull { it.id == tabId } ?: return
         val (updated, newActive) = closeBrowserTab(_tabs.value, _activeTabId.value, tabId, newTabId())
+        previews.remove(tabId)
         controllers.remove(tabId)?.let { closingController ->
             closingController.destroy()
         }
@@ -327,6 +376,56 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (zoom == tab.textZoom) return
         updateTab(tab.id) { it.copy(textZoom = zoom) }
         controller.setTextZoom(zoom)
+    }
+
+    // ---- Home screen: shortcuts and reading list (see HomeStore) ----
+
+    private val homeStore = com.deeper.download.browser.HomeStore(File(app.filesDir, "browser_home.json"))
+    private val _home = MutableStateFlow(homeStore.load())
+    val home: StateFlow<com.deeper.download.browser.HomeData> = _home.asStateFlow()
+
+    private fun updateHome(next: com.deeper.download.browser.HomeData) {
+        _home.value = next
+        viewModelScope.launch(Io.dispatcher) { runCatching { homeStore.save(_home.value) } }
+    }
+
+    /** Adds (null [id]) or edits a shortcut; false when the address is not valid or the grid is full. */
+    fun saveShortcut(id: String?, title: String, address: String): Boolean {
+        val current = _home.value.shortcuts
+        val next = if (id == null) {
+            addShortcut(current, "s-${System.currentTimeMillis()}", title, address)
+        } else {
+            editShortcut(current, id, title, address)
+        } ?: return false
+        updateHome(_home.value.copy(shortcuts = next))
+        return true
+    }
+
+    fun deleteShortcut(id: String) = updateHome(_home.value.copy(shortcuts = removeShortcut(_home.value.shortcuts, id)))
+
+    fun addCurrentToReadingList(): Boolean {
+        val url = controller.url
+        if (!url.startsWith("http")) return false
+        updateHome(_home.value.copy(reading = addToReadingList(_home.value.reading, url, controller.title, System.currentTimeMillis())))
+        return true
+    }
+
+    fun markRead(url: String, read: Boolean) = updateHome(_home.value.copy(reading = setRead(_home.value.reading, url, read)))
+
+    fun deleteReadingItem(url: String) = updateHome(_home.value.copy(reading = removeFromReadingList(_home.value.reading, url)))
+
+    /** Opens an address from outside the browser (a home-screen shortcut) without replacing the current page. */
+    fun openInNewTab(url: String) {
+        if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return
+        val blank = activeTab()?.let { !it.incognito && it.url.isEmpty() && controller.url.isEmpty() } == true
+        if (!blank) newTab()
+        // At the tab limit the current tab is reused, unless it is private.
+        if (!activeIsPrivate()) controller.load(url)
+    }
+
+    /** Closes every private tab, which also deletes the private profile. Used by Exit. */
+    fun closePrivateTabs() {
+        _tabs.value.filter { it.incognito }.forEach { closeTab(it.id) }
     }
 
     // ---- History and bookmarks (stored locally, see BrowserStore) ----
@@ -626,6 +725,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun retry(media: DetectedMedia) {
         started.add(media.url)
+        if (YoutubeUrls.isYouTubeVideoUrl(media.url)) youTube.forget(media.url)
         _info.update { it + (media.url to MediaInfo.Loading) }
         viewModelScope.launch {
             controller.scanNow()
@@ -653,10 +753,13 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         else -> FailReason.of(e)
     }
 
-    /** Re-probes every item in [items] (the media sheet's Refresh). The current page is re-offered as a YouTube entry first, so a refresh on a YouTube page re-extracts even when the entry was lost on first load. */
+    /** Re-probes every item in [items] (the media sheet's Refresh). The current page is re-offered as a YouTube entry first, so a refresh on a YouTube page re-extracts even when the entry was lost on first load. Cached YouTube extractions are forgotten first, so Refresh really re-extracts instead of returning the 5-minute cache. */
     fun refreshInfo(items: List<DetectedMedia>) {
         controller.ensureYouTubeEntry()
-        items.forEach { started.remove(it.url) }
+        items.forEach { item ->
+            if (YoutubeUrls.isYouTubeVideoUrl(item.url)) youTube.forget(item.url)
+            started.remove(item.url)
+        }
         items.forEach { ensureInfo(it) }
     }
 
@@ -692,14 +795,18 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * A YouTube video page: the extractor turns the page address into
-     * stream choices, reusing the same format picker as the add-link
-     * flow. Combined and sound-only streams download as plain files;
-     * picture-only streams are listed disabled (the sheet's existing
-     * separate-audio note) because the app has no merge yet. A live
-     * broadcast is unsupported, and an HLS playlist is offered only
-     * when no plain-file choice exists. Failures (age-restricted,
-     * private, sign-in) reach [resolveSafely] as exceptions and show
-     * as a failed row, like any other probe failure.
+     * stream choices through the quality list ([YouTubeQualityList]):
+     * combined streams download directly, picture-only streams are
+     * paired with audio and merged by the engine, and exactly one
+     * audio-only choice is offered. No YouTube variant is listed
+     * disabled for needing audio any more: `separateAudio` on a
+     * YouTube variant is always false, and the flag now only means
+     * "HLS variant with a separate audio playlist" (see
+     * [resolveStream]). A live broadcast is unsupported, and an HLS
+     * playlist is offered only when no combined stream survived
+     * validation. Failures (age-restricted, private, sign-in) reach
+     * [resolveSafely] as exceptions and show as a failed row, like any
+     * other probe failure.
      */
     private suspend fun resolveYouTube(media: DetectedMedia): MediaInfo {
         // The extractor is always given the canonical watch address,
@@ -713,12 +820,13 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         // duration, would discard downloadable replays.
         if (video.isLive) return MediaInfo.StreamUnsupported
         val presentation = YouTubeFormats.presentation(video)
-        val variants = presentation.options.map { option ->
+        val options = YouTubeQualityList.buildQualityList(video)
+        val variants = options.map { option ->
             StreamVariant(
                 url = option.url,
-                label = streamQualityLabel(option.height, option.fps, option.bitrate.toLong(), option.mimeType, option.extension, option.isAudioOnly),
+                label = option.label,
                 estimatedBytes = option.estimatedBytes,
-                separateAudio = option.isVideoOnly,
+                separateAudio = false,
                 height = option.height,
                 bandwidth = option.bitrate.toLong(),
                 isDirectFile = true,
@@ -726,6 +834,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 extension = option.extension,
                 isAudioOnly = option.isAudioOnly,
                 fps = option.fps,
+                audioUrl = option.audioUrl,
+                mergeContainer = option.mergeContainer,
+                sourceKey = option.sourceKey,
+                sourcePage = canonicalUrl,
+                videoCodec = option.videoCodec,
             )
         }.toMutableList()
         // Picture-only MP4 streams that have an M4A sound stream to go with them are joined after
@@ -772,6 +885,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             directFiles = variants.all { it.isDirectFile },
             title = title,
             audioOnly = variants.all { it.isAudioOnly },
+            youTube = true,
         )
     }
 
@@ -898,14 +1012,15 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * The default variant of a resolved stream when the user did not pick
-     * one: the first combined (picture + sound) variant. A sound-only
-     * variant is the default only when the entry itself is sound-only —
-     * a video download must never default to an audio-only stream.
-     * Picture-only variants (needing a merge the app cannot do) are
-     * never a default.
+     * one: the first combined (picture + sound) or paired variant. A
+     * sound-only variant is the default only when the entry itself is
+     * sound-only — a video download must never default to an
+     * audio-only stream. Variants that need a separate audio track
+     * with no paired audio URL (HLS separate-audio variants) are never
+     * a default.
      */
     private fun defaultStreamVariant(info: MediaInfo.Stream): StreamVariant? {
-        val downloadable = info.variants.filterNot { it.separateAudio }
+        val downloadable = info.variants.filterNot { it.separateAudio && it.audioUrl == null }
         return downloadable.firstOrNull { !it.isAudioOnly } ?: downloadable.firstOrNull()
     }
 
@@ -913,7 +1028,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
      * The filename [download] would use for this media/variant when no
      * override is given: the name the sheet shows and the editor is
      * pre-filled with. Null when the media has not resolved yet or the
-     * variant needs separate audio. The one place the default name is
+     * variant needs separate audio with no paired audio URL. The one place the default name is
      * computed, so the sheet, the editor, and the download agree.
      */
     fun defaultFileName(media: DetectedMedia, variant: StreamVariant? = null): String? {
@@ -932,7 +1047,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             }
             is MediaInfo.Stream -> {
                 val chosen = variant ?: defaultStreamVariant(info) ?: return null
-                if (chosen.separateAudio) return null
+                if (chosen.separateAudio && chosen.audioUrl == null) return null
                 val quality = chosen.label.ifBlank { qualityLabel(chosen.height, chosen.bandwidth) }
                 val ext = if (chosen.isDirectFile) {
                     // D29: the extractor's own extension wins over a MIME
@@ -958,6 +1073,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             }
             else -> null
         }
+    }
+
+    /** A YouTube entry's file name without quality or extension: what its one name editor starts from. */
+    fun defaultBaseName(media: DetectedMedia): String? {
+        val info = _info.value[media.url] as? MediaInfo.Stream ?: return null
+        return resolvedDownloadName(listOf(info.title, controller.title, media.label, urlFileName(media.url)), "")
     }
 
     /** The name an edited value would actually be saved as (sanitized, extension corrected, uniquified), or null when unresolved. */
@@ -996,22 +1117,27 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             }
             is MediaInfo.Stream -> {
                 // No explicit variant: the default is the first combined
-                // variant, never a sound-only one (see
+                // or paired variant, never a sound-only one (see
                 // defaultStreamVariant). An explicit variant tap is
                 // honoured as tapped — including an audio variant the
                 // user chose from an Audio row.
                 val chosen = variant ?: defaultStreamVariant(info) ?: return false
-                if (chosen.separateAudio) return false
+                if (chosen.separateAudio && chosen.audioUrl == null) return false
                 if (chosen.isDirectFile) {
-                    // A YouTube stream: one plain file, saved under the page
-                    // title and its quality, with the page as Referer (the
-                    // engine adds the browser's cookies per address).
+                    // A YouTube stream: one plain file (combined), or a
+                    // paired video+audio download the engine merges,
+                    // saved under the page title and its quality, with
+                    // the page as Referer (the engine adds the browser's
+                    // cookies per address).
                     val defaultName = defaultFileName(media, chosen) ?: return false
+                    // A YouTube entry has one typed name for all its qualities; the
+                    // chosen quality's extension is applied to it.
+                    val typedName = if (info.youTube) nameDraft(fileNameDraftKey(media.url, null)) else nameOverride
                     deeper.engine.add(
                         listOf(
                             Candidate(
                                 url = chosen.url,
-                                fileName = applyNameOverride(defaultName, nameOverride, takenNames),
+                                fileName = applyNameOverride(defaultName, typedName, takenNames),
                                 mimeType = chosen.mimeType,
                                 sizeBytes = chosen.estimatedBytes,
                                 announcesRanges = false,
@@ -1022,6 +1148,9 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                                 audioUrl = chosen.audioUrl,
                                 headers = chosen.headers + sentHeaders(media.url),
                                 toMp3 = chosen.toMp3,
+                                mergeContainer = chosen.mergeContainer,
+                                sourceKey = chosen.sourceKey,
+                                sourcePage = chosen.sourcePage ?: page,
                             ),
                         ),
                     )
@@ -1032,7 +1161,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     listOf(
                         Candidate(
                             url = chosen.url,
-                            fileName = applyNameOverride(defaultName, nameOverride, takenNames),
+                            fileName = applyNameOverride(defaultName, if (info.youTube) nameDraft(fileNameDraftKey(media.url, null)) else nameOverride, takenNames),
                             mimeType = if (info.fragmented) "video/mp4" else "video/mp2t",
                             sizeBytes = chosen.estimatedBytes,
                             announcesRanges = false,

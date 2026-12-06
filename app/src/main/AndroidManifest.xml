@@ -17,6 +17,8 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+    <!-- Lets the user install an update APK the app downloaded (in-app updates only; the system installer always runs). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:usesCleartextTraffic="true"
@@ -53,6 +55,14 @@
                 <data android:scheme="magnet" />
             </intent-filter>
         </activity>
+
+        <!-- Pinned home-screen shortcuts (web pages only). -->
+        <activity
+            android:name=".OpenPageActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <service
             android:name=".platform.DownloadService"

@@ -122,6 +122,11 @@ class DownloadStore(private val file: File) {
         i.targetRef?.let { o.put("targetRef", it) }
         i.savedUri?.let { o.put("savedUri", it) }
         i.savedPath?.let { o.put("savedPath", it) }
+        i.audioUrl?.let { o.put("audioUrl", it) }
+        i.audioFileName?.let { o.put("audioFileName", it) }
+        i.mergeContainer?.let { o.put("mergeContainer", it) }
+        i.sourceKey?.let { o.put("sourceKey", it) }
+        i.sourcePage?.let { o.put("sourcePage", it) }
         val events = JSONArray()
         i.events.forEach { e ->
             val eo = JSONObject().put("t", e.time).put("c", e.code)
@@ -167,6 +172,11 @@ class DownloadStore(private val file: File) {
             savedUri = o.optString("savedUri").takeIf { it.isNotEmpty() },
             savedPath = o.optString("savedPath").takeIf { it.isNotEmpty() },
             events = events,
+            audioUrl = o.optString("audioUrl").takeIf { it.isNotEmpty() },
+            audioFileName = o.optString("audioFileName").takeIf { it.isNotEmpty() },
+            mergeContainer = o.optString("mergeContainer").takeIf { it.isNotEmpty() },
+            sourceKey = o.optString("sourceKey").takeIf { it.isNotEmpty() },
+            sourcePage = o.optString("sourcePage").takeIf { it.isNotEmpty() },
         )
     }
 }

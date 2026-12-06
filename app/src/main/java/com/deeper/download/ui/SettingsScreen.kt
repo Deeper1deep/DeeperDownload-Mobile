@@ -161,6 +161,8 @@ fun SettingsScreen() {
     var showAbout by remember { mutableStateOf(false) }
     var showClearData by remember { mutableStateOf(false) }
     val browserVm: BrowserViewModel = viewModel()
+    val updateVm: AppUpdateViewModel = viewModel()
+    val updateState by updateVm.state.collectAsStateWithLifecycle()
     // Folder picker for the save-folder setting: the chosen tree URI is stored
     // as a string, and the persistable permission is taken so it survives
     // restarts. The engine does not read it yet (a later change wires that).
@@ -296,6 +298,15 @@ fun SettingsScreen() {
                 }
             }
 
+            SectionTitle(stringResource(R.string.settings_section_updates))
+            Panel(Modifier.fillMaxWidth()) {
+                UpdateSettingsRows(
+                    state = updateState,
+                    onCheckNow = { updateVm.check(manual = true) },
+                    onUpdate = { updateVm.onUpdateTapped() },
+                )
+            }
+
             SectionTitle(stringResource(R.string.settings_section_appearance))
             Panel(Modifier.fillMaxWidth()) {
                 Column {
@@ -414,6 +425,7 @@ fun SettingsScreen() {
                 TextButton(onClick = {
                     showClearData = false
                     browserVm.clearHistory()
+                    com.deeper.download.browser.FaviconStore.clear(context)
                     android.webkit.CookieManager.getInstance().removeAllCookies(null)
                     android.webkit.WebStorage.getInstance().deleteAllData()
                     runCatching { browserVm.controller.webView.clearCache(true) }

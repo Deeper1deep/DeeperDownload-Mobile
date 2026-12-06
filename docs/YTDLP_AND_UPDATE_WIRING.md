@@ -3,7 +3,9 @@
 Companion to the pure logic in `core/` (`MiniJson`, `YtDlpInfo`,
 `YtDlpCommand`, `YtDlpProgress`, `MergePlan`, `AppUpdate`). Everything
 there is platform-free and unit-tested; this page says how the engine and
-the app shell should call it. Nothing in this PR wires anything yet.
+the app shell should call it. Part 1 (yt-dlp) is not wired yet; Part 2
+(in-app updates) is wired in `platform/AppUpdateChecker`,
+`platform/AppUpdateInstall`, and `ui/AppUpdateViewModel`.
 
 ## Part 1 — yt-dlp downloads
 
@@ -62,17 +64,23 @@ remuxer first, yt-dlp/ffmpeg second.
 
 ### Where the manifest lives
 
-A separate public repository, **DeeperDownload-Mobile-Updates**, holds
-one file, `manifest.json`, on its default branch, read over HTTPS from
-the raw URL:
+A separate public repository, **DeeperDownload-Updates**, holds one
+file, `latest.json`, on its default branch, read over HTTPS from the
+raw URL:
 
 ```
-https://raw.githubusercontent.com/Deeper1deep/DeeperDownload-Mobile-Updates/main/manifest.json
+https://raw.githubusercontent.com/Deeper1deep/DeeperDownload-Updates/main/latest.json
 ```
 
 Each release publishes the APK as a GitHub Release asset **in that repo**
-and updates `manifest.json` in the same commit. (The app repo itself
-stays free of binaries.)
+and updates `latest.json` in the same commit. (The app repo itself
+stays free of binaries.) The release workflow
+(`.github/workflows/release.yml` in the app repo) writes exactly the
+fields below — it never writes `notes`, `minVersionCode`, or
+`publishedAt`, so a release-published manifest cannot trigger a forced
+update until the workflow is changed to write `minVersionCode`. The
+parser and the forced-update logic are implemented anyway, for when it
+does.
 
 ### The manifest format (exact)
 
@@ -80,42 +88,72 @@ stays free of binaries.)
 {
   "versionName": "2.4.0",
   "versionCode": 24,
-  "apkUrl": "https://github.com/Deeper1deep/DeeperDownload-Mobile-Updates/releases/download/v2.4.0/app-release.apk",
+  "apkUrl": "https://github.com/Deeper1deep/DeeperDownload-Updates/releases/download/v2.4.0/DeeperDownload-2.4.0.apk",
   "sha256": "<lowercase hex SHA-256 of the APK file>",
   "sizeBytes": 8388608,
-  "notes": "What changed, one or two lines.",
-  "minVersionCode": 20,
-  "publishedAt": "2026-12-01"
+  "signingCertSha256": "<lowercase hex SHA-256 of the release signing certificate>"
 }
 ```
 
 `versionName`, `versionCode`, `apkUrl`, `sha256` and `sizeBytes` are
-required (the parser rejects the document without them); `notes`,
-`minVersionCode` (default 0) and `publishedAt` are optional.
+required (the parser rejects the document without them);
+`signingCertSha256`, `notes`, `minVersionCode` (default 0) and
+`publishedAt` are optional and default to empty/zero when absent.
 `parseReleaseManifest` in `core/AppUpdate.kt` reads exactly this shape.
+`signingCertSha256` is parsed for the record only: installation is
+never gated on it (see step 4).
 
-### The check flow (app shell, later PR)
+### The check flow (app shell, wired in `ui/AppUpdateViewModel` and `platform/AppUpdateChecker`)
 
-1. On app start (at most once a day), download `manifest.json` with the
-   app's OkHttp client and `parseReleaseManifest` it. Any failure —
-   offline, bad JSON — means "no update information", silently.
+1. On app start (at most once per 12 hours, throttled by the pure
+   `shouldCheckUpdate` in `core/AppUpdate.kt` with the last-check time
+   stored in `SettingsRepository`), fetch `latest.json` with a bare
+   OkHttp client (no browser request context, no WebView cookies) and
+   `parseReleaseManifest` it. Any failure — offline, timeout, HTTP
+   error, a redirect away from `raw.githubusercontent.com`, bad JSON —
+   means "no update information", silently. A manual "Check for
+   updates" row in Settings always fetches (bypassing the throttle)
+   and shows the result.
 2. `decideUpdate(installedVersionCode, manifest)`:
-   `UP_TO_DATE` → do nothing. `UPDATE_AVAILABLE` → show the update row
-   in Settings (version name + notes). `FORCED` (install below
-   `minVersionCode`) → the same row, not dismissible, worded as
-   required.
-3. On the user's tap, download `apkUrl` as a normal download item into
-   the app's cache directory, showing `sizeBytes` as the expected total.
-4. Before offering the install, verify the file:
-   `verifySha256(apkInputStream, manifest.sha256)` must pass, and the
-   APK's signing certificate must match the installed app's —
-   read both fingerprints (installed: `PackageManager` signing info;
-   the downloaded APK: `getPackageArchiveInfo` with signing flags) and
-   compare them with `certFingerprintsMatch`. Either check failing
-   deletes the file and shows an error; an APK signed with a different
-   key must never reach the installer.
+   `UP_TO_DATE` → do nothing. `UPDATE_AVAILABLE` → a dismissible
+   banner on the Downloads tab (dismissed per version, stored in
+   `SettingsRepository`) and an update row in Settings (version name +
+   size + Update button). `FORCED` (install below `minVersionCode`) →
+   a non-dismissible blocking dialog that offers the Update action and
+   never strands the user: a failed download or a missing install
+   permission shows its error and a Retry / open-Settings action
+   inside the same flow.
+3. Nothing downloads without the user tapping Update. A confirmation
+   dialog shows the size (and a mobile-data warning when the current
+   network is metered and not Wi-Fi, from `NetworkMonitor`). The APK
+   is then downloaded into the app's internal cache directory
+   (`cacheDir/updates/`, shared with the installer through a
+   `cache-path` entry in `file_paths.xml`) — never as a normal
+   download item, so it never appears in the Downloads list — with
+   progress and cancel; a partial file is deleted on cancel or
+   failure. Only `https` URLs on `github.com`,
+   `objects.githubusercontent.com`, or `release-assets.githubusercontent.com`
+   are accepted, on both the initial URL and the final URL after
+   redirects (`isAllowedUpdateUrl` / `isAllowedUpdateHost` in
+   `core/AppUpdate.kt`), and downloading aborts if more bytes arrive
+   than `sizeBytes` promises.
+4. Before offering the install, verify the file: its size must equal
+   `sizeBytes` and `verifySha256(apkInputStream, manifest.sha256)`
+   must pass (`verifyApkFile` in `core/AppUpdate.kt`). Either check
+   failing deletes the file and shows an error; an unverified file
+   must never reach the installer. The manifest's `signingCertSha256`
+   is not compared: Android's installer already enforces same-signer
+   updates for release builds, and debug builds use a different
+   (debug) certificate, so gating on it would block debug flows.
+   (`certFingerprintsMatch` remains available in `core/AppUpdate.kt`
+   for fingerprint comparison if a future flow needs it.)
 5. Hand the verified file to the system installer
-   (`ACTION_VIEW` with a `FileProvider` URI, `application/vnd.android.package-archive`).
-   Android itself re-checks the signature at install time; steps 4–5 are
-   the app's own guarantee that what it downloaded is what the manifest
-   promised.
+   (`ACTION_VIEW` with a `FileProvider` URI, `application/vnd.android.package-archive`,
+   `REQUEST_INSTALL_PACKAGES` in the manifest). If installs from
+   unknown sources are not allowed for this app, the user is shown
+   an explanation and sent to
+   `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` for this package;
+   the permission is re-checked on return. There is no silent
+   install. Android itself re-checks the signature at install time;
+   steps 3–5 are the app's own guarantee that what it downloaded is
+   what the manifest promised.

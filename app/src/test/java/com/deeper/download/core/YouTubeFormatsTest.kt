@@ -88,6 +88,24 @@ class YouTubeFormatsTest {
     }
 
     @Test
+    fun videoOnlyStreamsFieldIsIncludedInThePresentationUnion() {
+        val video = ExtractedYouTubeVideo(
+            title = "Test Video",
+            durationSeconds = 600,
+            isLive = false,
+            videoStreams = listOf(combined("https://x/360", 360, 800_000)),
+            audioStreams = emptyList(),
+            hlsUrl = null,
+            videoOnlyStreams = listOf(videoOnly("https://x/1080", 1080, 5_000_000)),
+            rawVideoOnlyStreams = 1,
+        )
+        val presentation = YouTubeFormats.presentation(video)
+        assertEquals(listOf("https://x/360", "https://x/1080"), presentation.options.map { it.url })
+        assertEquals(2, presentation.validatedVideo)
+        assertTrue(presentation.options[1].isVideoOnly)
+    }
+
+    @Test
     fun heightOfParsesResolutionStrings() {
         assertEquals(720, YouTubeFormats.heightOf("720p"))
         assertEquals(720, YouTubeFormats.heightOf("720p60"))

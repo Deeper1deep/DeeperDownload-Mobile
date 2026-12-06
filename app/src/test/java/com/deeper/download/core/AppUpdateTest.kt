@@ -38,6 +38,19 @@ class AppUpdateTest {
         )!!
         assertEquals("", minimal.notes)
         assertEquals(0, minimal.minVersionCode)
+        // The signing-certificate fingerprint is optional and defaults to empty.
+        assertEquals("", minimal.signingCertSha256)
+    }
+
+    @Test
+    fun manifestParsesSigningCertSha256() {
+        val withCert = parseReleaseManifest(
+            """{"versionName":"1.0","versionCode":1,"apkUrl":"https://x/a.apk","sha256":"ab","sizeBytes":10,"signingCertSha256":"BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD"}""",
+        )!!
+        assertEquals(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            withCert.signingCertSha256,
+        )
     }
 
     @Test
@@ -45,6 +58,22 @@ class AppUpdateTest {
         assertNull(parseReleaseManifest("""{"versionName":"1.0","versionCode":1}"""))
         assertNull(parseReleaseManifest("not json"))
         assertNull(parseReleaseManifest("""{"versionName":"1.0","versionCode":"24","apkUrl":"u","sha256":"s","sizeBytes":1}"""))
+        // Every required field is required: each absence rejects the document.
+        assertNull(parseReleaseManifest("""{"versionCode":1,"apkUrl":"u","sha256":"s","sizeBytes":1}"""))
+        assertNull(parseReleaseManifest("""{"versionName":"1.0","apkUrl":"u","sha256":"s","sizeBytes":1}"""))
+        assertNull(parseReleaseManifest("""{"versionName":"1.0","versionCode":1,"sha256":"s","sizeBytes":1}"""))
+        assertNull(parseReleaseManifest("""{"versionName":"1.0","versionCode":1,"apkUrl":"u","sizeBytes":1}"""))
+        assertNull(parseReleaseManifest("""{"versionName":"1.0","versionCode":1,"apkUrl":"u","sha256":"s"}"""))
+        // An array or an empty document is not a manifest.
+        assertNull(parseReleaseManifest("[]"))
+        assertNull(parseReleaseManifest(""))
+        // Unknown keys are ignored.
+        assertEquals(
+            1,
+            parseReleaseManifest(
+                """{"versionName":"1.0","versionCode":1,"apkUrl":"u","sha256":"s","sizeBytes":1,"futureField":true}""",
+            )!!.versionCode,
+        )
     }
 
     @Test
@@ -55,6 +84,100 @@ class AppUpdateTest {
         assertEquals(UpdateDecision.UP_TO_DATE, decideUpdate(25, m))
         assertEquals(UpdateDecision.FORCED, decideUpdate(19, m)) // below the minimum of 20
         assertEquals(UpdateDecision.UPDATE_AVAILABLE, decideUpdate(20, m))
+        // One below the minimum is forced; at the minimum it is a normal update.
+        assertEquals(UpdateDecision.FORCED, decideUpdate(19, m))
+        // Nothing newer wins over the minimum: an install at the manifest
+        // version is up to date even when the minimum is above it.
+        val older = m.copy(versionCode = 18, minVersionCode = 20)
+        assertEquals(UpdateDecision.UP_TO_DATE, decideUpdate(18, older))
+        assertEquals(UpdateDecision.UP_TO_DATE, decideUpdate(19, older))
+    }
+
+    @Test
+    fun hostAllowList() {
+        assertTrue(isAllowedUpdateUrl("https://github.com/Deeper1deep/DeeperDownload-Updates/releases/download/v1/a.apk"))
+        assertTrue(isAllowedUpdateUrl("https://objects.githubusercontent.com/x/a.apk"))
+        assertTrue(isAllowedUpdateUrl("https://release-assets.githubusercontent.com/x/a.apk"))
+        // Uppercase scheme and host are still the same hosts.
+        assertTrue(isAllowedUpdateUrl("HTTPS://GITHUB.COM/x/a.apk"))
+        // Plain HTTP is rejected outright, even on an allowed host.
+        assertFalse(isAllowedUpdateUrl("http://github.com/x/a.apk"))
+        // Other hosts are rejected, including lookalikes and subdomains.
+        assertFalse(isAllowedUpdateUrl("https://example.com/x/a.apk"))
+        assertFalse(isAllowedUpdateUrl("https://github.com.evil.example/x/a.apk"))
+        assertFalse(isAllowedUpdateUrl("https://evil.github.com/x/a.apk"))
+        assertFalse(isAllowedUpdateUrl("https://sub.objects.githubusercontent.com/x/a.apk"))
+        // Malformed URLs and missing hosts are rejected.
+        assertFalse(isAllowedUpdateUrl("not a url"))
+        assertFalse(isAllowedUpdateUrl(""))
+        assertFalse(isAllowedUpdateUrl("https:///x/a.apk"))
+        assertFalse(isAllowedUpdateUrl("ftp://github.com/x/a.apk"))
+        // The host rule itself: exact, case-insensitive, blank is not allowed.
+        assertTrue(isAllowedUpdateHost("github.com"))
+        assertTrue(isAllowedUpdateHost("GitHub.COM"))
+        assertFalse(isAllowedUpdateHost("evil.github.com"))
+        assertFalse(isAllowedUpdateHost(null))
+        assertFalse(isAllowedUpdateHost(""))
+    }
+
+    @Test
+    fun manifestVerifiabilityGate() {
+        val abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        val good = ReleaseManifest("1.0", 1, "https://github.com/x/a.apk", abc, 3)
+        assertTrue(manifestIsVerifiable(good))
+        // Uppercase hashes count as verifiable (they normalize to lowercase).
+        assertTrue(manifestIsVerifiable(good.copy(sha256 = abc.uppercase())))
+        assertFalse(manifestIsVerifiable(good.copy(sha256 = "")))
+        assertFalse(manifestIsVerifiable(good.copy(sha256 = "ab")))
+        assertFalse(manifestIsVerifiable(good.copy(sha256 = "z".repeat(64))))
+        assertFalse(manifestIsVerifiable(good.copy(sizeBytes = 0)))
+        assertFalse(manifestIsVerifiable(good.copy(sizeBytes = -1)))
+    }
+
+    @Test
+    fun apkFileVerification() {
+        val abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        val manifest = ReleaseManifest("1.0", 1, "https://github.com/x/a.apk", abc, 3)
+        val file = java.io.File.createTempFile("update-test-", ".apk")
+        try {
+            file.writeBytes("abc".toByteArray())
+            assertTrue(verifyApkFile(file, manifest))
+            // Size mismatch: the bytes are right but the manifest expects more.
+            assertFalse(verifyApkFile(file, manifest.copy(sizeBytes = 4)))
+            assertFalse(verifyApkFile(file, manifest.copy(sizeBytes = 2)))
+            // Hash mismatch: the size is right but the content is not.
+            assertFalse(verifyApkFile(file, manifest.copy(sha256 = "0".repeat(64))))
+            // A different file with the same size also fails the hash check.
+            file.writeBytes("abd".toByteArray())
+            assertFalse(verifyApkFile(file, manifest))
+            // An unverifiable manifest never verifies a file.
+            file.writeBytes("abc".toByteArray())
+            assertFalse(verifyApkFile(file, manifest.copy(sha256 = "ab")))
+            // A missing file never verifies.
+            assertFalse(verifyApkFile(java.io.File(file.parentFile, "definitely-not-here-1.apk"), manifest))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun updateCheckThrottle() {
+        val interval = UPDATE_CHECK_INTERVAL_MILLIS
+        assertEquals(12L * 60 * 60 * 1000, interval)
+        // Never checked: due.
+        assertTrue(shouldCheckUpdate(null, 1_000L))
+        // A recent check is skipped.
+        assertFalse(shouldCheckUpdate(1_000L, 1_000L + interval - 1))
+        assertFalse(shouldCheckUpdate(1_000L, 1_000L))
+        // Exactly one interval later is due: the boundary belongs to "due".
+        assertTrue(shouldCheckUpdate(1_000L, 1_000L + interval))
+        // Older than the interval is due.
+        assertTrue(shouldCheckUpdate(1_000L, 1_000L + interval + 1))
+        // A clock that moved backwards means due.
+        assertTrue(shouldCheckUpdate(2_000L, 1_000L))
+        // A custom interval is honoured.
+        assertFalse(shouldCheckUpdate(0L, 500L, 1_000L))
+        assertTrue(shouldCheckUpdate(0L, 1_000L, 1_000L))
     }
 
     @Test

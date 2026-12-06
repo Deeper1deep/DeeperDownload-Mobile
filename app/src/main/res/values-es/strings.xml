@@ -540,6 +540,8 @@
     <string name="error_sign_in_required">Este archivo requiere iniciar sesión: inicia sesión en el navegador y vuelve a intentarlo</string>
     <string name="error_third_party_cookies_hint">Bloquear las cookies de terceros puede ser la causa: prueba a desactivarlo en Ajustes y vuelve a intentarlo</string>
     <string name="error_timeout">Se agotó el tiempo de conexión con el servidor. Vuelve a intentarlo.</string>
+    <string name="error_merge_failed">No se pudieron combinar el vídeo y el audio en un archivo. Inténtalo de nuevo.</string>
+    <string name="error_quality_gone">Esta calidad ya no está disponible. Actualiza los formatos disponibles e inténtalo de nuevo.</string>
     <string name="error_tls">No se pudo conectar de forma segura con el servidor. Comprueba la fecha, la hora y la red, y vuelve a intentarlo.</string>
     <string name="filename_corrected">Se guardará como: %1$s</string>
     <string name="media_dash_unsupported">Esta es una transmisión DASH, que aún no se puede descargar.</string>
@@ -574,4 +576,62 @@
     <string name="add_save_to">Save to (tap to change)</string>
     <string name="add_later">Later</string>
     <string name="add_audio_only">Audio only</string>
+    <string name="bx_cert_error">Problema de certificado</string>
+    <string name="bx_secure_body">La conexión con este sitio está cifrada. Eso no significa que el sitio sea de fiar.</string>
+    <string name="bx_insecure_body">La conexión no está cifrada. No introduzcas contraseñas ni datos de pago.</string>
+    <string name="bx_cert_body">El certificado del sitio no es válido, así que no se cargó la página.</string>
+    <string name="bx_reading_list">Lista de lectura</string>
+    <string name="bx_add_reading">Añadir a la lista de lectura</string>
+    <string name="bx_reading_added">Añadida a la lista de lectura</string>
+    <string name="bx_reading_empty">No hay páginas guardadas. Solo se guardan enlaces; para abrirlas hace falta conexión.</string>
+    <string name="bx_mark_read">Marcar como leída</string>
+    <string name="bx_mark_unread">Marcar como no leída</string>
+    <string name="bx_add_bookmark">Añadir marcador</string>
+    <string name="bx_add_home_screen">Añadir a la pantalla de inicio</string>
+    <string name="bx_pin_unsupported">Tu launcher no admite accesos directos</string>
+    <string name="bx_private_no_pin">Las páginas privadas no se pueden añadir al inicio</string>
+    <string name="bx_ad_blocker">Bloqueador de anuncios</string>
+    <string name="bx_exit">Salir</string>
+    <string name="bx_exit_body">Se cerrarán las pestañas privadas y se borrarán sus datos. Las descargas en curso continúan.</string>
+    <string name="bx_continue">Seguir navegando</string>
+    <string name="bx_see_all">Ver todo</string>
+    <string name="bx_add_shortcut">Añadir</string>
+    <string name="bx_edit_shortcut">Editar acceso directo</string>
+    <string name="bx_edit">Editar</string>
+    <string name="bx_save">Guardar</string>
+    <string name="bx_name">Nombre</string>
+    <string name="bx_address">Dirección</string>
+    <string name="bx_invalid_address">Escribe una dirección válida</string>
+    <string name="bx_blocked_total">Bloqueados hasta ahora: %1$d</string>
+    <string name="bx_private_saved">Las páginas privadas no se guardan en el historial; sus cookies y datos se borran al cerrar todas las pestañas privadas.</string>
+    <string name="bx_private_limits">Los archivos descargados permanecen; los sitios, tu proveedor y tu red aún pueden ver tu actividad.</string>
+    <string name="media_more_formats">Más formatos (%1$d)</string>
+    <string name="media_advanced_sources">Fuentes avanzadas</string>
+    <string name="media_no_reencoding">Sin recodificación</string>
+    <string name="media_recommended">Recomendado</string>
+    <string name="update_available">Actualización disponible</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">Actualización obligatoria</string>
+    <string name="update_forced_body">Debes instalar esta versión para seguir usando la app.</string>
+    <string name="update_whats_new">Novedades</string>
+    <string name="update_button">Actualizar</string>
+    <string name="update_check_now">Buscar actualizaciones</string>
+    <string name="update_checking">Buscando…</string>
+    <string name="update_up_to_date">Tienes la versión más reciente</string>
+    <string name="update_check_failed">No se pudo buscar actualizaciones</string>
+    <string name="update_confirm_title">¿Descargar la actualización?</string>
+    <string name="update_confirm_body" formatted="true">Se descargará la versión %1$s (%2$s) y luego se instalará.</string>
+    <string name="update_mobile_data_warning" formatted="true">Estás usando datos móviles: esta descarga consumirá %1$s de tu plan.</string>
+    <string name="update_confirm_action">Descargar</string>
+    <string name="update_downloading">Descargando la actualización…</string>
+    <string name="update_download_failed">No se pudo descargar la actualización. Inténtalo de nuevo.</string>
+    <string name="update_verify_failed">No se pudo verificar el archivo de actualización y se eliminó.</string>
+    <string name="update_retry">Reintentar</string>
+    <string name="update_install">Instalar</string>
+    <string name="update_install_blocked_title">Se necesita permiso de instalación</string>
+    <string name="update_install_blocked_body">Para instalar la actualización, permite «Instalar apps desconocidas» para esta app en Ajustes.</string>
+    <string name="update_open_settings">Abrir Ajustes</string>
+    <string name="update_install_denied">No se concedió el permiso de instalación. Puedes reintentarlo o abrir Ajustes.</string>
+    <string name="update_dismiss">Más tarde</string>
+    <string name="update_current_version" formatted="true">Versión actual: %1$s</string>
 </resources>

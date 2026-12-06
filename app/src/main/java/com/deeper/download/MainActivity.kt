@@ -20,6 +20,7 @@ import com.deeper.download.ui.DeeperTheme
 
 class MainActivity : AppCompatActivity() {
     private var incomingLink by mutableStateOf<String?>(null)
+    private var incomingPage by mutableStateOf<String?>(null)
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
@@ -36,6 +37,8 @@ class MainActivity : AppCompatActivity() {
                 AppRoot(
                     incomingLink = incomingLink,
                     onIncomingConsumed = { incomingLink = null },
+                    incomingPage = incomingPage,
+                    onPageConsumed = { incomingPage = null },
                     onDownloadStarted = ::afterDownloadStarted,
                 )
             }
@@ -57,6 +60,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun readLink(intent: Intent?) {
         when (intent?.action) {
+            ACTION_OPEN_PAGE -> incomingPage = intent.dataString
             Intent.ACTION_SEND -> if (intent.type == "text/plain") {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
                 extractSharedLink(text)?.let { incomingLink = it }
@@ -71,6 +75,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        const val ACTION_OPEN_PAGE = "com.deeper.download.OPEN_PAGE"
     }
 
     private fun granted(permission: String) =
