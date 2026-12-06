@@ -42,8 +42,8 @@ class BrowserTabsAdvancedTest {
         val tabs = listOf(tab("p1", pinned = true), tab("p2", pinned = true), tab("a"), tab("b"), tab("c"))
         // Plain reorder inside the unpinned block.
         assertEquals(listOf("p1", "p2", "b", "c", "a"), moveBrowserTab(tabs, "a", 4).map { it.id })
-        // An unpinned tab cannot be dragged into the pinned block.
-        assertEquals(listOf("p1", "p2", "a", "b", "c"), moveBrowserTab(tabs, "c", 0).map { it.id })
+        // An unpinned tab dragged into the pinned block lands just after it.
+        assertEquals(listOf("p1", "p2", "c", "a", "b"), moveBrowserTab(tabs, "c", 0).map { it.id })
         // A pinned tab cannot be dragged out of it.
         assertEquals(listOf("p2", "p1", "a", "b", "c"), moveBrowserTab(tabs, "p1", 3).map { it.id })
         // Same place and unknown id: unchanged.
