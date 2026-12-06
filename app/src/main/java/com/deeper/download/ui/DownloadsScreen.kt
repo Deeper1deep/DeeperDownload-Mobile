@@ -546,6 +546,7 @@ private fun SummaryCard(items: List<DownloadItem>, history: List<Long>) {
     val active = items.count { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.SAVING }
     val queued = items.count { it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.WAITING_NETWORK }
     val completed = items.count { it.status == DownloadStatus.COMPLETED }
+    val failed = items.count { it.status == DownloadStatus.FAILED }
     Panel(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.summary_current_speed), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
@@ -559,6 +560,7 @@ private fun SummaryCard(items: List<DownloadItem>, history: List<Long>) {
                 Counter(active, stringResource(R.string.summary_active), Modifier.weight(1f))
                 Counter(queued, stringResource(R.string.summary_queued), Modifier.weight(1f))
                 Counter(completed, stringResource(R.string.summary_completed), Modifier.weight(1f))
+                Counter(failed, stringResource(R.string.summary_failed), Modifier.weight(1f))
             }
         }
     }
@@ -580,6 +582,7 @@ private fun FilterRow(selected: DownloadFilter, onSelect: (DownloadFilter) -> Un
         DownloadFilter.ALL to R.string.filter_all,
         DownloadFilter.ACTIVE to R.string.filter_active,
         DownloadFilter.COMPLETED to R.string.filter_completed,
+        DownloadFilter.FAILED to R.string.filter_failed,
         DownloadFilter.VIDEOS to R.string.filter_videos,
         DownloadFilter.TORRENTS to R.string.filter_torrents,
     )
@@ -589,11 +592,7 @@ private fun FilterRow(selected: DownloadFilter, onSelect: (DownloadFilter) -> Un
                 selected = selected == filter,
                 onClick = { onSelect(filter) },
                 label = { Text(stringResource(label)) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = c.primaryContainer,
-                    selectedLabelColor = c.onPrimaryContainer,
-                    labelColor = c.textSecondary,
-                ),
+                colors = deeperChipColors(),
             )
         }
     }

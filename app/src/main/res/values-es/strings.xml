@@ -616,4 +616,6 @@
     <string name="update_install_denied">No se concedió el permiso de instalación. Puedes reintentarlo o abrir Ajustes.</string>
     <string name="update_dismiss">Más tarde</string>
     <string name="update_current_version" formatted="true">Versión actual: %1$s</string>
+    <string name="filter_failed">Fallidas</string>
+    <string name="summary_failed">Fallidas</string>
 </resources>

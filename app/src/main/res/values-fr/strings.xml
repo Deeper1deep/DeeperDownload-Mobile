@@ -616,4 +616,6 @@
     <string name="update_install_denied">L’autorisation d’installation n’a pas été accordée. Vous pouvez réessayer ou ouvrir les paramètres.</string>
     <string name="update_dismiss">Plus tard</string>
     <string name="update_current_version" formatted="true">Version actuelle : %1$s</string>
+    <string name="filter_failed">Échoués</string>
+    <string name="summary_failed">Échoués</string>
 </resources>

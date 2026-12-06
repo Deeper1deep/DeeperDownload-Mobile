@@ -616,4 +616,6 @@
     <string name="update_install_denied">Разрешение на установку не выдано. Повторите попытку или откройте настройки.</string>
     <string name="update_dismiss">Позже</string>
     <string name="update_current_version" formatted="true">Текущая версия: %1$s</string>
+    <string name="filter_failed">Ошибки</string>
+    <string name="summary_failed">Ошибки</string>
 </resources>

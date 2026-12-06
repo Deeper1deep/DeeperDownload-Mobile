@@ -617,4 +617,6 @@
     <string name="update_install_denied">لم يُمنح إذن التثبيت. يمكنك إعادة المحاولة أو فتح الإعدادات.</string>
     <string name="update_dismiss">لاحقًا</string>
     <string name="update_current_version" formatted="true">الإصدار الحالي: %1$s</string>
+    <string name="filter_failed">فاشلة</string>
+    <string name="summary_failed">فاشلة</string>
 </resources>

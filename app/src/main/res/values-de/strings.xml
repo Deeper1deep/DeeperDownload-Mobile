@@ -616,4 +616,6 @@
     <string name="update_install_denied">Die Installationsberechtigung wurde nicht erteilt. Du kannst es erneut versuchen oder die Einstellungen öffnen.</string>
     <string name="update_dismiss">Später</string>
     <string name="update_current_version" formatted="true">Aktuelle Version: %1$s</string>
+    <string name="filter_failed">Fehlgeschlagen</string>
+    <string name="summary_failed">Fehler</string>
 </resources>

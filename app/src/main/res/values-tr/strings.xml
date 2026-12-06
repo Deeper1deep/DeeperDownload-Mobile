@@ -616,4 +616,6 @@
     <string name="update_install_denied">Yükleme izni verilmedi. Tekrar deneyebilir veya Ayarlar’ı açabilirsiniz.</string>
     <string name="update_dismiss">Sonra</string>
     <string name="update_current_version" formatted="true">Mevcut sürüm: %1$s</string>
+    <string name="filter_failed">Başarısız</string>
+    <string name="summary_failed">Başarısız</string>
 </resources>
