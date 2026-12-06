@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -64,12 +63,13 @@ fun AboutSheet(onDismiss: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = DeeperTokens.Space20),
+            verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
         ) {
+            SheetHeader(title = stringResource(R.string.about_title), onClose = onDismiss)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 DeeperLogo(44.dp)
-                Column(Modifier.padding(start = 12.dp)) {
+                Column(Modifier.padding(start = DeeperTokens.Space12)) {
                     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
                     Text(
                         stringResource(R.string.settings_version) + " " + version,
@@ -79,9 +79,11 @@ fun AboutSheet(onDismiss: () -> Unit) {
                 }
             }
             Text(stringResource(R.string.about_license), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
-            Button(onClick = { open(REPO_URL) }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.about_github))
-            }
+            PrimaryButton(
+                text = stringResource(R.string.about_github),
+                onClick = { open(REPO_URL) },
+                modifier = Modifier.fillMaxWidth(),
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.about_credits), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
                 TextButton(onClick = { open(TELEGRAM_URL) }) { Text("@Deeper") }
@@ -100,7 +102,7 @@ fun AboutSheet(onDismiss: () -> Unit) {
             OutlinedButton(onClick = { showWhatsNew = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.whats_new_title))
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DeeperTokens.Space16))
         }
     }
 

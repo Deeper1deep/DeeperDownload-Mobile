@@ -14,7 +14,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.deeper.download.R
 import com.deeper.download.core.ChangelogEntry
 import com.deeper.download.core.parseChangelog
@@ -31,17 +30,17 @@ private fun isArabic(): Boolean = Locale.getDefault().language == "ar"
 @Composable
 private fun EntryBlock(entry: ChangelogEntry, showHeader: Boolean) {
     val c = Deeper.colors
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space6)) {
         if (showHeader) {
             Text(
                 entry.versionName + if (entry.date.isNotEmpty()) " — " + entry.date else "",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.merge(NumberStyle),
                 color = c.textPrimary,
             )
         }
         for (bullet in entry.bullets(isArabic())) {
             Row {
-                Text("•", style = MaterialTheme.typography.bodyMedium, color = c.primary, modifier = Modifier.padding(end = 8.dp))
+                Text("•", style = MaterialTheme.typography.bodyMedium, color = c.primary, modifier = Modifier.padding(end = DeeperTokens.Space8))
                 Text(bullet, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
             }
         }
@@ -75,7 +74,7 @@ fun WhatsNewHistoryDialog(entries: List<ChangelogEntry>, onDismiss: () -> Unit) 
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space16),
             ) {
                 if (entries.isEmpty()) {
                     Text(stringResource(R.string.whats_new_empty), style = MaterialTheme.typography.bodyMedium, color = c.textMuted)

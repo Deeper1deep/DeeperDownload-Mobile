@@ -1,5 +1,6 @@
 package com.deeper.download.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,12 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,22 +26,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.deeper.download.R
 import com.deeper.download.core.ONBOARDING_PAGES
 import com.deeper.download.core.OnboardingPage
 import com.deeper.download.core.clampOnboardingPage
 import com.deeper.download.core.isLastOnboardingPage
 import com.deeper.download.core.nextOnboardingPage
-
-private fun pageIcon(page: OnboardingPage): ImageVector = when (page) {
-    OnboardingPage.ABOUT -> Icons.Rounded.Download
-    OnboardingPage.PERMISSIONS -> Icons.Rounded.Notifications
-    OnboardingPage.PRIVACY -> Icons.Rounded.Lock
-}
 
 @Composable
 private fun pageTitle(page: OnboardingPage): String = stringResource(
@@ -67,6 +56,41 @@ private fun pageBody(page: OnboardingPage): String = stringResource(
 )
 
 /**
+ * The one brand moment: a single progress arc drawn in code on the navy
+ * surface, with the Deeper logo at its centre. The arc's sweep is the
+ * page progress (one third per page), drawn only with Deeper colours
+ * and tokens — no raster art, no extra decoration.
+ */
+@Composable
+private fun OnboardingHero(pageIndex: Int) {
+    val c = Deeper.colors
+    Box(
+        Modifier.size(DeeperTokens.IconXLarge * 4f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = Stroke(width = DeeperTokens.Space8.toPx(), cap = StrokeCap.Round)
+            drawArc(
+                color = c.surfaceVariant,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = stroke,
+            )
+            val fraction = (pageIndex + 1).toFloat() / ONBOARDING_PAGES.size.toFloat()
+            drawArc(
+                color = c.primary,
+                startAngle = -90f,
+                sweepAngle = 360f * fraction,
+                useCenter = false,
+                style = stroke,
+            )
+        }
+        DeeperLogo(MinTouch)
+    }
+}
+
+/**
  * The first-run intro: three short pages (what the app does, the
  * permissions it will ask for and why, the privacy promise), shown once.
  * Skip and finishing both end it; the caller stores the flag.
@@ -80,13 +104,13 @@ fun OnboardingScreen(onDone: () -> Unit) {
     val last = isLastOnboardingPage(pageIndex)
 
     Column(
-        Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
+        Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding().padding(horizontal = DeeperTokens.Space24),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             if (!last) {
                 TextButton(onClick = onDone) { Text(stringResource(R.string.onboarding_skip)) }
             } else {
-                Spacer(Modifier.height(48.dp))
+                Spacer(Modifier.height(MinTouch))
             }
         }
         Column(
@@ -94,20 +118,15 @@ fun OnboardingScreen(onDone: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Box(
-                Modifier.size(96.dp).clip(CircleShape).background(c.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(pageIcon(page), contentDescription = null, tint = c.primary, modifier = Modifier.size(48.dp))
-            }
-            Spacer(Modifier.height(28.dp))
+            OnboardingHero(pageIndex)
+            Spacer(Modifier.height(DeeperTokens.Space32))
             Text(
                 pageTitle(page),
                 style = MaterialTheme.typography.headlineSmall,
                 color = c.textPrimary,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(DeeperTokens.Space12))
             Text(
                 pageBody(page),
                 style = MaterialTheme.typography.bodyLarge,
@@ -122,21 +141,22 @@ fun OnboardingScreen(onDone: () -> Unit) {
         ) {
             ONBOARDING_PAGES.indices.forEach { i ->
                 Box(
-                    Modifier.padding(horizontal = 4.dp).size(if (i == pageIndex) 10.dp else 8.dp).clip(CircleShape)
+                    Modifier.padding(horizontal = DeeperTokens.Space4)
+                        .size(if (i == pageIndex) DeeperTokens.Space12 else DeeperTokens.Space8)
+                        .clip(CircleShape)
                         .background(if (i == pageIndex) c.primary else c.border),
                 )
             }
         }
-        Spacer(Modifier.height(20.dp))
-        Button(
+        Spacer(Modifier.height(DeeperTokens.Space20))
+        PrimaryButton(
+            text = stringResource(if (last) R.string.onboarding_start else R.string.onboarding_next),
             onClick = {
                 val next = nextOnboardingPage(pageIndex)
                 if (next == null) onDone() else index = next
             },
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(if (last) R.string.onboarding_start else R.string.onboarding_next))
-        }
-        Spacer(Modifier.height(16.dp))
+        )
+        Spacer(Modifier.height(DeeperTokens.Space16))
     }
 }
