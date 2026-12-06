@@ -635,4 +635,20 @@
     <string name="update_dismiss">Позже</string>
     <string name="update_current_version" formatted="true">Текущая версия: %1$s</string>
     <string name="event_remux_failed">Не удалось преобразовать в MP4, сохранён файл .ts</string>
+    <string name="player_unlock">Разблокировать</string>
+    <string name="player_close">Закрыть</string>
+    <string name="player_subtitles">Субтитры</string>
+    <string name="player_pip">Маленькое окно</string>
+    <string name="player_more">Ещё</string>
+    <string name="player_subtitles_load">Загрузить субтитры</string>
+    <string name="player_background">Воспроизведение в фоне</string>
+    <string name="player_open_external">Открыть в другом приложении</string>
+    <string name="player_rewind">Назад на 10 секунд</string>
+    <string name="player_pause">Пауза</string>
+    <string name="player_play">Воспроизвести</string>
+    <string name="player_forward">Вперёд на 10 секунд</string>
+    <string name="player_lock">Заблокировать экран</string>
+    <string name="player_aspect">Размер картинки</string>
+    <string name="player_rotate">Повернуть экран</string>
+    <string name="player_error">Не удалось воспроизвести файл</string>
 </resources>

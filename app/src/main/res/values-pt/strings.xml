@@ -635,4 +635,20 @@
     <string name="update_dismiss">Mais tarde</string>
     <string name="update_current_version" formatted="true">Versão atual: %1$s</string>
     <string name="event_remux_failed">Não foi possível converter para MP4, arquivo .ts mantido</string>
+    <string name="player_unlock">Desbloquear</string>
+    <string name="player_close">Fechar</string>
+    <string name="player_subtitles">Legendas</string>
+    <string name="player_pip">Janela pequena</string>
+    <string name="player_more">Mais</string>
+    <string name="player_subtitles_load">Carregar legendas</string>
+    <string name="player_background">Reproduzir em segundo plano</string>
+    <string name="player_open_external">Abrir com outro app</string>
+    <string name="player_rewind">Voltar 10 segundos</string>
+    <string name="player_pause">Pausar</string>
+    <string name="player_play">Reproduzir</string>
+    <string name="player_forward">Avançar 10 segundos</string>
+    <string name="player_lock">Bloquear tela</string>
+    <string name="player_aspect">Tamanho da imagem</string>
+    <string name="player_rotate">Girar tela</string>
+    <string name="player_error">Não foi possível reproduzir este arquivo</string>
 </resources>

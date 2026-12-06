@@ -635,4 +635,20 @@
     <string name="update_dismiss">Sonra</string>
     <string name="update_current_version" formatted="true">Mevcut sürüm: %1$s</string>
     <string name="event_remux_failed">MP4\'e dönüştürülemedi, .ts dosyası korundu</string>
+    <string name="player_unlock">Kilidi aç</string>
+    <string name="player_close">Kapat</string>
+    <string name="player_subtitles">Altyazı</string>
+    <string name="player_pip">Küçük pencere</string>
+    <string name="player_more">Daha fazla</string>
+    <string name="player_subtitles_load">Altyazı dosyası yükle</string>
+    <string name="player_background">Arka planda oynat</string>
+    <string name="player_open_external">Başka uygulamayla aç</string>
+    <string name="player_rewind">10 saniye geri</string>
+    <string name="player_pause">Duraklat</string>
+    <string name="player_play">Oynat</string>
+    <string name="player_forward">10 saniye ileri</string>
+    <string name="player_lock">Ekranı kilitle</string>
+    <string name="player_aspect">Görüntü boyutu</string>
+    <string name="player_rotate">Ekranı döndür</string>
+    <string name="player_error">Bu dosya oynatılamadı</string>
 </resources>

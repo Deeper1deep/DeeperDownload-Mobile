@@ -635,4 +635,20 @@
     <string name="update_dismiss">Later</string>
     <string name="update_current_version" formatted="true">Current version: %1$s</string>
     <string name="event_remux_failed">Could not convert to MP4, kept the original .ts file</string>
+    <string name="player_unlock">Unlock</string>
+    <string name="player_close">Close</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_pip">Small window</string>
+    <string name="player_more">More</string>
+    <string name="player_subtitles_load">Load subtitle file</string>
+    <string name="player_background">Play in background</string>
+    <string name="player_open_external">Open with another app</string>
+    <string name="player_rewind">Back 10 seconds</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_play">Play</string>
+    <string name="player_forward">Forward 10 seconds</string>
+    <string name="player_lock">Lock screen</string>
+    <string name="player_aspect">Picture size</string>
+    <string name="player_rotate">Rotate screen</string>
+    <string name="player_error">This file could not be played</string>
 </resources>

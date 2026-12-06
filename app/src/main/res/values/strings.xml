@@ -636,4 +636,20 @@
     <string name="update_dismiss">لاحقًا</string>
     <string name="update_current_version" formatted="true">الإصدار الحالي: %1$s</string>
     <string name="event_remux_failed">تعذر تحويل الفيديو إلى MP4، تم الاحتفاظ بملف TS</string>
+    <string name="player_unlock">إلغاء القفل</string>
+    <string name="player_close">إغلاق</string>
+    <string name="player_subtitles">الترجمة</string>
+    <string name="player_pip">نافذة صغيرة</string>
+    <string name="player_more">المزيد</string>
+    <string name="player_subtitles_load">تحميل ملف ترجمة</string>
+    <string name="player_background">التشغيل في الخلفية</string>
+    <string name="player_open_external">فتح بتطبيق آخر</string>
+    <string name="player_rewind">رجوع 10 ثوانٍ</string>
+    <string name="player_pause">إيقاف مؤقت</string>
+    <string name="player_play">تشغيل</string>
+    <string name="player_forward">تقديم 10 ثوانٍ</string>
+    <string name="player_lock">قفل الشاشة</string>
+    <string name="player_aspect">حجم الصورة</string>
+    <string name="player_rotate">تدوير الشاشة</string>
+    <string name="player_error">تعذر تشغيل هذا الملف</string>
 </resources>
