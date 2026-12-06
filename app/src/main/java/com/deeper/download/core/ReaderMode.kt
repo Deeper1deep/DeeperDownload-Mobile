@@ -96,8 +96,6 @@ fun parseReaderResult(raw: String?): ReaderArticle? {
 
 const val READER_MIN_TEXT = 200
 
-internal fun escapeHtml(s: String): String =
-    s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
 /**
  * The reader page: one self-contained HTML document. Scripts, frames and forms are not allowed by the
