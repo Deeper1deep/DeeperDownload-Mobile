@@ -629,4 +629,5 @@
     <string name="media_already_downloaded">Уже в ваших загрузках</string>
     <string name="settings_section_storage">Хранилище</string>
     <string name="settings_section_advanced">Дополнительно</string>
+    <string name="summary_total_downloaded">Всего загружено</string>
 </resources>

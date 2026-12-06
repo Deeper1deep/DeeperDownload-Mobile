@@ -629,4 +629,5 @@
     <string name="media_already_downloaded">Déjà dans vos téléchargements</string>
     <string name="settings_section_storage">Stockage</string>
     <string name="settings_section_advanced">Avancé</string>
+    <string name="summary_total_downloaded">Total téléchargé</string>
 </resources>

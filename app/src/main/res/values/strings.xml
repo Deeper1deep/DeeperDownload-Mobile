@@ -630,4 +630,5 @@
     <string name="media_already_downloaded">موجود في تنزيلاتك</string>
     <string name="settings_section_storage">التخزين</string>
     <string name="settings_section_advanced">متقدم</string>
+    <string name="summary_total_downloaded">إجمالي المُنزَّل</string>
 </resources>

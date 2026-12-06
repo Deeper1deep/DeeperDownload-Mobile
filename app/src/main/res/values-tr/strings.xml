@@ -629,4 +629,5 @@
     <string name="media_already_downloaded">Zaten indirilenlerde</string>
     <string name="settings_section_storage">Depolama</string>
     <string name="settings_section_advanced">Gelişmiş</string>
+    <string name="summary_total_downloaded">Toplam indirilen</string>
 </resources>
