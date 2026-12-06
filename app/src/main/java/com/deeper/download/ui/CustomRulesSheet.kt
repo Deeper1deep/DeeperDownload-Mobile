@@ -71,10 +71,10 @@ fun CustomRulesSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = DeeperTokens.Space16),
+            verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
         ) {
-            Text(stringResource(R.string.privacy_custom_rules), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+            SheetHeader(stringResource(R.string.privacy_custom_rules), onClose = onDismiss)
             Text(stringResource(R.string.rules_hint), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
             OutlinedTextField(
                 value = text,
@@ -84,13 +84,12 @@ fun CustomRulesSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
                 placeholder = { Text("||ads.example.com^") },
             )
             if (invalid.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.rules_invalid, invalid.joinToString(", ")),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.error,
+                DeeperInfoBanner(
+                    text = stringResource(R.string.rules_invalid, invalid.joinToString(", ")),
+                    tone = DeeperStatusTone.Error,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
                 OutlinedButton(onClick = { importPicker.launch(arrayOf("text/plain")) }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.rules_import))
                 }
@@ -104,7 +103,7 @@ fun CustomRulesSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
             ) {
                 Text(stringResource(R.string.rules_save))
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DeeperTokens.Space16))
         }
     }
 }

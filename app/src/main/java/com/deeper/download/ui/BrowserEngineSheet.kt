@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.deeper.download.R
 import com.deeper.download.core.WebEngineStatus
 import com.deeper.download.platform.WebEngine
@@ -43,21 +42,24 @@ fun BrowserEngineSheet(onDismiss: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = DeeperTokens.Space20),
+            verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
         ) {
-            Text(stringResource(R.string.engine_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+            SheetHeader(stringResource(R.string.engine_title), onClose = onDismiss)
             Text(stringResource(R.string.engine_intro), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
-            Text(
-                stringResource(
+            DeeperStatusChip(
+                text = stringResource(
                     when (info.status) {
                         WebEngineStatus.FULL -> R.string.engine_status_full
                         WebEngineStatus.LIMITED -> R.string.engine_status_limited
                         WebEngineStatus.UNAVAILABLE -> R.string.engine_status_unavailable
                     },
                 ),
-                style = MaterialTheme.typography.titleSmall,
-                color = if (info.status == WebEngineStatus.FULL) c.primary else c.error,
+                tone = when (info.status) {
+                    WebEngineStatus.FULL -> DeeperStatusTone.Success
+                    WebEngineStatus.LIMITED -> DeeperStatusTone.Warning
+                    WebEngineStatus.UNAVAILABLE -> DeeperStatusTone.Error
+                },
             )
             Line(stringResource(R.string.engine_provider), info.providerLabel ?: unknown())
             Line(stringResource(R.string.engine_version), listOfNotNull(info.versionName, info.versionCode?.let { "($it)" }).joinToString(" ").ifBlank { unknown() })
@@ -70,10 +72,13 @@ fun BrowserEngineSheet(onDismiss: () -> Unit) {
             Line(stringResource(R.string.engine_feature_messages), yesNo(info.webMessageListener))
             Line(stringResource(R.string.engine_feature_sw), yesNo(info.serviceWorkers))
             if (!info.multiProfile) {
-                Text(stringResource(R.string.engine_private_off), style = MaterialTheme.typography.bodyMedium, color = c.error)
+                DeeperInfoBanner(
+                    text = stringResource(R.string.engine_private_off),
+                    tone = DeeperStatusTone.Error,
+                )
             }
             UpdateButton(info)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DeeperTokens.Space16))
         }
     }
 }
@@ -87,7 +92,7 @@ private fun yesNo(value: Boolean) = stringResource(if (value) R.string.engine_ye
 @Composable
 private fun Line(label: String, value: String) {
     val c = Deeper.colors
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space12)) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.weight(0.45f))
         Text(value, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary, modifier = Modifier.weight(0.55f))
     }

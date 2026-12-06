@@ -6,15 +6,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -26,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
 import com.deeper.download.browser.BlockCounts
@@ -50,10 +53,10 @@ fun AllowedSitesSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = DeeperTokens.Space16),
+            verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
         ) {
-            Text(stringResource(R.string.protection_allowed_sites), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+            SheetHeader(stringResource(R.string.protection_allowed_sites), onClose = onDismiss)
 
             CountsRow(stringResource(R.string.privacy_today), today)
             CountsRow(stringResource(R.string.protection_all_time), totals)
@@ -61,11 +64,10 @@ fun AllowedSitesSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
                 Text(stringResource(R.string.privacy_reset_counters))
             }
 
-            OutlinedTextField(
+            DeeperTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text(stringResource(R.string.privacy_search_sites)) },
-                singleLine = true,
+                label = stringResource(R.string.privacy_search_sites),
                 modifier = Modifier.fillMaxWidth(),
             )
             if (allowed.isEmpty()) {
@@ -74,7 +76,7 @@ fun AllowedSitesSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
                 Text(stringResource(R.string.privacy_no_match), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
             } else {
                 shown.forEach { site ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
                         Text(site, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
                         TextButton(onClick = { protection.setSiteAllowed(site, false) }) {
                             Text(stringResource(R.string.protection_remove))
@@ -82,7 +84,7 @@ fun AllowedSitesSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DeeperTokens.Space16))
         }
     }
 }
@@ -90,14 +92,14 @@ fun AllowedSitesSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
 @Composable
 private fun CountsRow(label: String, counts: BlockCounts) {
     val c = Deeper.colors
-    Column(Modifier.fillMaxWidth()) {
-        Text(label, style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
-        Text(
-            stringResource(R.string.protection_ads) + ": " + counts.ads + " · " +
-                stringResource(R.string.protection_trackers) + ": " + counts.trackers + " · " +
-                stringResource(R.string.protection_popups) + ": " + counts.popups,
-            style = MaterialTheme.typography.bodyMedium.merge(NumberStyle),
-            color = c.textSecondary,
-        )
+    Panel(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(DeeperTokens.Space12), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
+            Text(label, style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                ProtectionCounter(counts.ads, stringResource(R.string.protection_ads), Icons.Rounded.Block, Modifier.weight(1f))
+                ProtectionCounter(counts.trackers, stringResource(R.string.protection_trackers), Icons.Rounded.VisibilityOff, Modifier.weight(1f))
+                ProtectionCounter(counts.popups, stringResource(R.string.protection_popups), Icons.AutoMirrored.Rounded.OpenInNew, Modifier.weight(1f))
+            }
+        }
     }
 }

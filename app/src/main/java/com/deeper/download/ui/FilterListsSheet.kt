@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
 import com.deeper.download.browser.ListStatus
@@ -71,10 +70,10 @@ fun FilterListsSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = DeeperTokens.Space16),
+            verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
         ) {
-            Text(stringResource(R.string.privacy_filter_lists), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+            SheetHeader(stringResource(R.string.privacy_filter_lists), onClose = onDismiss)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { summary = null; protection.updateNow() }, enabled = !updating) {
@@ -85,7 +84,7 @@ fun FilterListsSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
                         stringResource(R.string.lists_update_result, summary!!.updatedCount, summary!!.failedNames.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (summary!!.allOk) c.textSecondary else c.error,
-                        modifier = Modifier.padding(start = 12.dp),
+                        modifier = Modifier.padding(start = DeeperTokens.Space12),
                     )
                 }
             }
@@ -106,7 +105,7 @@ fun FilterListsSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
                 )
             }
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(DeeperTokens.Space4))
             Text(stringResource(R.string.lists_add_title), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
             OutlinedTextField(
                 value = newName,
@@ -142,7 +141,7 @@ fun FilterListsSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
             ) {
                 Text(stringResource(R.string.lists_add))
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DeeperTokens.Space16))
         }
     }
 }
@@ -150,48 +149,72 @@ fun FilterListsSheet(protection: ProtectionManager, onDismiss: () -> Unit) {
 @Composable
 private fun SeedRow(status: ListStatus) {
     val c = Deeper.colors
-    Column(Modifier.fillMaxWidth()) {
-        Text(status.list.name, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary)
-        Text(
-            stringResource(R.string.lists_bundled) + " · " + stringResource(R.string.protection_rules, status.ruleLines),
-            style = MaterialTheme.typography.bodySmall,
-            color = c.textSecondary,
-        )
+    Panel(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(DeeperTokens.Space12), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space2)) {
+            Text(status.list.name, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary)
+            Row(horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
+                Text(stringResource(R.string.lists_bundled), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                Text(
+                    stringResource(R.string.protection_rules, status.ruleLines),
+                    style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
+                    color = c.textSecondary,
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun DownloadableRow(status: ListStatus, onToggle: (Boolean) -> Unit, onRemove: (() -> Unit)?) {
     val c = Deeper.colors
-    Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(status.list.name, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, modifier = Modifier.weight(1f))
-            Switch(checked = status.enabled, onCheckedChange = onToggle)
-        }
-        Text(
-            status.list.url,
-            style = MaterialTheme.typography.bodySmall,
-            color = c.textMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+    // The freshness text and the rule count are laid out as separate
+    // values, never joined into one meta string. The Switch keeps the
+    // sheet's existing control; its position is the enabled indicator
+    // and the freshness line says in words whether the list is usable.
+    val statusText = when {
+        status.updating -> stringResource(R.string.protection_updating)
+        status.failed -> stringResource(R.string.protection_update_failed)
+        status.updatedAt == 0L -> stringResource(R.string.protection_never_updated)
+        else -> stringResource(
+            R.string.protection_updated_at,
+            DateUtils.getRelativeTimeSpanString(status.updatedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    }
+    val rulesText = if (!status.updating && !status.failed && status.updatedAt != 0L) {
+        stringResource(R.string.protection_rules, status.ruleLines)
+    } else {
+        null
+    }
+    Panel(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(DeeperTokens.Space12), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space4)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(status.list.name, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, modifier = Modifier.weight(1f))
+                Switch(checked = status.enabled, onCheckedChange = onToggle)
+            }
             Text(
-                when {
-                    status.updating -> stringResource(R.string.protection_updating)
-                    status.failed -> stringResource(R.string.protection_update_failed)
-                    status.updatedAt == 0L -> stringResource(R.string.protection_never_updated)
-                    else -> stringResource(
-                        R.string.protection_updated_at,
-                        DateUtils.getRelativeTimeSpanString(status.updatedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
-                    ) + " · " + stringResource(R.string.protection_rules, status.ruleLines)
-                },
+                status.list.url,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (status.failed) c.error else c.textSecondary,
-                modifier = Modifier.weight(1f),
+                color = c.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (onRemove != null) {
-                TextButton(onClick = onRemove) { Text(stringResource(R.string.protection_remove)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    statusText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (status.failed) c.error else c.textSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+                if (rulesText != null) {
+                    Text(
+                        rulesText,
+                        style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
+                        color = c.textSecondary,
+                    )
+                }
+                if (onRemove != null) {
+                    TextButton(onClick = onRemove) { Text(stringResource(R.string.protection_remove)) }
+                }
             }
         }
     }

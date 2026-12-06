@@ -1,6 +1,7 @@
 package com.deeper.download.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -91,17 +91,29 @@ internal fun YouTubeMediaEntry(
         ?: vm.defaultBaseName(media)
         ?: media.label
 
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = DeeperTokens.Space8)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space12)) {
             Box(Modifier.clickable(onClick = onPreview)) { thumbnail() }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val parts = listOfNotNull(
-                    stringResource(if (info.audioOnly) R.string.media_kind_audio else R.string.media_kind_video),
-                    info.durationSeconds.takeIf { it > 0 }?.let { Format.eta(it.toLong()) },
-                    "YouTube",
-                )
-                Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textSecondary)
+                // The kind, duration and source are laid out as separate
+                // values, never joined into one meta string. The duration
+                // is omitted entirely when it is unknown, never guessed.
+                Row(horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
+                    Text(
+                        stringResource(if (info.audioOnly) R.string.media_kind_audio else R.string.media_kind_video),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.textSecondary,
+                    )
+                    info.durationSeconds.takeIf { it > 0 }?.let {
+                        Text(
+                            Format.eta(it.toLong()),
+                            style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
+                            color = c.textSecondary,
+                        )
+                    }
+                    Text("YouTube", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                }
             }
             IconButton(onClick = { editing = !editing }) {
                 Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.media_filename_edit), tint = c.primary)
@@ -109,7 +121,7 @@ internal fun YouTubeMediaEntry(
         }
         if (editing) YouTubeNameEditor(media, vm)
 
-        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(top = DeeperTokens.Space4), horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
             if (hasVideo) TabChip(R.string.media_tab_video, layout.videoCount, tab == YouTubeTab.VIDEO) { tabName = YouTubeTab.VIDEO.name }
             if (hasAudio) TabChip(R.string.media_tab_audio, layout.audio.size, tab == YouTubeTab.AUDIO) { tabName = YouTubeTab.AUDIO.name }
         }
@@ -152,12 +164,11 @@ internal fun YouTubeMediaEntry(
 internal fun YouTubeNameEditor(media: DetectedMedia, vm: BrowserViewModel) {
     val drafts by vm.nameDrafts.collectAsState()
     val key = fileNameDraftKey(media.url, null)
-    OutlinedTextField(
+    DeeperTextField(
         value = drafts[key] ?: vm.defaultBaseName(media).orEmpty(),
         onValueChange = { vm.setNameDraft(key, it) },
-        label = { Text(stringResource(R.string.media_filename_hint)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        label = stringResource(R.string.media_filename_hint),
+        modifier = Modifier.fillMaxWidth().padding(top = DeeperTokens.Space8),
     )
 }
 
@@ -198,14 +209,25 @@ private fun QualityRow(
     recommended: Boolean = false,
 ) {
     val c = Deeper.colors
+    // The recommended row is the one bold moment of the sheet: a tonal
+    // surface with a hairline border. Every other row stays plain, and
+    // the height stays a minimum (68–76dp) so large font sizes are not
+    // clipped. The whole row and the button download the same variant
+    // with the same call, exactly as before.
+    val rowModifier = if (recommended) {
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(DeeperTokens.RadiusMedium)
+            .background(c.surfaceVariant).border(DeeperTokens.Hairline, c.border, DeeperTokens.RadiusMedium)
+            .clickable { onDownload(variant) }.padding(horizontal = DeeperTokens.Space12, vertical = DeeperTokens.Space8)
+    } else {
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable { onDownload(variant) }.padding(vertical = DeeperTokens.Space4)
+    }
     Row(
-        // A minimum, not a fixed height, so large font sizes are not clipped.
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable { onDownload(variant) }.padding(vertical = 4.dp),
+        rowModifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
     ) {
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
                 Text(title, style = MaterialTheme.typography.titleSmall.merge(NumberStyle), color = c.textPrimary, modifier = Modifier.weight(1f, fill = false))
                 if (recommended) {
                     Text(
@@ -213,7 +235,7 @@ private fun QualityRow(
                         style = MaterialTheme.typography.labelSmall,
                         color = c.onPrimaryContainer,
                         maxLines = 1,
-                        modifier = Modifier.clip(MaterialTheme.shapes.small).background(c.primaryContainer).padding(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.clip(DeeperTokens.RadiusSmall).background(c.primaryContainer).padding(horizontal = DeeperTokens.Space6, vertical = DeeperTokens.Space2),
                     )
                 }
             }
@@ -232,9 +254,9 @@ private fun QualityRow(
 private fun FoldHeader(text: String, open: Boolean, onToggle: () -> Unit) {
     val c = Deeper.colors
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onToggle),
+        Modifier.fillMaxWidth().heightIn(min = MinTouch).clickable(onClick = onToggle),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8),
     ) {
         Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = c.primary)
         Text(text, style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
