@@ -10,7 +10,6 @@ import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import android.content.Intent
@@ -85,7 +84,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -95,7 +93,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -453,6 +450,7 @@ fun BrowserScreen(
     if (showExit) {
         AlertDialog(
             onDismissRequest = { showExit = false },
+            containerColor = Deeper.colors.surface,
             title = { Text(stringResource(R.string.bx_exit)) },
             text = { Text(stringResource(R.string.bx_exit_body)) },
             confirmButton = { TextButton(onClick = { showExit = false; onExit() }) { Text(stringResource(R.string.bx_exit)) } },
@@ -556,6 +554,7 @@ private fun FindBar(controller: BrowserController, onClose: () -> Unit) {
 private fun ZoomDialog(zoom: Int, onZoom: (Int) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Deeper.colors.surface,
         title = { Text(stringResource(R.string.browser_text_zoom)) },
         text = {
             Column {
@@ -685,7 +684,6 @@ private val mediaChipOptions = listOf(
 @Composable
 private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () -> Unit) {
     val c = Deeper.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val infos by vm.info.collectAsStateWithLifecycle()
     val items = vm.controller.media
     val downloads by LocalContext.current.deeperApp.engine.items.collectAsStateWithLifecycle()
@@ -699,8 +697,8 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
     val effectiveChip = if (chip != MediaChip.ALL && items.none { it.chipKind(infos[it.url]) == chip }) MediaChip.ALL else chip
     val visible = if (effectiveChip == MediaChip.ALL) items else items.filter { it.chipKind(infos[it.url]) == effectiveChip }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
+    DeeperSheet(onDismiss = onDismiss, skipPartial = true) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.media_title),
@@ -740,11 +738,7 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                             selected = effectiveChip == chipKind,
                             onClick = { chip = chipKind },
                             label = { Text(stringResource(label) + " (" + count + ")") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = c.primaryContainer,
-                                selectedLabelColor = c.onPrimaryContainer,
-                                labelColor = c.textSecondary,
-                            ),
+                            colors = deeperChipColors(),
                         )
                     }
                 }
@@ -1129,6 +1123,7 @@ private fun MediaPreviewDialog(media: DetectedMedia, info: MediaInfo?, vm: Brows
     val c = Deeper.colors
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Deeper.colors.surface,
         title = { Text(((if (info is MediaInfo.Stream || info is MediaInfo.File) vm.defaultFileName(media) else null) ?: media.label), maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
