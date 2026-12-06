@@ -41,6 +41,7 @@ private sealed interface TabGridItem {
  * recently closed tabs come back from the top menu. Previews live in
  * memory only and are never captured for private tabs.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Unit) {
     val c = Deeper.colors

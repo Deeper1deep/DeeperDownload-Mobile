@@ -51,7 +51,7 @@ class TabStateStore(private val dir: File) {
         try {
             parcel.unmarshall(bytes, 0, bytes.size)
             parcel.setDataPosition(0)
-            Bundle.readFromParcel(parcel)
+            Bundle().also { it.readFromParcel(parcel) }
         } finally {
             parcel.recycle()
         }
