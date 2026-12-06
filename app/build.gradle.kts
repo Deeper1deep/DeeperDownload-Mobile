@@ -31,7 +31,7 @@ android {
         // Only the languages the app is translated into; library locales are dropped.
         resourceConfigurations += listOf("ar", "en", "fr", "es", "de", "pt", "tr", "ru")
         // The torrent library ships native code. Only arm64-v8a (current phones) is bundled (torrent library and ffmpeg):
-        // older 32-bit phones (armeabi-v7a) and the x86_64 emulator used by CI are not supported
+        // older 32-bit phones (armeabi-v7a) and x86_64 (emulators) are not supported
         // by builds from this branch.
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -129,7 +129,6 @@ dependencies {
     // Torrent engine: libtorrent4j (MIT) wrapping libtorrent (BSD-3-Clause). One native artifact per ABI.
     implementation("org.libtorrent4j:libtorrent4j:2.1.0-39")
     implementation("org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-39")
-    implementation("org.libtorrent4j:libtorrent4j-android-x86_64:2.1.0-39")
     // ffmpeg for joining VP9/AV1/WebM pictures with sound and for MP3 (LGPL-3.0, see THIRD_PARTY_NOTICES.md).
     // The maintained continuation of ffmpeg-kit; the original was removed from Maven Central.
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.9")
