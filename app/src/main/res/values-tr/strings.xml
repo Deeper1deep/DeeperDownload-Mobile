@@ -662,4 +662,20 @@
     <string name="tabs_close_all">Tüm sekmeleri kapat</string>
     <string name="tabs_recently_closed">Son kapatılanlar</string>
     <string name="tabs_recently_empty">Son kapatılan sekme yok</string>
+    <string name="privacy_block_tracking">İzleme koruması</string>
+    <string name="privacy_block_popups">Açılır pencereleri ve yönlendirmeleri engelle</string>
+    <string name="privacy_clear_cookies">Çerezleri temizle</string>
+    <string name="privacy_clear_cache">Önbelleği temizle</string>
+    <string name="privacy_clear_site_data">Site verilerini temizle (depolama)</string>
+    <string name="privacy_cleared">Tamam</string>
+    <string name="privacy_dnt_note">İzlemeyi Reddet yalnızca bir istektir. Siteler yok sayabilir.</string>
+    <string name="protection_js_site">Bu sitede JavaScript</string>
+    <string name="protection_js_note">Kapatınca sayfa yeniden yüklenir. Birçok site onsuz çalışmaz.</string>
+    <string name="protection_stats_title">Korunan istekler</string>
+    <string name="protection_stats_checked" formatted="true">Kontrol edilen istekler: %1$d</string>
+    <string name="protection_stats_sw" formatted="true">Service worker\'larda engellenen: %1$d</string>
+    <string name="protection_stats_site" formatted="true">Bu site: %1$d reklam, %2$d izleyici, %3$d açılır pencere</string>
+    <string name="protection_sw_on">Service worker istekleri de korunur.</string>
+    <string name="protection_sw_off">Bu WebView sürümü service worker isteklerini filtreleyemez, bu yüzden korunmaz.</string>
+    <string name="protection_rules_loaded" formatted="true">Kullanılan kurallar: %1$d ağ, %2$d öğe gizleme. Desteklenmeyen ve atlanan: %3$d.</string>
 </resources>

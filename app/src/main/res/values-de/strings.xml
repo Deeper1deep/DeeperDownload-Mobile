@@ -662,4 +662,20 @@
     <string name="tabs_close_all">Alle Tabs schließen</string>
     <string name="tabs_recently_closed">Zuletzt geschlossen</string>
     <string name="tabs_recently_empty">Keine kürzlich geschlossenen Tabs</string>
+    <string name="privacy_block_tracking">Tracking-Schutz</string>
+    <string name="privacy_block_popups">Pop-ups und Weiterleitungen blockieren</string>
+    <string name="privacy_clear_cookies">Cookies löschen</string>
+    <string name="privacy_clear_cache">Cache leeren</string>
+    <string name="privacy_clear_site_data">Website-Daten löschen (Speicher)</string>
+    <string name="privacy_cleared">Fertig</string>
+    <string name="privacy_dnt_note">„Do Not Track“ ist nur eine Bitte. Websites können sie ignorieren.</string>
+    <string name="protection_js_site">JavaScript auf dieser Seite</string>
+    <string name="protection_js_note">Beim Ausschalten wird die Seite neu geladen. Viele Seiten funktionieren ohne nicht.</string>
+    <string name="protection_stats_title">Geschützte Anfragen</string>
+    <string name="protection_stats_checked" formatted="true">Geprüfte Anfragen: %1$d</string>
+    <string name="protection_stats_sw" formatted="true">In Service Workern blockiert: %1$d</string>
+    <string name="protection_stats_site" formatted="true">Diese Seite: %1$d Werbung, %2$d Tracker, %3$d Pop-ups</string>
+    <string name="protection_sw_on">Anfragen von Service Workern werden abgedeckt.</string>
+    <string name="protection_sw_off">Diese WebView-Version kann Anfragen von Service Workern nicht filtern, daher sind sie nicht abgedeckt.</string>
+    <string name="protection_rules_loaded" formatted="true">Aktive Regeln: %1$d Netzwerk, %2$d Seitenelemente. Nicht unterstützt und übersprungen: %3$d.</string>
 </resources>

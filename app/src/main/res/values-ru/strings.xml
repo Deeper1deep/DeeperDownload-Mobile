@@ -662,4 +662,20 @@
     <string name="tabs_close_all">Закрыть все вкладки</string>
     <string name="tabs_recently_closed">Недавно закрытые</string>
     <string name="tabs_recently_empty">Нет недавно закрытых вкладок</string>
+    <string name="privacy_block_tracking">Защита от слежки</string>
+    <string name="privacy_block_popups">Блокировать всплывающие окна и редиректы</string>
+    <string name="privacy_clear_cookies">Очистить cookie</string>
+    <string name="privacy_clear_cache">Очистить кэш</string>
+    <string name="privacy_clear_site_data">Очистить данные сайтов (хранилище)</string>
+    <string name="privacy_cleared">Готово</string>
+    <string name="privacy_dnt_note">«Не отслеживать» — лишь просьба. Сайты могут её игнорировать.</string>
+    <string name="protection_js_site">JavaScript на этом сайте</string>
+    <string name="protection_js_note">При выключении страница перезагрузится. Многие сайты без него не работают.</string>
+    <string name="protection_stats_title">Защищённые запросы</string>
+    <string name="protection_stats_checked" formatted="true">Проверено запросов: %1$d</string>
+    <string name="protection_stats_sw" formatted="true">Заблокировано в service worker: %1$d</string>
+    <string name="protection_stats_site" formatted="true">Этот сайт: реклама %1$d, трекеры %2$d, всплывающие окна %3$d</string>
+    <string name="protection_sw_on">Запросы service worker защищены.</string>
+    <string name="protection_sw_off">Эта версия WebView не умеет фильтровать запросы service worker, поэтому они не защищены.</string>
+    <string name="protection_rules_loaded" formatted="true">Используется правил: %1$d сетевых, %2$d скрытия элементов. Не поддерживается и пропущено: %3$d.</string>
 </resources>

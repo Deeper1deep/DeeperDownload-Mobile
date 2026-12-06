@@ -662,4 +662,20 @@
     <string name="tabs_close_all">Fermer tous les onglets</string>
     <string name="tabs_recently_closed">Fermés récemment</string>
     <string name="tabs_recently_empty">Aucun onglet fermé récemment</string>
+    <string name="privacy_block_tracking">Protection contre le pistage</string>
+    <string name="privacy_block_popups">Bloquer les fenêtres pop-up et les redirections</string>
+    <string name="privacy_clear_cookies">Effacer les cookies</string>
+    <string name="privacy_clear_cache">Vider le cache</string>
+    <string name="privacy_clear_site_data">Effacer les données des sites (stockage)</string>
+    <string name="privacy_cleared">Terminé</string>
+    <string name="privacy_dnt_note">« Ne pas suivre » n\'est qu\'une demande. Les sites peuvent l\'ignorer.</string>
+    <string name="protection_js_site">JavaScript sur ce site</string>
+    <string name="protection_js_note">La désactivation recharge la page. Beaucoup de sites ne fonctionnent pas sans lui.</string>
+    <string name="protection_stats_title">Requêtes protégées</string>
+    <string name="protection_stats_checked" formatted="true">Requêtes vérifiées : %1$d</string>
+    <string name="protection_stats_sw" formatted="true">Bloquées dans les service workers : %1$d</string>
+    <string name="protection_stats_site" formatted="true">Ce site : %1$d pubs, %2$d traqueurs, %3$d pop-up</string>
+    <string name="protection_sw_on">Les requêtes des service workers sont couvertes.</string>
+    <string name="protection_sw_off">Cette version de WebView ne peut pas filtrer les requêtes des service workers, elles ne sont donc pas couvertes.</string>
+    <string name="protection_rules_loaded" formatted="true">Règles utilisées : %1$d réseau, %2$d masquage d\'éléments. Non prises en charge et ignorées : %3$d.</string>
 </resources>

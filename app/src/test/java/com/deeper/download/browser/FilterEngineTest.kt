@@ -88,16 +88,25 @@ class FilterEngineTest {
     @Test
     fun unsupportedRulesAreSkippedNotGuessed() {
         val e = engine(
-            "||a.com^\$popup",
             "||b.com^\$removeparam=x",
-            "/regex.*/",
+            "||c.com^\$redirect=noopjs",
             "! a comment",
             "[Adblock Plus 2.0]",
             "",
             "example.org#?#div:has(p)",
+            "example.org##+js(aopr, x)",
+            "/(a+)+\$/",
         )
         assertEquals(0, e.networkRuleCount)
-        assertTrue(!e.blocks("https://a.com/x"))
+        assertTrue(!e.blocks("https://b.com/x"))
+        assertTrue(!e.blocks("https://c.com/x"))
+        val d = e.diagnostics
+        assertEquals(1, d.unsupported["option:removeparam"])
+        assertEquals(1, d.unsupported["option:redirect"])
+        assertEquals(1, d.unsupported["procedural-cosmetic"])
+        assertEquals(1, d.unsupported["scriptlet"])
+        assertEquals(1, d.unsupported["regex-unsafe"])
+        assertEquals(5, d.unsupportedTotal)
     }
 
     @Test

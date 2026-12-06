@@ -46,7 +46,7 @@ import java.io.ByteArrayInputStream
  * One web view plus everything the screen needs to know about it. Blocks ads and trackers by answering
  * their requests with nothing, drops pop-ups that nobody asked for, and notes media files it sees.
  */
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "RequiresFeature")
 class BrowserController(
     private val context: Context,
     private val protection: ProtectionManager,
@@ -161,6 +161,13 @@ class BrowserController(
 
     private var renderer: WebViewRenderProcess? = null
 
+    /** Applies protection switches that changed while a page is open (cosmetic rules, site allow-list, script switch). */
+    private val policyListener = Runnable { main.post { refreshProtection() } }
+
+    private var dntScript: androidx.webkit.ScriptHandler? = null
+    private var cosmeticOn = true
+    private var jsRetryFor: String? = null
+
     var webView: WebView by mutableStateOf(createWebView())
         private set
 
@@ -188,7 +195,8 @@ class BrowserController(
         }
         webViewClient = Client()
         webChromeClient = Chrome()
-        setDownloadListener { link, _, _, _, _ -> main.post { onDownloadRequested(link) } }
+        // Only http(s) addresses reach the download manager; file:, content:, javascript: and the like are dropped here.
+        setDownloadListener { link, _, _, _, _ -> if (ExternalLinks.isDownloadAddress(link)) main.post { onDownloadRequested(link) } }
         setFindListener { activeMatch, matches, done ->
             if (done) {
                 findTotal = matches
@@ -202,6 +210,10 @@ class BrowserController(
         if (textZoomPercent != 100) settings.textZoom = textZoomPercent
         if (desktopMode) settings.userAgentString = desktopUserAgent(providerUserAgent)
         if (blockThirdParty) cookieManager.setAcceptThirdPartyCookies(this, false)
+        // Service workers make requests no tab callback sees; give their profile the same policy.
+        ServiceWorkerGuard.install(protection, profileName)
+        protection.addPolicyListener(policyListener)
+        applyDoNotTrackScript(this)
     }
 
     /** The provider's own mobile User-Agent, read before any change; desktop mode is derived from it. */
@@ -214,10 +226,9 @@ class BrowserController(
         // as-is, a bare domain gets https, everything else becomes a Google search.
         if (input.isBlank()) return
         failed = false
-        webView.loadUrl(
-            resolveAddressInput(input),
-            if (doNotTrack) mapOf("DNT" to "1") else emptyMap(),
-        )
+        val target = resolveAddressInput(input)
+        applyScriptSwitch(webView, UrlInput.hostOf(target))
+        webView.loadUrl(target, if (doNotTrack) DNT_HEADERS else emptyMap())
     }
 
     fun reloadOrStop() {
@@ -291,10 +302,52 @@ class BrowserController(
      * [doNotTrack] is set. (In-page navigations are the WebView's own; the
      * header covers loads the app itself starts.)
      */
-    fun applyPrivacySettings(blockThirdPartyCookies: Boolean, doNotTrack: Boolean) {
+    fun applyPrivacySettings(blockThirdPartyCookies: Boolean, doNotTrack: Boolean, cosmeticAds: Boolean = true) {
         blockThirdParty = blockThirdPartyCookies
         cookieManager.setAcceptThirdPartyCookies(webView, !blockThirdPartyCookies)
         this.doNotTrack = doNotTrack
+        cosmeticOn = cosmeticAds
+        applyDoNotTrackScript(webView)
+        refreshProtection()
+    }
+
+    /**
+     * Do Not Track is a request, not a guarantee: sites may ignore it. It is sent as a header on every
+     * main-frame load the browser starts or a link tap starts, and `navigator.doNotTrack` reads "1" in every
+     * page (a script that runs before the page's own) where the WebView supports document-start scripts.
+     * Sub-resource and redirect requests cannot carry the header; Android gives apps no hook for them.
+     */
+    private fun applyDoNotTrackScript(view: WebView) {
+        runCatching { dntScript?.remove() }
+        dntScript = null
+        if (!doNotTrack || !WebEngine.supported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        dntScript = runCatching {
+            WebViewCompat.addDocumentStartJavaScript(
+                view,
+                "try{Object.defineProperty(Navigator.prototype,'doNotTrack',{get:function(){return '1'},configurable:true})}catch(e){}",
+                setOf("*"),
+            )
+        }.getOrNull()
+    }
+
+    /**
+     * Re-applies everything that depends on the protection policy to the page already on screen: the hidden-ad
+     * style is added or removed, and the per-site script switch is applied (reloading when it changed).
+     */
+    fun refreshProtection() {
+        if (rendererGone) return
+        injectCosmetic(webView)
+        val host = pageHost
+        if (webView.settings.javaScriptEnabled != protection.isJavaScriptAllowed(host)) {
+            applyScriptSwitch(webView, host)
+            webView.reload()
+        }
+    }
+
+    /** Turns JavaScript on or off for the next load, following the user's per-site switch. */
+    private fun applyScriptSwitch(view: WebView, host: String?) {
+        val allowed = protection.isJavaScriptAllowed(host)
+        if (view.settings.javaScriptEnabled != allowed) view.settings.javaScriptEnabled = allowed
     }
 
     fun goBack() {
@@ -324,6 +377,7 @@ class BrowserController(
     fun destroy() {
         // No delayed page scan may run against a destroyed WebView.
         main.removeCallbacksAndMessages(null)
+        protection.removePolicyListener(policyListener)
         if (rendererGone || released) return // already destroyed
         webView.stopLoading()
         webView.destroy()
@@ -406,14 +460,21 @@ class BrowserController(
     fun scanNow() = scanForMedia(webView)
 
     private fun injectCosmetic(view: WebView) {
-        if (!protection.isActiveFor(pageHost)) return
+        // Off (switch, site exception or protection) means the style is taken out again, not just not added.
+        if (!cosmeticOn || !protection.cosmeticEnabled.value || !protection.isActiveFor(pageHost)) {
+            view.evaluateJavascript("(function(){var s=document.getElementById('__deeper_css');if(s)s.remove()})()", null)
+            return
+        }
         val selectors = protection.engine.cosmeticSelectors(pageHost)
-        if (selectors.isEmpty()) return
+        if (selectors.isEmpty()) {
+            view.evaluateJavascript("(function(){var s=document.getElementById('__deeper_css');if(s)s.remove()})()", null)
+            return
+        }
         val css = selectors.joinToString("") { "$it{display:none!important}" }
         view.evaluateJavascript(
             "(function(){var s=document.getElementById('__deeper_css')||document.createElement('style');" +
                 "s.id='__deeper_css';s.textContent=${JSONObject.quote(css)};" +
-                "(document.head||document.documentElement).appendChild(s)})()",
+                "if(!s.parentNode)(document.head||document.documentElement).appendChild(s)})()",
             null,
         )
     }
@@ -481,9 +542,12 @@ class BrowserController(
             // is never classified as media, so a blocked ad/tracker address cannot reach the
             // sheet. Classification only runs for allowed hosts, and only for GET requests — a
             // POST-only address is not downloadable with a plain GET probe.
+            val host = pageHost
             val blockedKind = if (!request.isForMainFrame) {
-                val host = pageHost
-                if (protection.isActiveFor(host)) protection.engine.check(link, host, typeOf(request)) else null
+                protection.decide(link, host, typeOf(request))
+            } else if (request.method.equals("GET", true)) {
+                // A whole page is only stopped by a rule that says so ($document); a plain host rule is not enough.
+                protection.decide(link, host, ResourceType.DOCUMENT, explicitType = true)
             } else {
                 null
             }
@@ -500,7 +564,6 @@ class BrowserController(
                 main.post { if (collector.addRequest(link)) refreshMedia() }
             }
             if (blockedKind != null) {
-                protection.record(blockedKind)
                 return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
             }
             return null
@@ -511,23 +574,37 @@ class BrowserController(
             if (scheme == "http" || scheme == "https") {
                 // A page that sends you to a known ad host on its own, without a tap, is a redirect ad.
                 val target = request.url.toString()
-                if (request.isForMainFrame && !request.hasGesture() && !request.isRedirect && protection.isActiveFor(pageHost)) {
-                    val kind = protection.engine.check(target, pageHost, ResourceType.DOCUMENT)
-                    if (kind != null) {
-                        protection.recordPopup()
+                if (request.isForMainFrame && !request.hasGesture() && !request.isRedirect && protection.decidePopup(target, pageHost)) {
+                    return true
+                }
+                if (request.isForMainFrame) {
+                    applyScriptSwitch(view, request.url.host?.lowercase())
+                    // Link taps carry the DNT header too (redirects cannot: the WebView offers no way to add it).
+                    if (doNotTrack && request.method.equals("GET", true) && !request.isRedirect &&
+                        request.requestHeaders.orEmpty().keys.none { it.equals("DNT", true) }
+                    ) {
+                        view.loadUrl(target, DNT_HEADERS)
                         return true
                     }
                 }
                 return false
             }
             if (request.hasGesture()) openExternally(request.url)
-            else if (protection.isActiveFor(pageHost)) protection.recordPopup()
+            else if (protection.blocksUnrequestedWindows(pageHost)) protection.recordPopup(pageHost)
             return true
         }
 
         override fun onPageStarted(view: WebView, link: String, favicon: Bitmap?) {
             url = link
             pageHost = UrlInput.hostOf(link)
+            // A page reached some way the script switch could not see first (redirect, restore): fix it and reload once.
+            if (view.settings.javaScriptEnabled != protection.isJavaScriptAllowed(pageHost) && jsRetryFor != link) {
+                jsRetryFor = link
+                applyScriptSwitch(view, pageHost)
+                view.stopLoading()
+                view.reload()
+                return
+            }
             loading = true
             failed = false
             certificateError = false
@@ -611,6 +688,7 @@ class BrowserController(
     private fun handleRendererGone() {
         val dead = webView
         main.removeCallbacksAndMessages(null)
+        protection.removePolicyListener(policyListener)
         exitFullscreen()
         loading = false
         progress = 0f
@@ -681,9 +759,8 @@ class BrowserController(
         }
 
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-            val active = protection.isActiveFor(pageHost)
-            if (!isUserGesture && active) {
-                protection.recordPopup()
+            if (!isUserGesture && protection.blocksUnrequestedWindows(pageHost)) {
+                protection.recordPopup(pageHost)
                 return false
             }
             // Open the new window's address in this same view, unless it is a known ad address.
@@ -727,8 +804,8 @@ class BrowserController(
         main.post {
             if (scheme != "http" && scheme != "https") {
                 openExternally(target)
-            } else if (protection.isActiveFor(pageHost) && protection.engine.check(link, pageHost, ResourceType.DOCUMENT) != null) {
-                protection.recordPopup()
+            } else if (protection.decidePopup(link, pageHost)) {
+                // blocked and counted
             } else {
                 // A new window becomes a real tab (foreground or background, the
                 // owner decides). When no tab can be opened — the tab limit — the
@@ -740,21 +817,27 @@ class BrowserController(
     }
 
     private fun openExternally(uri: Uri) {
+        if (ExternalLinks.isBlockedScheme(uri.scheme)) return
         runCatching {
             val intent = if (uri.scheme == "intent") {
                 Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {
                     component = null
                     selector = null
+                    // A page must not hand over file access or other permission flags, nor attach clip data.
+                    flags = 0
+                    clipData = null
                     addCategory(Intent.CATEGORY_BROWSABLE)
                 }
             } else {
                 Intent(Intent.ACTION_VIEW, uri)
             }
+            if (!ExternalLinks.isSafeIntentTarget(intent.`package`, intent.data?.scheme, context.packageName)) return
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
     private companion object {
+        val DNT_HEADERS = mapOf("DNT" to "1")
         val MEDIA_EXT = setOf("mp4", "m4v", "webm", "mkv", "mov", "mp3", "m4a", "aac", "ogg", "opus", "wav", "flac")
     }
 }

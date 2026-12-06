@@ -662,4 +662,20 @@
     <string name="tabs_close_all">Fechar todas as guias</string>
     <string name="tabs_recently_closed">Fechadas recentemente</string>
     <string name="tabs_recently_empty">Nenhuma guia fechada recentemente</string>
+    <string name="privacy_block_tracking">Proteção contra rastreamento</string>
+    <string name="privacy_block_popups">Bloquear pop-ups e redirecionamentos</string>
+    <string name="privacy_clear_cookies">Limpar cookies</string>
+    <string name="privacy_clear_cache">Limpar cache</string>
+    <string name="privacy_clear_site_data">Limpar dados de sites (armazenamento)</string>
+    <string name="privacy_cleared">Concluído</string>
+    <string name="privacy_dnt_note">"Não rastrear" é apenas um pedido. Os sites podem ignorá-lo.</string>
+    <string name="protection_js_site">JavaScript neste site</string>
+    <string name="protection_js_note">Ao desativar, a página é recarregada. Muitos sites não funcionam sem ele.</string>
+    <string name="protection_stats_title">Solicitações protegidas</string>
+    <string name="protection_stats_checked" formatted="true">Solicitações verificadas: %1$d</string>
+    <string name="protection_stats_sw" formatted="true">Bloqueadas em service workers: %1$d</string>
+    <string name="protection_stats_site" formatted="true">Este site: %1$d anúncios, %2$d rastreadores, %3$d pop-ups</string>
+    <string name="protection_sw_on">As solicitações dos service workers estão cobertas.</string>
+    <string name="protection_sw_off">Esta versão do WebView não consegue filtrar solicitações de service workers, então elas não estão cobertas.</string>
+    <string name="protection_rules_loaded" formatted="true">Regras em uso: %1$d de rede, %2$d para ocultar elementos. Sem suporte e ignoradas: %3$d.</string>
 </resources>
