@@ -635,4 +635,70 @@
     <string name="update_dismiss">Sonra</string>
     <string name="update_current_version" formatted="true">Mevcut sürüm: %1$s</string>
     <string name="event_remux_failed">MP4\'e dönüştürülemedi, .ts dosyası korundu</string>
+    <string name="player_unlock">Kilidi aç</string>
+    <string name="player_close">Kapat</string>
+    <string name="player_subtitles">Altyazı</string>
+    <string name="player_pip">Küçük pencere</string>
+    <string name="player_more">Daha fazla</string>
+    <string name="player_subtitles_load">Altyazı dosyası yükle</string>
+    <string name="player_background">Arka planda oynat</string>
+    <string name="player_open_external">Başka uygulamayla aç</string>
+    <string name="player_rewind">10 saniye geri</string>
+    <string name="player_pause">Duraklat</string>
+    <string name="player_play">Oynat</string>
+    <string name="player_forward">10 saniye ileri</string>
+    <string name="player_lock">Ekranı kilitle</string>
+    <string name="player_aspect">Görüntü boyutu</string>
+    <string name="player_rotate">Ekranı döndür</string>
+    <string name="player_error">Bu dosya oynatılamadı</string>
+    <string name="settings_tabs_background">Yeni sekmeleri arka planda aç</string>
+    <string name="tabs_menu">Sekme işlemleri</string>
+    <string name="tabs_pin">Sekmeyi sabitle</string>
+    <string name="tabs_unpin">Sekme sabitlemesini kaldır</string>
+    <string name="tabs_pinned">Sabitli</string>
+    <string name="tabs_reorder">Sekmeyi yeniden sırala</string>
+    <string name="tabs_close_others">Diğer sekmeleri kapat</string>
+    <string name="tabs_close_right">Sağdaki sekmeleri kapat</string>
+    <string name="tabs_close_all">Tüm sekmeleri kapat</string>
+    <string name="tabs_recently_closed">Son kapatılanlar</string>
+    <string name="tabs_recently_empty">Son kapatılan sekme yok</string>
+    <string name="privacy_block_tracking">İzleme koruması</string>
+    <string name="privacy_block_popups">Açılır pencereleri ve yönlendirmeleri engelle</string>
+    <string name="privacy_clear_cookies">Çerezleri temizle</string>
+    <string name="privacy_clear_cache">Önbelleği temizle</string>
+    <string name="privacy_clear_site_data">Site verilerini temizle (depolama)</string>
+    <string name="privacy_cleared">Tamam</string>
+    <string name="privacy_dnt_note">İzlemeyi Reddet yalnızca bir istektir. Siteler yok sayabilir.</string>
+    <string name="protection_js_site">Bu sitede JavaScript</string>
+    <string name="protection_js_note">Kapatınca sayfa yeniden yüklenir. Birçok site onsuz çalışmaz.</string>
+    <string name="protection_stats_title">Korunan istekler</string>
+    <string name="protection_stats_checked" formatted="true">Kontrol edilen istekler: %1$d</string>
+    <string name="protection_stats_sw" formatted="true">Service worker\'larda engellenen: %1$d</string>
+    <string name="protection_stats_site" formatted="true">Bu site: %1$d reklam, %2$d izleyici, %3$d açılır pencere</string>
+    <string name="protection_sw_on">Service worker istekleri de korunur.</string>
+    <string name="protection_sw_off">Bu WebView sürümü service worker isteklerini filtreleyemez, bu yüzden korunmaz.</string>
+    <string name="protection_rules_loaded" formatted="true">Kullanılan kurallar: %1$d ağ, %2$d öğe gizleme. Desteklenmeyen ve atlanan: %3$d.</string>
+    <string name="perm_camera">Camera</string>
+    <string name="perm_microphone">Microphone</string>
+    <string name="perm_location">Location</string>
+    <string name="perm_prompt_title">%1$s is asking for permission</string>
+    <string name="perm_prompt_body">Let this site use your %1$s?</string>
+    <string name="perm_remember">Remember my choice for this site</string>
+    <string name="perm_private_once">Private browsing: this choice is for this visit only.</string>
+    <string name="perm_allow">Allow</string>
+    <string name="perm_deny">Deny</string>
+    <string name="perm_manager_title">Site permissions</string>
+    <string name="perm_manager_note">Saved choices for camera, microphone and location. Sites with no saved choice ask you each time.</string>
+    <string name="perm_manager_empty">No saved choices.</string>
+    <string name="perm_clear_site">Clear site</string>
+    <string name="perm_state_allowed">Allowed</string>
+    <string name="perm_state_blocked">Blocked</string>
+    <string name="perm_revoke">Revoke</string>
+    <string name="perm_clear_all">Clear all site permissions</string>
+    <string name="menu_site_permissions">Site permissions</string>
+    <string name="media_via_player">found in player</string>
+    <string name="media_via_request">network request</string>
+    <string name="media_via_log">page network log</string>
+    <string name="media_via_link">page link</string>
+    <string name="media_via_meta">page metadata</string>
 </resources>

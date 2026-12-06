@@ -10,7 +10,7 @@ import org.json.JSONObject
 enum class MediaKind { VIDEO, AUDIO, IMAGE, STREAM, FILE }
 
 /** Where an entry came from. A player's own source is the best sign of "the" video of a page. */
-enum class MediaSource(val rank: Int) { PLAYER(3), REQUEST(2), LINK(1), META(0) }
+enum class MediaSource(val rank: Int) { PLAYER(3), REQUEST(2), PERFORMANCE(2), LINK(1), META(0) }
 
 /** A file or stream the page offers. [label] is a readable name for the list. */
 data class DetectedMedia(
@@ -20,6 +20,10 @@ data class DetectedMedia(
     val width: Int = 0,
     val height: Int = 0,
     val source: MediaSource = MediaSource.REQUEST,
+    /** The type the page declared (`<source type>`), when it said one. Not verified; the probe has the final word. */
+    val mime: String? = null,
+    /** Length the player reported, in whole seconds; 0 when unknown. */
+    val durationSeconds: Int = 0,
 )
 
 /** Works out what a web address is, from the address alone. */
@@ -67,9 +71,10 @@ object MediaClassifier {
     fun fromMime(mime: String): MediaKind? {
         val m = mime.substringBefore(';').trim().lowercase()
         return when {
+            m == "application/vnd.apple.mpegurl" || m == "application/x-mpegurl" || m == "audio/mpegurl" ||
+                m == "audio/x-mpegurl" || m == "application/dash+xml" -> MediaKind.STREAM
             m.startsWith("video/") -> MediaKind.VIDEO
             m.startsWith("audio/") -> MediaKind.AUDIO
-            m == "application/vnd.apple.mpegurl" || m == "application/x-mpegurl" -> MediaKind.STREAM
             else -> null
         }
     }
@@ -97,7 +102,7 @@ object MediaClassifier {
 }
 
 /** One thing the page script found in the page. */
-data class PageMedia(val url: String, val source: String, val width: Int, val height: Int)
+data class PageMedia(val url: String, val source: String, val width: Int, val height: Int, val mime: String? = null, val duration: Int = 0)
 
 object PageScan {
     /** Smallest picture worth listing; smaller ones are icons and tracking dots. */
@@ -111,15 +116,20 @@ object PageScan {
      * `<source>` next to a blob `currentSrc` is still listed, as before.
      */
     const val SCRIPT = """(function(){var r=[];
-function add(u,s,w,h){if(u&&/^https?:/i.test(u))r.push({u:u,s:s,w:w|0,h:h|0})}
-document.querySelectorAll('video').forEach(function(e){var s=e.currentSrc||e.src;if(s&&/^blob:/i.test(s))r.push({u:'',s:'blob',w:0,h:0});else add(s,'video',e.videoWidth,e.videoHeight);
-e.querySelectorAll('source').forEach(function(x){add(x.src,'video',e.videoWidth,e.videoHeight)})});
-document.querySelectorAll('audio').forEach(function(e){add(e.currentSrc||e.src,'audio',0,0);
-e.querySelectorAll('source').forEach(function(x){add(x.src,'audio',0,0)})});
+function add(u,s,w,h,t,d){if(u&&/^https?:/i.test(u)&&r.length<400)r.push({u:u,s:s,w:w|0,h:h|0,t:t||'',d:(d&&isFinite(d))?Math.round(d):0})}
+document.querySelectorAll('video').forEach(function(e){var s=e.currentSrc||e.src;if(s&&/^blob:/i.test(s)||(!s&&e.srcObject))r.push({u:'',s:'blob',w:0,h:0});else add(s,'video',e.videoWidth,e.videoHeight,'',e.duration);
+e.querySelectorAll('source').forEach(function(x){add(x.src,'video',e.videoWidth,e.videoHeight,x.type,e.duration)})});
+document.querySelectorAll('audio').forEach(function(e){add(e.currentSrc||e.src,'audio',0,0,'',e.duration);
+e.querySelectorAll('source').forEach(function(x){add(x.src,'audio',0,0,x.type,e.duration)})});
 document.querySelectorAll('img').forEach(function(e){if(e.complete)add(e.currentSrc||e.src,'img',e.naturalWidth,e.naturalHeight)});
 document.querySelectorAll('a[href]').forEach(function(e){add(e.href,'link',0,0)});
-document.querySelectorAll('meta[property^="og:video"],meta[property^="og:audio"],meta[property="og:image"]').forEach(function(e){
-var p=e.getAttribute('property');add(e.content,p.indexOf('image')>0?'cover':'meta',0,0)});
+document.querySelectorAll('link[rel=preload][as=video],link[rel=preload][as=audio],link[rel=alternate][type^="video"],link[rel=alternate][type^="audio"],link[rel=alternate][type$="mpegurl"],link[rel=alternate][type$="dash+xml"]').forEach(function(e){add(e.href,'meta',0,0,e.type)});
+document.querySelectorAll('iframe[src]').forEach(function(e){add(e.src,'frame',0,0)});
+document.querySelectorAll('meta[property^="og:video"],meta[property^="og:audio"],meta[property="og:image"],meta[name="twitter:player:stream"]').forEach(function(e){
+var p=e.getAttribute('property')||'';add(e.content,p.indexOf('image')>0?'cover':'meta',0,0,'')});
+document.querySelectorAll('script[type="application/ld+json"]').forEach(function(e){try{(function w(o,n){if(!o||n>6||typeof o!=='object')return;if(Array.isArray(o)){o.forEach(function(x){w(x,n+1)});return}
+if(typeof o.contentUrl==='string')add(o.contentUrl,'meta',0,0,o.encodingFormat);for(var k in o){if(o[k]&&typeof o[k]==='object')w(o[k],n+1)}})(JSON.parse(e.textContent),0)}catch(x){}});
+try{performance.getEntriesByType('resource').slice(-250).forEach(function(e){if(/^(video|audio|fetch|xmlhttprequest|other)$/.test(e.initiatorType))add(e.name,'perf',0,0,'')})}catch(x){}
 return JSON.stringify(r)})()"""
 
     /** `evaluateJavascript` hands back the JSON string wrapped in quotes and escaped once more. */
@@ -136,7 +146,7 @@ return JSON.stringify(r)})()"""
                 if (u.isEmpty()) {
                     if (o.optString("s") == "blob") PageMedia("", "blob", 0, 0) else null
                 } else {
-                    PageMedia(u, o.optString("s"), o.optInt("w"), o.optInt("h"))
+                    PageMedia(u, o.optString("s"), o.optInt("w"), o.optInt("h"), o.optString("t").ifBlank { null }, o.optInt("d"))
                 }
             }
         } catch (e: Exception) {
@@ -257,8 +267,14 @@ class MediaCollector(private val max: Int = 40) {
         if (MediaClassifier.isSegment(m.url)) return null
         val fromAddress = MediaClassifier.fromRequest(m.url)
         return when (m.source) {
-            "video" -> DetectedMedia(m.url, fromAddress ?: MediaKind.VIDEO, labelFor(m.url, pageTitle), m.width, m.height, MediaSource.PLAYER)
-            "audio" -> DetectedMedia(m.url, fromAddress ?: MediaKind.AUDIO, labelFor(m.url, pageTitle), source = MediaSource.PLAYER)
+            "video" -> DetectedMedia(m.url, fromAddress ?: MediaKind.VIDEO, labelFor(m.url, pageTitle), m.width, m.height, MediaSource.PLAYER, m.mime, m.duration)
+            "audio" -> DetectedMedia(m.url, fromAddress ?: MediaKind.AUDIO, labelFor(m.url, pageTitle), source = MediaSource.PLAYER, mime = m.mime, durationSeconds = m.duration)
+            // A player embedded from a supported site is offered as that site's own video page.
+            "frame" -> YoutubeUrls.videoId(m.url)?.let {
+                DetectedMedia(YoutubeUrls.canonicalWatchUrl(it), MediaKind.VIDEO, labelFor(YoutubeUrls.canonicalWatchUrl(it), pageTitle), source = MediaSource.PLAYER)
+            }
+            // Found by the page's own network log: a script fetched it (a manifest, a file) without any tag.
+            "perf" -> fromAddress?.let { DetectedMedia(m.url, it, labelFor(m.url, pageTitle), source = MediaSource.PERFORMANCE) }
             "img" -> {
                 if (m.width < PageScan.MIN_IMAGE_SIDE || m.height < PageScan.MIN_IMAGE_SIDE) return null
                 DetectedMedia(m.url, MediaKind.IMAGE, labelFor(m.url, null), m.width, m.height)
@@ -266,7 +282,7 @@ class MediaCollector(private val max: Int = 40) {
             // The page's own preview picture; it has no size to check.
             "cover" -> DetectedMedia(m.url, MediaKind.IMAGE, labelFor(m.url, pageTitle), source = MediaSource.META)
             "link" -> fromAddress?.let { DetectedMedia(m.url, it, labelFor(m.url, null), source = MediaSource.LINK) }
-            "meta" -> fromAddress?.let { DetectedMedia(m.url, it, labelFor(m.url, null), source = MediaSource.META) }
+            "meta" -> (fromAddress ?: m.mime?.let { MediaClassifier.fromMime(it) })?.let { DetectedMedia(m.url, it, labelFor(m.url, null), source = MediaSource.META, mime = m.mime) }
             else -> null
         }
     }
@@ -296,11 +312,16 @@ class MediaCollector(private val max: Int = 40) {
             val height = if (media.height > 0) media.height else existing.height
             val width = if (media.width > 0) media.width else existing.width
             if (!urlChanged && source == existing.source && kind == existing.kind &&
-                height == existing.height && width == existing.width && label == existing.label
+                height == existing.height && width == existing.width && label == existing.label &&
+                (media.mime == null || media.mime == existing.mime) &&
+                (media.durationSeconds == 0 || media.durationSeconds == existing.durationSeconds)
             ) {
                 return false
             }
-            val merged = existing.copy(url = media.url, kind = kind, source = source, height = height, width = width, label = label)
+            val merged = existing.copy(
+                url = media.url, kind = kind, source = source, height = height, width = width, label = label,
+                mime = media.mime ?: existing.mime, durationSeconds = if (media.durationSeconds > 0) media.durationSeconds else existing.durationSeconds,
+            )
             if (urlChanged) {
                 found.remove(key)
             }
@@ -324,6 +345,30 @@ class MediaCollector(private val max: Int = 40) {
             val noFragment = url.substringBefore('#')
             val path = MediaClassifier.pathOf(noFragment)
             return if (MediaClassifier.extensionOf(path).isNotEmpty()) path else noFragment
+        }
+    }
+}
+
+/** Text shown for a detected item. Never includes a query string, so tokens in addresses stay out of the screen and logs. */
+object MediaDisplay {
+    /** `host/path` without scheme, query or fragment, shortened in the middle when long. */
+    fun safeUrl(url: String, max: Int = 60): String {
+        val bare = url.substringAfter("://").substringBefore('#').substringBefore('?')
+        if (bare.length <= max) return bare
+        val keep = (max - 1) / 2
+        return bare.take(keep) + "…" + bare.takeLast(max - 1 - keep)
+    }
+
+    /** Short format name: HLS, DASH, or the file extension; empty when unknown. */
+    fun format(url: String, kind: MediaKind, mime: String?): String {
+        val ext = MediaClassifier.extensionOf(url)
+        val m = mime?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+        return when {
+            ext == "m3u8" || m.endsWith("mpegurl") -> "HLS"
+            ext == "mpd" || m == "application/dash+xml" -> "DASH"
+            ext.isNotEmpty() -> ext.uppercase()
+            m.contains('/') -> m.substringAfter('/').substringAfter("x-").uppercase()
+            else -> ""
         }
     }
 }

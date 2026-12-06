@@ -357,6 +357,10 @@ fun SettingsScreen() {
                         repo.update { it.copy(browserMode = v) }
                     }
                 }
+                PrivacySwitch(
+                    stringResource(R.string.settings_tabs_background),
+                    settings.openTabsInBackground,
+                ) { v -> repo.update { it.copy(openTabsInBackground = v) } }
                 PrivacyRow(stringResource(R.string.engine_title)) { showEngine = true }
             }
 
@@ -392,6 +396,28 @@ fun SettingsScreen() {
                         stringResource(R.string.privacy_block_cosmetic),
                         settings.blockCosmeticAds,
                     ) { v -> repo.update { it.copy(blockCosmeticAds = v) } }
+                    val trackingOn by protection.trackingProtection.collectAsStateWithLifecycle()
+                    val popupsOn by protection.popupBlocking.collectAsStateWithLifecycle()
+                    PrivacySwitch(stringResource(R.string.privacy_block_tracking), trackingOn) { v -> protection.setTrackingProtection(v) }
+                    PrivacySwitch(stringResource(R.string.privacy_block_popups), popupsOn) { v -> protection.setPopupBlocking(v) }
+                    Text(
+                        stringResource(R.string.privacy_dnt_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.textMuted,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    PrivacyRow(stringResource(R.string.privacy_clear_cookies)) {
+                        com.deeper.download.browser.SiteData.clearCookies()
+                        android.widget.Toast.makeText(context, R.string.privacy_cleared, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    PrivacyRow(stringResource(R.string.privacy_clear_cache)) {
+                        com.deeper.download.browser.SiteData.clearCache(browserVm.controller.webView)
+                        android.widget.Toast.makeText(context, R.string.privacy_cleared, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    PrivacyRow(stringResource(R.string.privacy_clear_site_data)) {
+                        com.deeper.download.browser.SiteData.clearSiteData()
+                        android.widget.Toast.makeText(context, R.string.privacy_cleared, android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
 

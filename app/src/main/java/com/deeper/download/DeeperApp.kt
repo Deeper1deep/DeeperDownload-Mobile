@@ -59,6 +59,38 @@ class DeeperApp : Application() {
     /** True while any screen of the app is visible; the floating bubble only shows when it is false. */
     val inForeground = kotlinx.coroutines.flow.MutableStateFlow(false)
 
+    /** Set by the browser view model: releases background tab WebViews on system memory pressure. */
+    @Volatile var tabMemoryHandler: ((Int) -> Unit)? = null
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        tabMemoryHandler?.invoke(level)
+    }
+
+    /** After an app update, drop the web view cache once so pages never show stale content (for example old ad rules). */
+    private fun clearBrowserCacheAfterUpdate() {
+        runCatching {
+            val prefs = getSharedPreferences("app_state", MODE_PRIVATE)
+            val last = prefs.getLong("last_version_code", -1L)
+            val now = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                packageManager.getPackageInfo(packageName, 0).longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0).versionCode.toLong()
+            }
+            if (last != -1L && last != now) {
+                android.os.Handler(mainLooper).post {
+                    runCatching {
+                        val view = android.webkit.WebView(this)
+                        view.clearCache(true)
+                        view.destroy()
+                    }
+                }
+            }
+            prefs.edit().putLong("last_version_code", now).apply()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
@@ -72,6 +104,7 @@ class DeeperApp : Application() {
             override fun onActivityDestroyed(activity: android.app.Activity) = Unit
         })
         settings = SettingsRepository(this)
+        clearBrowserCacheAfterUpdate()
         applyTheme(settings.settings.value.theme)
         // The local diagnostics log (private, never sent anywhere); the
         // crash recorder is installed before anything else can fail.

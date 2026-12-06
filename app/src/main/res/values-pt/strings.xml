@@ -635,4 +635,70 @@
     <string name="update_dismiss">Mais tarde</string>
     <string name="update_current_version" formatted="true">Versão atual: %1$s</string>
     <string name="event_remux_failed">Não foi possível converter para MP4, arquivo .ts mantido</string>
+    <string name="player_unlock">Desbloquear</string>
+    <string name="player_close">Fechar</string>
+    <string name="player_subtitles">Legendas</string>
+    <string name="player_pip">Janela pequena</string>
+    <string name="player_more">Mais</string>
+    <string name="player_subtitles_load">Carregar legendas</string>
+    <string name="player_background">Reproduzir em segundo plano</string>
+    <string name="player_open_external">Abrir com outro app</string>
+    <string name="player_rewind">Voltar 10 segundos</string>
+    <string name="player_pause">Pausar</string>
+    <string name="player_play">Reproduzir</string>
+    <string name="player_forward">Avançar 10 segundos</string>
+    <string name="player_lock">Bloquear tela</string>
+    <string name="player_aspect">Tamanho da imagem</string>
+    <string name="player_rotate">Girar tela</string>
+    <string name="player_error">Não foi possível reproduzir este arquivo</string>
+    <string name="settings_tabs_background">Abrir novas guias em segundo plano</string>
+    <string name="tabs_menu">Ações das guias</string>
+    <string name="tabs_pin">Fixar guia</string>
+    <string name="tabs_unpin">Desafixar guia</string>
+    <string name="tabs_pinned">Fixada</string>
+    <string name="tabs_reorder">Reordenar guia</string>
+    <string name="tabs_close_others">Fechar outras guias</string>
+    <string name="tabs_close_right">Fechar guias à direita</string>
+    <string name="tabs_close_all">Fechar todas as guias</string>
+    <string name="tabs_recently_closed">Fechadas recentemente</string>
+    <string name="tabs_recently_empty">Nenhuma guia fechada recentemente</string>
+    <string name="privacy_block_tracking">Proteção contra rastreamento</string>
+    <string name="privacy_block_popups">Bloquear pop-ups e redirecionamentos</string>
+    <string name="privacy_clear_cookies">Limpar cookies</string>
+    <string name="privacy_clear_cache">Limpar cache</string>
+    <string name="privacy_clear_site_data">Limpar dados de sites (armazenamento)</string>
+    <string name="privacy_cleared">Concluído</string>
+    <string name="privacy_dnt_note">"Não rastrear" é apenas um pedido. Os sites podem ignorá-lo.</string>
+    <string name="protection_js_site">JavaScript neste site</string>
+    <string name="protection_js_note">Ao desativar, a página é recarregada. Muitos sites não funcionam sem ele.</string>
+    <string name="protection_stats_title">Solicitações protegidas</string>
+    <string name="protection_stats_checked" formatted="true">Solicitações verificadas: %1$d</string>
+    <string name="protection_stats_sw" formatted="true">Bloqueadas em service workers: %1$d</string>
+    <string name="protection_stats_site" formatted="true">Este site: %1$d anúncios, %2$d rastreadores, %3$d pop-ups</string>
+    <string name="protection_sw_on">As solicitações dos service workers estão cobertas.</string>
+    <string name="protection_sw_off">Esta versão do WebView não consegue filtrar solicitações de service workers, então elas não estão cobertas.</string>
+    <string name="protection_rules_loaded" formatted="true">Regras em uso: %1$d de rede, %2$d para ocultar elementos. Sem suporte e ignoradas: %3$d.</string>
+    <string name="perm_camera">Camera</string>
+    <string name="perm_microphone">Microphone</string>
+    <string name="perm_location">Location</string>
+    <string name="perm_prompt_title">%1$s is asking for permission</string>
+    <string name="perm_prompt_body">Let this site use your %1$s?</string>
+    <string name="perm_remember">Remember my choice for this site</string>
+    <string name="perm_private_once">Private browsing: this choice is for this visit only.</string>
+    <string name="perm_allow">Allow</string>
+    <string name="perm_deny">Deny</string>
+    <string name="perm_manager_title">Site permissions</string>
+    <string name="perm_manager_note">Saved choices for camera, microphone and location. Sites with no saved choice ask you each time.</string>
+    <string name="perm_manager_empty">No saved choices.</string>
+    <string name="perm_clear_site">Clear site</string>
+    <string name="perm_state_allowed">Allowed</string>
+    <string name="perm_state_blocked">Blocked</string>
+    <string name="perm_revoke">Revoke</string>
+    <string name="perm_clear_all">Clear all site permissions</string>
+    <string name="menu_site_permissions">Site permissions</string>
+    <string name="media_via_player">found in player</string>
+    <string name="media_via_request">network request</string>
+    <string name="media_via_log">page network log</string>
+    <string name="media_via_link">page link</string>
+    <string name="media_via_meta">page metadata</string>
 </resources>

@@ -23,6 +23,14 @@ object FileActions {
 
     fun openIntent(context: Context, item: DownloadItem): Intent? {
         val saved = item.savedUri ?: return null
+        if (com.deeper.download.core.PlaybackLogic.isPlayable(item.category)) {
+            return com.deeper.download.PlayerActivity.intent(
+                context,
+                uriFor(context, saved),
+                item.fileName,
+                item.category == com.deeper.download.core.FileCategory.AUDIO,
+            )
+        }
         return Intent(Intent.ACTION_VIEW)
             .setDataAndType(uriFor(context, saved), mimeOf(item))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

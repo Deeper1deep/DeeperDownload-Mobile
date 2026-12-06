@@ -143,7 +143,9 @@ import com.deeper.download.core.SheetRouting
 import com.deeper.download.browser.BrowserController
 import com.deeper.download.browser.DetectedMedia
 import com.deeper.download.browser.ListStatus
+import com.deeper.download.browser.MediaDisplay
 import com.deeper.download.browser.MediaKind
+import com.deeper.download.browser.MediaSource
 import com.deeper.download.browser.UrlInput
 import com.deeper.download.core.FailReason
 import com.deeper.download.core.MediaTab
@@ -190,6 +192,7 @@ fun BrowserScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     var showMedia by rememberSaveable { mutableStateOf(false) }
     var showProtection by rememberSaveable { mutableStateOf(false) }
+    var showSitePermissions by rememberSaveable { mutableStateOf(false) }
     var library by rememberSaveable { mutableStateOf<LibraryTab?>(null) }
     var showHistoryManager by rememberSaveable { mutableStateOf(false) }
     var showBookmarksManager by rememberSaveable { mutableStateOf(false) }
@@ -201,6 +204,9 @@ fun BrowserScreen(
     var showZoom by remember { mutableStateOf(false) }
     var findOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var showPageTools by remember { mutableStateOf(false) }
+    var addrText by remember { mutableStateOf("") }
+    var addrFocused by remember { mutableStateOf(false) }
     val session by vm.protection.session.collectAsStateWithLifecycle()
     val blockedNow = session.ads + session.trackers + session.popups
     val fullscreenView = controller.customView
@@ -214,6 +220,11 @@ fun BrowserScreen(
         scope.launch { snackbar.showSnackbar(context.getString(message)) }
     }
     fun open(address: String) {
+        // What was searched for is remembered (never from a private tab), for the address bar's search history.
+        if (!incognito && com.deeper.download.core.isSearchInput(address)) {
+            com.deeper.download.platform.BrowserExtras.get(context).recordSearch(address.trim())
+        }
+        addrFocused = false
         homeOverPage = false
         focusManager.clearFocus()
         keyboard?.hide()
@@ -252,6 +263,7 @@ fun BrowserScreen(
                     onSecurity = { showSecurity = true },
                     onShield = { showProtection = true },
                     onSubmit = { open(it) },
+                    onFieldChange = { text, focus -> addrText = text; addrFocused = focus },
                 )
                 Box(Modifier.fillMaxWidth().height(2.dp)) {
                     if (controller.loading) {
@@ -262,6 +274,17 @@ fun BrowserScreen(
                             trackColor = c.surfaceVariant,
                         )
                     }
+                }
+                if (addrFocused) {
+                    // The address as it was loaded counts as "nothing typed yet".
+                    val clipText = remember(addrFocused) { if (com.deeper.download.platform.BrowserExtras.get(context).settings.value.clipboardSuggest) clipboard.getText()?.text else null }
+                    AddressSuggestionsPanel(
+                        vm = vm,
+                        text = if (addrText == controller.url) "" else addrText,
+                        incognito = incognito,
+                        clipboardText = clipText,
+                        onPick = { open(it.url ?: it.text) },
+                    )
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -438,12 +461,15 @@ fun BrowserScreen(
                 toggleDesktop = { vm.toggleDesktopMode() },
                 toggleAdBlock = { vm.protection.setEnabled(it) },
                 protection = { showProtection = true },
+                sitePermissions = { showSitePermissions = true },
+                pageTools = { showPageTools = true },
                 settings = onOpenSettings,
                 exit = { showExit = true },
             ),
             onDismiss = { menuOpen = false },
         )
     }
+    PageToolsHost(vm = vm, showTools = showPageTools, onDismissTools = { showPageTools = false }, snackbar = snackbar)
     if (showSecurity) {
         SecurityDialog(security = security, url = controller.url, onDismiss = { showSecurity = false })
     }
@@ -466,6 +492,10 @@ fun BrowserScreen(
                 onAdded()
             },
         )
+    }
+    PageInteractionHost(controller)
+    if (showSitePermissions) {
+        SitePermissionsSheet(onDismiss = { showSitePermissions = false })
     }
     if (showProtection) {
         ProtectionSheet(vm = vm, onDismiss = { showProtection = false })
@@ -581,11 +611,13 @@ private fun AddressBar(
     onSecurity: () -> Unit,
     onShield: () -> Unit,
     onSubmit: (String) -> Unit,
+    onFieldChange: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     val c = Deeper.colors
     val addressLabel = stringResource(R.string.browser_address_hint)
     var field by remember { mutableStateOf(TextFieldValue("")) }
     var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(field.text, focused) { onFieldChange(field.text, focused) }
     LaunchedEffect(controller.url, focused) {
         if (!focused) field = TextFieldValue(UrlInput.displayHost(controller.url))
     }
@@ -817,9 +849,27 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
                 val container = extensionOf(media.url)
                 if (container.isNotEmpty()) parts += container.uppercase()
                 if (media.height > 0) parts += "${media.height}p"
+                val mimeShown = media.mime?.substringBefore(';')?.trim().orEmpty()
+                if (mimeShown.isNotEmpty() && !mimeShown.equals("application/octet-stream", true)) parts += mimeShown
+                if (info !is MediaInfo.Stream && media.durationSeconds > 0) parts += Format.eta(media.durationSeconds.toLong())
                 if (info is MediaInfo.File && info.candidate.sizeBytes > 0) parts += Format.bytes(info.candidate.sizeBytes)
                 if (info is MediaInfo.Stream && info.durationSeconds > 0) parts += Format.eta(info.durationSeconds.toLong())
                 Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textSecondary)
+                val via = stringResource(
+                    when (media.source) {
+                        MediaSource.PLAYER -> R.string.media_via_player
+                        MediaSource.REQUEST -> R.string.media_via_request
+                        MediaSource.PERFORMANCE -> R.string.media_via_log
+                        MediaSource.LINK -> R.string.media_via_link
+                        MediaSource.META -> R.string.media_via_meta
+                    },
+                )
+                val site = UrlInput.hostOf(media.url).orEmpty()
+                Text(
+                    listOf(site, via, MediaDisplay.format(media.url, media.kind, media.mime)).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text(MediaDisplay.safeUrl(media.url), style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             when (info) {
                 null, MediaInfo.Loading -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = c.primary)
@@ -1287,9 +1337,42 @@ private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
                 }
             }
 
+            if (host != null) {
+                val jsOff by protection.jsDisabledSites.collectAsStateWithLifecycle()
+                val jsAllowed = remember(jsOff, host) { protection.isJavaScriptAllowed(host) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.protection_js_site), style = MaterialTheme.typography.bodyLarge, color = c.textPrimary)
+                        Text(stringResource(R.string.protection_js_note), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                    }
+                    DeeperSwitch(jsAllowed) { protection.setJavaScriptAllowed(host, it) }
+                }
+            }
+
             CounterRow(stringResource(R.string.protection_this_page), session.ads, session.trackers, session.popups)
             CounterRow(stringResource(R.string.protection_all_time), totals.ads, totals.trackers, totals.popups)
             Text(stringResource(R.string.protection_cosmetic_note), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+
+            HorizontalDivider(color = c.border)
+            Text(stringResource(R.string.protection_stats_title), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+            val stats = remember(session, totals, host) { protection.stats(host) }
+            val diag = remember(lists) { protection.engine.diagnostics }
+            Text(stringResource(R.string.protection_stats_checked, stats.checked), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            if (host != null) {
+                Text(
+                    stringResource(R.string.protection_stats_site, stats.thisSite.ads, stats.thisSite.trackers, stats.thisSite.popups),
+                    style = MaterialTheme.typography.bodySmall, color = c.textSecondary,
+                )
+            }
+            Text(stringResource(R.string.protection_stats_sw, stats.serviceWorkerBlocked), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            Text(
+                stringResource(if (com.deeper.download.browser.ServiceWorkerGuard.available()) R.string.protection_sw_on else R.string.protection_sw_off),
+                style = MaterialTheme.typography.bodySmall, color = c.textMuted,
+            )
+            Text(
+                stringResource(R.string.protection_rules_loaded, diag.networkRules, diag.cosmeticRules, diag.unsupportedTotal),
+                style = MaterialTheme.typography.bodySmall, color = c.textMuted,
+            )
 
             HorizontalDivider(color = c.border)
             Row(verticalAlignment = Alignment.CenterVertically) {

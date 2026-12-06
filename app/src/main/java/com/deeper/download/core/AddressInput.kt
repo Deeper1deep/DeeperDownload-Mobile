@@ -2,7 +2,14 @@ package com.deeper.download.core
 
 import java.net.URLEncoder
 
-private const val SEARCH_URL = "https://www.google.com/search?q="
+private const val DEFAULT_SEARCH_URL = "https://www.google.com/search?q="
+
+/**
+ * The search link used for text that is not an address; the browser sets it from the chosen search
+ * engine (see [SearchEngine]). Defaults to Google so the pure rules below work without Android.
+ */
+@Volatile
+var addressSearchBase: String = DEFAULT_SEARCH_URL
 
 /**
  * Host-shaped text: dotted labels of letters/digits/hyphens (any script), `localhost`,
@@ -27,7 +34,7 @@ private val HOST_LIKE =
  */
 fun resolveAddressInput(input: String): String {
     val text = input.trim()
-    if (text.isEmpty()) return SEARCH_URL
+    if (text.isEmpty()) return addressSearchBase
     val lower = text.lowercase()
     if (lower.startsWith("http://") || lower.startsWith("https://")) {
         return if (text.any { it.isWhitespace() }) searchUrl(text) else text
@@ -36,4 +43,4 @@ fun resolveAddressInput(input: String): String {
     return searchUrl(text)
 }
 
-private fun searchUrl(query: String): String = SEARCH_URL + URLEncoder.encode(query, "UTF-8")
+private fun searchUrl(query: String): String = addressSearchBase + URLEncoder.encode(query, "UTF-8")

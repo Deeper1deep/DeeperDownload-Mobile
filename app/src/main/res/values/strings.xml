@@ -636,4 +636,70 @@
     <string name="update_dismiss">لاحقًا</string>
     <string name="update_current_version" formatted="true">الإصدار الحالي: %1$s</string>
     <string name="event_remux_failed">تعذر تحويل الفيديو إلى MP4، تم الاحتفاظ بملف TS</string>
+    <string name="player_unlock">إلغاء القفل</string>
+    <string name="player_close">إغلاق</string>
+    <string name="player_subtitles">الترجمة</string>
+    <string name="player_pip">نافذة صغيرة</string>
+    <string name="player_more">المزيد</string>
+    <string name="player_subtitles_load">تحميل ملف ترجمة</string>
+    <string name="player_background">التشغيل في الخلفية</string>
+    <string name="player_open_external">فتح بتطبيق آخر</string>
+    <string name="player_rewind">رجوع 10 ثوانٍ</string>
+    <string name="player_pause">إيقاف مؤقت</string>
+    <string name="player_play">تشغيل</string>
+    <string name="player_forward">تقديم 10 ثوانٍ</string>
+    <string name="player_lock">قفل الشاشة</string>
+    <string name="player_aspect">حجم الصورة</string>
+    <string name="player_rotate">تدوير الشاشة</string>
+    <string name="player_error">تعذر تشغيل هذا الملف</string>
+    <string name="settings_tabs_background">فتح التبويبات الجديدة في الخلفية</string>
+    <string name="tabs_menu">خيارات التبويبات</string>
+    <string name="tabs_pin">تثبيت التبويب</string>
+    <string name="tabs_unpin">إلغاء تثبيت التبويب</string>
+    <string name="tabs_pinned">مثبت</string>
+    <string name="tabs_reorder">إعادة ترتيب التبويب</string>
+    <string name="tabs_close_others">إغلاق التبويبات الأخرى</string>
+    <string name="tabs_close_right">إغلاق التبويبات اللي على اليمين</string>
+    <string name="tabs_close_all">إغلاق كل التبويبات</string>
+    <string name="tabs_recently_closed">المغلقة مؤخرًا</string>
+    <string name="tabs_recently_empty">مفيش تبويبات اتقفلت مؤخرًا</string>
+    <string name="privacy_block_tracking">حماية من التتبّع</string>
+    <string name="privacy_block_popups">حظر النوافذ المنبثقة وإعادة التوجيه</string>
+    <string name="privacy_clear_cookies">مسح ملفات تعريف الارتباط</string>
+    <string name="privacy_clear_cache">مسح الذاكرة المؤقتة</string>
+    <string name="privacy_clear_site_data">مسح بيانات المواقع (التخزين)</string>
+    <string name="privacy_cleared">تم</string>
+    <string name="privacy_dnt_note">طلب عدم التتبع مجرد طلب، ويمكن للمواقع تجاهله.</string>
+    <string name="protection_js_site">جافاسكربت في هذا الموقع</string>
+    <string name="protection_js_note">إيقافه يعيد تحميل الصفحة. كثير من المواقع لا تعمل بدونه.</string>
+    <string name="protection_stats_title">الطلبات المحمية</string>
+    <string name="protection_stats_checked" formatted="true">طلبات تم فحصها: %1$d</string>
+    <string name="protection_stats_sw" formatted="true">محجوب في عمّال الخدمة: %1$d</string>
+    <string name="protection_stats_site" formatted="true">هذا الموقع: %1$d إعلانات، %2$d متتبّعات، %3$d منبثقة</string>
+    <string name="protection_sw_on">طلبات عمّال الخدمة (service workers) مشمولة بالحماية.</string>
+    <string name="protection_sw_off">إصدار WebView هذا لا يسمح بفلترة طلبات عمّال الخدمة، لذلك هي غير مشمولة.</string>
+    <string name="protection_rules_loaded" formatted="true">القواعد المستخدمة: %1$d للشبكة، %2$d لإخفاء عناصر الصفحة. غير مدعومة وتم تخطيها: %3$d.</string>
+    <string name="perm_camera">الكاميرا</string>
+    <string name="perm_microphone">الميكروفون</string>
+    <string name="perm_location">الموقع</string>
+    <string name="perm_prompt_title">%1$s يطلب إذنًا</string>
+    <string name="perm_prompt_body">السماح للموقع باستخدام %1$s؟</string>
+    <string name="perm_remember">تذكّر قراري لهذا الموقع</string>
+    <string name="perm_private_once">التصفح الخاص: القرار لهذه الزيارة فقط.</string>
+    <string name="perm_allow">سماح</string>
+    <string name="perm_deny">رفض</string>
+    <string name="perm_manager_title">أذونات المواقع</string>
+    <string name="perm_manager_note">القرارات المحفوظة للكاميرا والميكروفون والموقع. المواقع بدون قرار محفوظ تسألك في كل مرة.</string>
+    <string name="perm_manager_empty">لا توجد قرارات محفوظة.</string>
+    <string name="perm_clear_site">مسح الموقع</string>
+    <string name="perm_state_allowed">مسموح</string>
+    <string name="perm_state_blocked">مرفوض</string>
+    <string name="perm_revoke">إلغاء</string>
+    <string name="perm_clear_all">مسح كل أذونات المواقع</string>
+    <string name="menu_site_permissions">أذونات المواقع</string>
+    <string name="media_via_player">من المشغّل</string>
+    <string name="media_via_request">من طلب الشبكة</string>
+    <string name="media_via_log">من سجل الصفحة</string>
+    <string name="media_via_link">من رابط</string>
+    <string name="media_via_meta">من بيانات الصفحة</string>
 </resources>
