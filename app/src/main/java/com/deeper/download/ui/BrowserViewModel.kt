@@ -14,6 +14,7 @@ import com.deeper.download.core.FailReason
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.FileNames
 import com.deeper.download.core.HttpFailure
+import com.deeper.download.core.streamQualityLabel
 import com.deeper.download.core.RequestContext
 import com.deeper.download.core.SheetRoute
 import com.deeper.download.core.SheetRouting

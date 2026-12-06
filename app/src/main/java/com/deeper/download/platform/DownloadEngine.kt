@@ -24,7 +24,6 @@ import com.deeper.download.engine.DownloadStatus
 import com.deeper.download.engine.FfmpegTool
 import com.deeper.download.engine.DownloadStore
 import com.deeper.download.engine.DownloadTarget
-import com.deeper.download.engine.MergeException
 import com.deeper.download.engine.TrackMerger
 import com.deeper.download.engine.FileTarget
 import com.deeper.download.engine.HlsDownloader

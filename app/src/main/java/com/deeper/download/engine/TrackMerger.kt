@@ -8,9 +8,6 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 
-/** Picture and sound could not be joined into one file. */
-class MergeException(message: String, cause: Throwable? = null) : Exception(message, cause)
-
 /**
  * Joins a picture-only MP4 file and a sound-only M4A file into one MP4 with Android's own
  * [MediaMuxer]. Nothing is re-encoded, so it takes seconds and loses no quality. Only H.264 (or
