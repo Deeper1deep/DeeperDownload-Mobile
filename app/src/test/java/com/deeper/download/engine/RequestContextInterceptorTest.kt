@@ -44,7 +44,7 @@ class RequestContextInterceptorTest {
         assertEquals("https://www.example.com/", same.header("Referer"))
         assertEquals("s=1", same.header("Cookie"))
         val other = RequestContextInterceptor.applyContext(tagged("https://cdn.other.net/a.mp4", context), null, null)
-        assertNotEquals("Reader-UA", other.header("User-Agent"))
+        assertEquals("Reader-UA", other.header("User-Agent"))
         assertNull(other.header("Cookie"))
     }
 

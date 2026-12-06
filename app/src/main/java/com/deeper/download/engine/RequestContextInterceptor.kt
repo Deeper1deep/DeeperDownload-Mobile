@@ -153,12 +153,15 @@ class RequestContextInterceptor(
                 if (!cookie.isNullOrBlank()) builder.header("Cookie", cookie)
             }
             if (tag != null && tag.extraHeaders.isNotEmpty()) {
-                val sameSite = tag.extraHeaderHosts.any { sameSite(it, hopUrl.host) }
+                // No known hosts (the sheet's own playlist fetch): nothing to restrict against, send them.
+                val sameSite = tag.extraHeaderHosts.isEmpty() || tag.extraHeaderHosts.any { sameSite(it, hopUrl.host) }
                 for ((name, value) in tag.extraHeaders) {
                     if (name.isBlank() || value.isBlank() || name.equals("Host", true) || name.equals("Accept-Encoding", true)) continue
                     if (name.equals("Cookie", true)) {
-                        if (hopUrl.isHttps && sameSite) builder.header("Cookie", mergeCookieHeaders(withUserAgent.header("Cookie"), value) ?: value)
-                    } else if (sameSite) {
+                        if (hopUrl.isHttps && tag.extraHeaderHosts.any { sameSite(it, hopUrl.host) }) builder.header("Cookie", mergeCookieHeaders(withUserAgent.header("Cookie"), value) ?: value)
+                    } else if (sameSite || name.equals("Referer", true) || name.equals("Origin", true) || name.equals("User-Agent", true)) {
+                        // Referer, Origin and User-Agent only say which page asked, so they always go (streams
+                        // keep their segments on other hosts); any other extra header stays on its own site.
                         builder.header(name, value)
                     }
                 }

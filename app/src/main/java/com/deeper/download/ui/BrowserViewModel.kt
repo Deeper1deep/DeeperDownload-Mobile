@@ -15,6 +15,7 @@ import com.deeper.download.core.FileCategory
 import com.deeper.download.core.FileNames
 import com.deeper.download.core.HttpFailure
 import com.deeper.download.core.streamQualityLabel
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.deeper.download.core.RequestContext
 import com.deeper.download.core.SheetRoute
 import com.deeper.download.core.SheetRouting
@@ -906,8 +907,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** This context with the headers the page itself sent for the request added (its Referer, Origin and User-Agent). */
-    private fun RequestContext.withCaptured(captured: Map<String, String>): RequestContext =
-        if (captured.isEmpty()) this else copy(extraHeaders = extraHeaders + captured)
+    private fun RequestContext.withCaptured(captured: Map<String, String>, url: String): RequestContext {
+        if (captured.isEmpty()) return this
+        val host = url.toHttpUrlOrNull()?.host
+        return copy(extraHeaders = extraHeaders + captured, extraHeaderHosts = extraHeaderHosts + listOfNotNull(host))
+    }
 
     /** Headers that made a stream's playlist readable after a 401/403, reused for its download. */
     private val workingHeaders = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
@@ -919,7 +923,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         // as its chain — the same per-playlist derivation the downloader uses — so the sheet and
         // the download agree on Referer. The effective (post-redirect) URL is the parse base.
         val client = if (activeIsPrivate()) privateHttp else deeper.httpClient
-        var snapshot = context().withCaptured(controller.headersFor(media.url))
+        var snapshot = context().withCaptured(controller.headersFor(media.url), media.url)
         val master = try {
             fetchPlaylistText(client, snapshot, media.url, chainUrl = null)
         } catch (e: HttpFailure) {
