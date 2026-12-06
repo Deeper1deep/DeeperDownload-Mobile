@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Dns
@@ -148,6 +149,7 @@ fun SettingsScreen() {
     val settings by repo.settings.collectAsStateWithLifecycle()
     var showFilterLists by remember { mutableStateOf(false) }
     var showEngine by remember { mutableStateOf(false) }
+    var showDiagnostics by remember { mutableStateOf(false) }
     var showCustomRules by remember { mutableStateOf(false) }
     var showAllowedSites by remember { mutableStateOf(false) }
     val c = Deeper.colors
@@ -177,12 +179,7 @@ fun SettingsScreen() {
     val currentTag = AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore(',').substringBefore('-')
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text(
-            stringResource(R.string.nav_settings),
-            style = MaterialTheme.typography.headlineLarge,
-            color = c.textPrimary,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-        )
+        AppHeader(stringResource(R.string.nav_settings))
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SectionTitle(stringResource(R.string.settings_section_downloads))
             Panel(Modifier.fillMaxWidth()) {
@@ -240,13 +237,50 @@ fun SettingsScreen() {
                 }
             }
 
-            SectionTitle(stringResource(R.string.settings_section_updates))
+            SectionTitle(stringResource(R.string.settings_section_browser))
             Panel(Modifier.fillMaxWidth()) {
-                UpdateSettingsRows(
-                    state = updateState,
-                    onCheckNow = { updateVm.check(manual = true) },
-                    onUpdate = { updateVm.onUpdateTapped() },
-                )
+                SettingBlock(stringResource(R.string.settings_browser_mode), stringResource(R.string.settings_browser_mode_hint)) {
+                    ChoiceRow(
+                        BrowserMode.entries,
+                        settings.browserMode,
+                        {
+                            stringResource(
+                                when (it) {
+                                    BrowserMode.MOBILE -> R.string.browser_mode_mobile
+                                    BrowserMode.DESKTOP -> R.string.browser_mode_desktop
+                                },
+                            )
+                        },
+                    ) { v ->
+                        repo.update { it.copy(browserMode = v) }
+                    }
+                }
+            }
+
+            SectionTitle(stringResource(R.string.settings_section_privacy))
+            Panel(Modifier.fillMaxWidth()) {
+                Column {
+                    Text(stringResource(R.string.privacy_body), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.padding(16.dp))
+                    PrivacyLine(stringResource(R.string.privacy_no_account))
+                    PrivacyLine(stringResource(R.string.privacy_no_ads))
+                    PrivacyLine(stringResource(R.string.privacy_no_telemetry))
+                    PrivacyLine(stringResource(R.string.privacy_local_first))
+                    PrivacyRow(stringResource(R.string.privacy_filter_lists)) { showFilterLists = true }
+                    PrivacyRow(stringResource(R.string.privacy_custom_rules)) { showCustomRules = true }
+                    PrivacyRow(stringResource(R.string.protection_allowed_sites)) { showAllowedSites = true }
+                    PrivacySwitch(
+                        stringResource(R.string.privacy_block_cookies),
+                        settings.blockThirdPartyCookies,
+                    ) { v -> repo.update { it.copy(blockThirdPartyCookies = v) } }
+                    PrivacySwitch(
+                        stringResource(R.string.privacy_do_not_track),
+                        settings.doNotTrack,
+                    ) { v -> repo.update { it.copy(doNotTrack = v) } }
+                    PrivacySwitch(
+                        stringResource(R.string.privacy_block_cosmetic),
+                        settings.blockCosmeticAds,
+                    ) { v -> repo.update { it.copy(blockCosmeticAds = v) } }
+                }
             }
 
             SectionTitle(stringResource(R.string.settings_section_appearance))
@@ -281,28 +315,7 @@ fun SettingsScreen() {
                 }
             }
 
-            SectionTitle(stringResource(R.string.settings_section_browser))
-            Panel(Modifier.fillMaxWidth()) {
-                SettingBlock(stringResource(R.string.settings_browser_mode), stringResource(R.string.settings_browser_mode_hint)) {
-                    ChoiceRow(
-                        BrowserMode.entries,
-                        settings.browserMode,
-                        {
-                            stringResource(
-                                when (it) {
-                                    BrowserMode.MOBILE -> R.string.browser_mode_mobile
-                                    BrowserMode.DESKTOP -> R.string.browser_mode_desktop
-                                },
-                            )
-                        },
-                    ) { v ->
-                        repo.update { it.copy(browserMode = v) }
-                    }
-                }
-                PrivacyRow(stringResource(R.string.engine_title)) { showEngine = true }
-            }
-
-            SectionTitle(stringResource(R.string.browser_clear_data))
+            SectionTitle(stringResource(R.string.settings_section_storage))
             Panel(Modifier.fillMaxWidth()) {
                 SettingRow(
                     Icons.Rounded.Delete, stringResource(R.string.browser_clear_data),
@@ -311,29 +324,20 @@ fun SettingsScreen() {
                 )
             }
 
-            SectionTitle(stringResource(R.string.settings_section_privacy))
+            SectionTitle(stringResource(R.string.settings_section_updates))
+            Panel(Modifier.fillMaxWidth()) {
+                UpdateSettingsRows(
+                    state = updateState,
+                    onCheckNow = { updateVm.check(manual = true) },
+                    onUpdate = { updateVm.onUpdateTapped() },
+                )
+            }
+
+            SectionTitle(stringResource(R.string.settings_section_advanced))
             Panel(Modifier.fillMaxWidth()) {
                 Column {
-                    Text(stringResource(R.string.privacy_body), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.padding(16.dp))
-                    PrivacyLine(stringResource(R.string.privacy_no_account))
-                    PrivacyLine(stringResource(R.string.privacy_no_ads))
-                    PrivacyLine(stringResource(R.string.privacy_no_telemetry))
-                    PrivacyLine(stringResource(R.string.privacy_local_first))
-                    PrivacyRow(stringResource(R.string.privacy_filter_lists)) { showFilterLists = true }
-                    PrivacyRow(stringResource(R.string.privacy_custom_rules)) { showCustomRules = true }
-                    PrivacyRow(stringResource(R.string.protection_allowed_sites)) { showAllowedSites = true }
-                    PrivacySwitch(
-                        stringResource(R.string.privacy_block_cookies),
-                        settings.blockThirdPartyCookies,
-                    ) { v -> repo.update { it.copy(blockThirdPartyCookies = v) } }
-                    PrivacySwitch(
-                        stringResource(R.string.privacy_do_not_track),
-                        settings.doNotTrack,
-                    ) { v -> repo.update { it.copy(doNotTrack = v) } }
-                    PrivacySwitch(
-                        stringResource(R.string.privacy_block_cosmetic),
-                        settings.blockCosmeticAds,
-                    ) { v -> repo.update { it.copy(blockCosmeticAds = v) } }
+                    SettingRow(Icons.Rounded.Tune, stringResource(R.string.engine_title), onClick = { showEngine = true })
+                    SettingRow(Icons.Rounded.BugReport, stringResource(R.string.diagnostics_title), onClick = { showDiagnostics = true })
                 }
             }
 
@@ -360,6 +364,7 @@ fun SettingsScreen() {
 
     if (showClearData) {
         AlertDialog(
+            containerColor = c.surface,
             onDismissRequest = { showClearData = false },
             title = { Text(stringResource(R.string.clear_data_title)) },
             text = { Text(stringResource(R.string.clear_data_body)) },
@@ -382,6 +387,9 @@ fun SettingsScreen() {
     if (showEngine) {
         BrowserEngineSheet(onDismiss = { showEngine = false })
     }
+    if (showDiagnostics) {
+        DiagnosticsSheet(onDismiss = { showDiagnostics = false })
+    }
     if (showFilterLists) {
         FilterListsSheet(protection = protection, onDismiss = { showFilterLists = false })
     }
@@ -394,6 +402,7 @@ fun SettingsScreen() {
 
     if (languageDialog) {
         AlertDialog(
+            containerColor = c.surface,
             onDismissRequest = { languageDialog = false },
             title = { Text(stringResource(R.string.settings_language)) },
             text = {

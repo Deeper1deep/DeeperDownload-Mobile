@@ -627,4 +627,6 @@
     <string name="files_no_results">Nenhum arquivo encontrado</string>
     <string name="add_quality_title">Qualidade</string>
     <string name="media_already_downloaded">Já está nos seus downloads</string>
+    <string name="settings_section_storage">Armazenamento</string>
+    <string name="settings_section_advanced">Avançado</string>
 </resources>

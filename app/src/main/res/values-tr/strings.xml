@@ -627,4 +627,6 @@
     <string name="files_no_results">Eşleşen dosya yok</string>
     <string name="add_quality_title">Kalite</string>
     <string name="media_already_downloaded">Zaten indirilenlerde</string>
+    <string name="settings_section_storage">Depolama</string>
+    <string name="settings_section_advanced">Gelişmiş</string>
 </resources>
