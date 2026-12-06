@@ -36,7 +36,7 @@ fun SiteIcon(url: String, title: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val version = FaviconStore.version
     val icon = remember(url, version) { FaviconStore.get(context, url) }
-    Box(modifier.clip(RoundedCornerShape(10.dp)).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(DeeperTokens.RadiusMedium)).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
         if (icon != null) {
             Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(0.65f))
         } else {
@@ -54,12 +54,12 @@ fun SecurityIndicator(security: SiteSecurity, incognito: Boolean, onClick: () ->
         SiteSecurity.CERTIFICATE_ERROR -> Triple(Icons.Rounded.Warning, c.error, R.string.bx_cert_error)
         SiteSecurity.NONE -> Triple(Icons.Rounded.Search, c.textSecondary, R.string.browser_address_hint)
     }
-    IconButton(onClick = onClick, enabled = security != SiteSecurity.NONE, modifier = Modifier.size(44.dp)) {
+    IconButton(onClick = onClick, enabled = security != SiteSecurity.NONE, modifier = Modifier.size(MinTouch)) {
         Icon(
             if (incognito && security == SiteSecurity.NONE) Icons.Rounded.VisibilityOff else icon,
             contentDescription = stringResource(label),
             tint = tint,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(DeeperTokens.IconMedium),
         )
     }
 }
@@ -113,7 +113,7 @@ fun BrowserBottomBar(
                 Icon(Icons.Rounded.Home, contentDescription = stringResource(R.string.browser_home), tint = if (atHome) c.primary else LocalContentColor.current)
             }
             IconButton(onClick = onTabs, modifier = Modifier.semantics { contentDescription = tabsLabel }) {
-                Box(Modifier.size(22.dp).border(2.dp, LocalContentColor.current, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(22.dp).border(2.dp, LocalContentColor.current, RoundedCornerShape(DeeperTokens.RadiusSmall)), contentAlignment = Alignment.Center) {
                     Text(tabCount.toString(), style = MaterialTheme.typography.labelSmall.merge(NumberStyle))
                 }
             }
@@ -161,19 +161,20 @@ fun BrowserMenuSheet(state: BrowserMenuState, actions: BrowserMenuActions, onDis
         fun item(icon: ImageVector, label: Int, enabled: Boolean = true, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
             Row(
                 Modifier.fillMaxWidth().clickable(enabled = enabled) { onDismiss(); onClick() }
-                    .heightIn(min = 48.dp).padding(horizontal = 24.dp),
+                    .heightIn(min = MinTouch).padding(horizontal = DeeperTokens.Space24),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(icon, contentDescription = null, tint = if (enabled) c.textPrimary else c.textMuted)
-                Spacer(Modifier.width(20.dp))
+                Spacer(Modifier.width(DeeperTokens.Space20))
                 Text(stringResource(label), Modifier.weight(1f), color = if (enabled) c.textPrimary else c.textMuted)
                 trailing?.invoke()
             }
         }
         @Composable
-        fun divider() = HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), color = c.border)
+        fun divider() = HorizontalDivider(Modifier.padding(horizontal = DeeperTokens.Space24, vertical = DeeperTokens.Space4), color = c.border)
         val page = state.hasPage
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = DeeperTokens.Space12)) {
+            SheetHeader(stringResource(R.string.action_more), onClose = onDismiss, modifier = Modifier.padding(horizontal = DeeperTokens.Space24))
             item(Icons.Rounded.Add, R.string.tabs_new, onClick = actions.newTab)
             item(Icons.Rounded.VisibilityOff, R.string.tabs_new_incognito, onClick = actions.newPrivateTab)
             divider()

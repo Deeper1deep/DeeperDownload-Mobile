@@ -47,15 +47,15 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
     val recent = remember(history) { history.distinctBy { it.url }.take(3) }
 
     Column(
-        Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(horizontal = DeeperTokens.Space16),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(DeeperTokens.Space32))
             DeeperLogo(64.dp)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(DeeperTokens.Space8))
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, color = c.textPrimary)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(DeeperTokens.Space20))
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -63,16 +63,22 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
                 placeholder = { Text(stringResource(R.string.browser_address_hint), maxLines = 1) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 shape = CircleShape,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = c.surfaceVariant,
+                    unfocusedContainerColor = c.surfaceVariant,
+                    focusedBorderColor = c.primary,
+                    unfocusedBorderColor = c.border,
+                ),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = KeyboardType.Uri),
                 keyboardActions = KeyboardActions(onGo = { if (query.isNotBlank()) { onOpen(query); query = "" } }),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(DeeperTokens.Space20))
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val columns = (maxWidth / 80.dp).toInt().coerceIn(3, 8)
                 val cells: List<Shortcut?> = if (home.shortcuts.size < MAX_SHORTCUTS) home.shortcuts + null else home.shortcuts
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12)) {
                     cells.chunked(columns).forEach { row ->
                         Row(Modifier.fillMaxWidth()) {
                             row.forEach { shortcut ->
@@ -93,10 +99,10 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
                 }
             }
             if (recent.isNotEmpty()) {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(DeeperTokens.Space20))
                 Panel(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(vertical = 8.dp)) {
-                        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.padding(vertical = DeeperTokens.Space8)) {
+                        Row(Modifier.padding(horizontal = DeeperTokens.Space16), verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.bx_continue), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
                             TextButton(onClick = onSeeHistory) { Text(stringResource(R.string.bx_see_all)) }
                         }
@@ -104,21 +110,25 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Panel(Modifier.fillMaxWidth().clickable(onClick = onProtection)) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Shield, null, tint = if (enabled) c.secondary else c.textMuted)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(stringResource(if (enabled) R.string.protection_on else R.string.protection_off), style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
-                        Text(
-                            stringResource(R.string.bx_blocked_total, totals.ads + totals.trackers + totals.popups),
-                            style = MaterialTheme.typography.bodySmall, color = c.textSecondary,
+            Spacer(Modifier.height(DeeperTokens.Space12))
+            DeeperCard(onClick = onProtection, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(DeeperTokens.Space16), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space12)) {
+                        Icon(Icons.Rounded.Shield, null, tint = if (enabled) c.secondary else c.textMuted, modifier = Modifier.size(DeeperTokens.IconLarge))
+                        Text(stringResource(R.string.protection_title), style = MaterialTheme.typography.titleSmall, color = c.textPrimary, modifier = Modifier.weight(1f))
+                        DeeperStatusChip(
+                            text = stringResource(if (enabled) R.string.protection_on else R.string.protection_off),
+                            tone = if (enabled) DeeperStatusTone.Success else DeeperStatusTone.Neutral,
                         )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        ProtectionCounter(totals.ads, stringResource(R.string.protection_ads), Icons.Rounded.Block, Modifier.weight(1f))
+                        ProtectionCounter(totals.trackers, stringResource(R.string.protection_trackers), Icons.Rounded.VisibilityOff, Modifier.weight(1f))
+                        ProtectionCounter(totals.popups, stringResource(R.string.protection_popups), Icons.AutoMirrored.Rounded.OpenInNew, Modifier.weight(1f))
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(DeeperTokens.Space24))
         }
     }
 
@@ -143,11 +153,11 @@ private fun ShortcutTile(shortcut: Shortcut, modifier: Modifier, onOpen: () -> U
         Column(
             Modifier.clip(MaterialTheme.shapes.medium)
                 .combinedClickable(onClick = onOpen, onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.bx_edit))
-                .padding(4.dp),
+                .padding(DeeperTokens.Space4),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             SiteIcon(shortcut.url, shortcut.title, Modifier.size(56.dp))
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(DeeperTokens.Space4))
             Text(shortcut.title, style = MaterialTheme.typography.labelSmall, color = Deeper.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -161,11 +171,11 @@ private fun ShortcutTile(shortcut: Shortcut, modifier: Modifier, onOpen: () -> U
 private fun AddTile(modifier: Modifier, onClick: () -> Unit) {
     val c = Deeper.colors
     Box(modifier, contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
+        Column(Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(DeeperTokens.Space4), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(DeeperTokens.RadiusMedium)).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Add, contentDescription = null, tint = c.primary)
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(DeeperTokens.Space4))
             Text(stringResource(R.string.bx_add_shortcut), style = MaterialTheme.typography.labelSmall, color = c.textSecondary, maxLines = 1)
         }
     }
@@ -180,7 +190,7 @@ private fun ShortcutDialog(initial: Shortcut?, onDismiss: () -> Unit, onSave: (S
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initial == null) R.string.bx_add_shortcut else R.string.bx_edit_shortcut)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
                 OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.bx_name)) }, singleLine = true)
                 OutlinedTextField(
                     url, { url = it; invalid = false },
@@ -203,11 +213,11 @@ private fun ShortcutDialog(initial: Shortcut?, onDismiss: () -> Unit, onSave: (S
 fun PageRow(url: String, title: String, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     val c = Deeper.colors
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(start = DeeperTokens.Space16, end = DeeperTokens.Space4, top = DeeperTokens.Space6, bottom = DeeperTokens.Space6),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SiteIcon(url, title, Modifier.size(36.dp))
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(DeeperTokens.Space12))
         Column(Modifier.weight(1f)) {
             Text(title.ifBlank { url }, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(url, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -221,11 +231,11 @@ fun PageRow(url: String, title: String, onClick: () -> Unit, modifier: Modifier 
 fun PrivateHome() {
     val c = Deeper.colors
     Column(
-        Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(32.dp),
+        Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(DeeperTokens.Space32),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space16),
     ) {
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(DeeperTokens.Space24))
         Icon(Icons.Rounded.VisibilityOff, contentDescription = null, tint = c.primary, modifier = Modifier.size(72.dp))
         Text(stringResource(R.string.tabs_incognito), style = MaterialTheme.typography.headlineMedium, color = c.textPrimary, textAlign = TextAlign.Center)
         Text(stringResource(R.string.bx_private_saved), color = c.textSecondary, textAlign = TextAlign.Center)

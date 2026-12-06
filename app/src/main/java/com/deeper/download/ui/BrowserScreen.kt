@@ -322,8 +322,8 @@ fun BrowserScreen(
                 }
                 if (controller.unresponsive && !controller.rendererGone) {
                     Column(
-                        Modifier.align(Alignment.TopCenter).padding(12.dp)
-                            .background(c.primaryContainer, MaterialTheme.shapes.medium).padding(12.dp),
+                        Modifier.align(Alignment.TopCenter).padding(DeeperTokens.Space12)
+                            .background(c.primaryContainer, MaterialTheme.shapes.medium).padding(DeeperTokens.Space12),
                     ) {
                         Text(stringResource(R.string.browser_hung_title), style = MaterialTheme.typography.titleSmall)
                         Text(stringResource(R.string.browser_hung_body), style = MaterialTheme.typography.bodySmall)
@@ -349,7 +349,7 @@ fun BrowserScreen(
                             controller.scanNow()
                             showMedia = true
                         },
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(DeeperTokens.Space16),
                         containerColor = c.primary,
                         contentColor = c.onPrimary,
                     ) {
@@ -507,9 +507,9 @@ private fun FindBar(controller: BrowserController, onClose: () -> Unit) {
     var query by remember { mutableStateOf("") }
     LaunchedEffect(query) { controller.findAll(query) }
     Row(
-        Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 8.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().background(c.surface).padding(horizontal = DeeperTokens.Space8, vertical = DeeperTokens.Space4),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space4),
     ) {
         BasicTextField(
             value = query,
@@ -517,7 +517,7 @@ private fun FindBar(controller: BrowserController, onClose: () -> Unit) {
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.textPrimary, textDirection = TextDirection.Ltr),
             cursorBrush = SolidColor(c.primary),
-            modifier = Modifier.weight(1f).clip(CircleShape).background(c.surfaceVariant).padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.weight(1f).clip(CircleShape).background(c.surfaceVariant).padding(horizontal = DeeperTokens.Space12, vertical = DeeperTokens.Space8),
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
@@ -588,12 +588,12 @@ private fun AddressBar(
         if (!focused) field = TextFieldValue(UrlInput.displayHost(controller.url))
     }
     Row(
-        Modifier.fillMaxWidth().background(if (incognito) c.primaryContainer else c.surface).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().background(if (incognito) c.primaryContainer else c.surface).padding(start = DeeperTokens.Space12, end = DeeperTokens.Space4, top = DeeperTokens.Space6, bottom = DeeperTokens.Space6),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.weight(1f).height(48.dp).clip(CircleShape).background(c.surfaceVariant)
-                .border(1.dp, c.border, CircleShape).semantics { contentDescription = addressLabel },
+            Modifier.weight(1f).height(MinTouch).clip(CircleShape).background(c.surfaceVariant)
+                .border(DeeperTokens.Hairline, c.border, CircleShape).semantics { contentDescription = addressLabel },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SecurityIndicator(security, incognito, onSecurity)
@@ -693,7 +693,7 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
     val visible = if (effectiveChip == MediaChip.ALL) items else items.filter { it.chipKind(infos[it.url]) == effectiveChip }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = DeeperTokens.Space16)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.media_title),
@@ -707,8 +707,11 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                 TextButton(onClick = { vm.controller.clearMedia() }) {
                     Text(stringResource(R.string.media_clear_all))
                 }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close), tint = c.textSecondary)
+                }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(DeeperTokens.Space8))
             if (items.isEmpty()) {
                 // D10: the video plays in the page player with no direct address to offer —
                 // say that distinctly instead of the generic "nothing found yet" text.
@@ -718,14 +721,14 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.textSecondary,
-                    modifier = Modifier.padding(vertical = 24.dp),
+                    modifier = Modifier.padding(vertical = DeeperTokens.Space24),
                 )
             } else {
                 // A lone YouTube video brings its own Video/Audio tabs.
                 val loneYouTube = (items.singleOrNull()?.let { infos[it.url] } as? MediaInfo.Stream)?.youTube == true
                 if (!loneYouTube) LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8),
+                    modifier = Modifier.padding(vertical = DeeperTokens.Space2),
                 ) {
                     items(mediaChipOptions, key = { it.first.name }) { (chipKind, label) ->
                         val count = if (chipKind == MediaChip.ALL) items.size else items.count { it.chipKind(infos[it.url]) == chipKind }
@@ -741,8 +744,8 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Spacer(Modifier.height(DeeperTokens.Space8))
+                LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space4)) {
                     items(visible, key = { it.url }) { media ->
                         LaunchedEffect(media.url) { vm.ensureInfo(media) }
                         MediaRow(media, infos[media.url], vm, onAdded, onPreview = { preview = it })
@@ -750,7 +753,7 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DeeperTokens.Space16))
         }
     }
 
@@ -1256,12 +1259,12 @@ private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = DeeperTokens.Space16),
+            verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Shield, contentDescription = null, tint = if (enabled) c.secondary else c.textMuted, modifier = Modifier.size(28.dp))
-                Spacer(Modifier.size(12.dp))
+                Icon(Icons.Rounded.Shield, contentDescription = null, tint = if (enabled) c.secondary else c.textMuted, modifier = Modifier.size(DeeperTokens.IconXLarge))
+                Spacer(Modifier.size(DeeperTokens.Space12))
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.protection_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
                     Text(
@@ -1312,7 +1315,7 @@ private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DeeperTokens.Space16))
         }
     }
 }
@@ -1321,7 +1324,7 @@ private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
 private fun CounterRow(title: String, ads: Int, trackers: Int, popups: Int) {
     val c = Deeper.colors
     Panel(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(DeeperTokens.Space12), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
             Text(title, style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Counter(R.string.protection_ads, ads)
