@@ -10,6 +10,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapVert
@@ -60,11 +63,11 @@ import com.deeper.download.core.entryForVersion
 import com.deeper.download.core.shouldShowWhatsNew
 import kotlinx.coroutines.launch
 
-private enum class Tab(val label: Int, val icon: ImageVector) {
-    Downloads(R.string.nav_downloads, Icons.Rounded.Download),
-    Browser(R.string.nav_browser, Icons.Rounded.Public),
-    Torrent(R.string.nav_torrent, Icons.Rounded.SwapVert),
-    Settings(R.string.nav_settings, Icons.Rounded.Settings),
+private enum class Tab(val label: Int, val icon: ImageVector, val selectedIcon: ImageVector) {
+    Downloads(R.string.nav_downloads, Icons.Outlined.FileDownload, Icons.Rounded.Download),
+    Browser(R.string.nav_browser, Icons.Outlined.Public, Icons.Rounded.Public),
+    Torrent(R.string.nav_torrent, Icons.Rounded.SwapVert, Icons.Rounded.SwapVert),
+    Settings(R.string.nav_settings, Icons.Outlined.Settings, Icons.Rounded.Settings),
 }
 
 @Composable
@@ -226,28 +229,17 @@ fun AppRoot(
                 FloatingActionButton(
                     onClick = { prefill = ""; showAdd = true },
                     containerColor = c.primary,
-                    contentColor = c.onPrimary,
+                    contentColor = androidx.compose.ui.graphics.Color.White,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(Radii.lg),
                 ) { Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.action_add_link)) }
             }
         },
         bottomBar = {
-            if (!browserFullscreen) NavigationBar(containerColor = c.surface) {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t.ordinal,
-                        onClick = { tab = t.ordinal },
-                        icon = { Icon(t.icon, contentDescription = null) },
-                        label = { Text(stringResource(t.label)) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = c.onPrimaryContainer,
-                            selectedTextColor = c.primary,
-                            indicatorColor = c.primaryContainer,
-                            unselectedIconColor = c.textSecondary,
-                            unselectedTextColor = c.textSecondary,
-                        ),
-                    )
-                }
-            }
+            if (!browserFullscreen) DeeperBottomBar(
+                items = Tab.entries.map { t -> BottomBarItem(stringResource(t.label), t.icon, t.selectedIcon) },
+                selected = tab,
+                onSelect = { tab = it },
+            )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {

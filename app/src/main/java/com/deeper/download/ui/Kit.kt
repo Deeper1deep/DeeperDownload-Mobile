@@ -1,6 +1,22 @@
 package com.deeper.download.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,15 +96,18 @@ object DeeperIcons {
     }
 }
 
-/** Toolbar shared by the Downloads and Torrent tabs: logo, wordmark, actions, then the big page title. */
+/** Toolbar shared by the Downloads and Torrent tabs: brand mark, wordmark, actions, then the screen title. */
 @Composable
 fun AppHeader(title: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
     val c = Deeper.colors
-    Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp)) {
+    Column(modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.xs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            DeeperLogo(32.dp)
+            Box(
+                Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(heroBrush()),
+                contentAlignment = Alignment.Center,
+            ) { DeeperLogo(26.dp) }
             Spacer(Modifier.size(10.dp))
-            Text("Deeper", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+            Text("Deeper", style = MaterialTheme.typography.titleMedium, color = c.textSecondary)
             Spacer(Modifier.weight(1f))
             actions()
         }
@@ -96,18 +115,187 @@ fun AppHeader(title: String, modifier: Modifier = Modifier, actions: @Composable
             title,
             style = MaterialTheme.typography.headlineLarge,
             color = c.textPrimary,
-            modifier = Modifier.padding(top = 4.dp, end = 8.dp),
+            modifier = Modifier.padding(top = Spacing.sm, end = Spacing.sm),
         )
     }
 }
 
-/** A state label. The text always carries the meaning; the colour and optional icon only support it. */
+/** A state label. The text always carries the meaning; the tint and optional icon only support it. */
 @Composable
 fun StatusPill(text: String, color: Color, icon: ImageVector? = null, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+    Row(
+        modifier.clip(CircleShape).background(color.copy(alpha = TintAlpha.normal)).padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(IconSizes.sm))
         Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/** Same role as [StatusPill]; the name used by new code. */
+@Composable
+fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier, icon: ImageVector? = null) = StatusPill(text, color, icon, modifier)
+
+/** Section title with an optional trailing action label ("See all"). */
+@Composable
+fun SectionHeader(text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+    val c = Deeper.colors
+    Row(modifier.fillMaxWidth().padding(horizontal = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, modifier = Modifier.weight(1f))
+        if (actionLabel != null && onAction != null) {
+            Text(
+                actionLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = c.primary,
+                modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onAction).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+            )
+        }
+    }
+}
+
+/**
+ * Determinate progress bar with the brand gradient. [progress] is 0..1; the value animates unless the user asked for reduced motion
+ * (animation scale 0), in which case it snaps.
+ */
+@Composable
+fun DeeperProgress(progress: Float, modifier: Modifier = Modifier, color: Color? = null, height: Dp = 6.dp) {
+    val c = Deeper.colors
+    val target = progress.coerceIn(0f, 1f)
+    val shown by animateFloatAsState(target, animationSpec = tween(350), label = "progress")
+    val fill = if (color != null) androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(color, color)) else brandBrush(angled = false)
+    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(c.surfaceVariant)) {
+        if (shown > 0f) Box(Modifier.fillMaxWidth(shown).height(height).clip(CircleShape).background(fill))
+    }
+}
+
+/** Outlined secondary action, same size and radius as [PrimaryButton]. */
+@Composable
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
+    val c = Deeper.colors
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.medium,
+        border = androidx.compose.foundation.BorderStroke(BorderWidth.hairline, if (enabled) c.primary.copy(alpha = 0.55f) else c.border),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.primary, disabledContentColor = c.textMuted),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Rounded search / URL input with a leading icon and a clear action. Uses the same height and radius everywhere. */
+@Composable
+fun SearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector = Icons.Rounded.Search,
+    clearDescription: String? = null,
+    onSearch: (() -> Unit)? = null,
+    trailing: @Composable (() -> Unit)? = null,
+) {
+    val c = Deeper.colors
+    val shape = RoundedCornerShape(Radii.lg)
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(c.surfaceVariant).border(BorderWidth.hairline, c.border, shape).padding(start = Spacing.md, end = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Icon(leadingIcon, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(IconSizes.md))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = c.textMuted, maxLines = 1)
+            androidx.compose.foundation.text.BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.textPrimary),
+                cursorBrush = SolidColor(c.primary),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch?.invoke() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (value.isNotEmpty() && clearDescription != null) {
+            IconButton(onClick = { onValueChange("") }) {
+                Icon(Icons.Rounded.Close, contentDescription = clearDescription, tint = c.textSecondary, modifier = Modifier.size(IconSizes.md))
+            }
+        }
+        if (trailing != null) trailing()
+    }
+}
+
+/** One destination of [DeeperBottomBar]. */
+class BottomBarItem(val label: String, val icon: ImageVector, val selectedIcon: ImageVector = icon)
+
+/** Bottom navigation: a pill indicator behind the selected icon, brand-tinted label, system-inset aware. */
+@Composable
+fun DeeperBottomBar(items: List<BottomBarItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val c = Deeper.colors
+    Column(modifier.background(c.surface)) {
+        HorizontalDivider(color = c.border)
+        Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).heightIn(min = 64.dp).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEachIndexed { i, item ->
+                val on = i == selected
+                val tint by animateColorAsState(if (on) c.primary else c.textSecondary, tween(200), label = "tab-tint")
+                val pill by animateColorAsState(if (on) c.primary.copy(alpha = TintAlpha.strong) else Color.Transparent, tween(200), label = "tab-pill")
+                Column(
+                    Modifier.weight(1f).clip(MaterialTheme.shapes.medium).selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) }).padding(vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Box(Modifier.width(56.dp).height(30.dp).clip(CircleShape).background(pill), contentAlignment = Alignment.Center) {
+                        Icon(if (on) item.selectedIcon else item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(IconSizes.lg))
+                    }
+                    Text(item.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+/** Confirmation dialog in the app's style: destructive actions are tinted with the error colour. */
+@Composable
+fun ConfirmationDialog(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    dismissLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    destructive: Boolean = false,
+) {
+    val c = Deeper.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.elevated,
+        shape = RoundedCornerShape(Radii.xl),
+        title = { Text(title, style = MaterialTheme.typography.titleLarge, color = c.textPrimary) },
+        text = { Text(body, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel, color = if (destructive) c.error else c.primary, style = MaterialTheme.typography.labelLarge) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(dismissLabel, color = c.textSecondary, style = MaterialTheme.typography.labelLarge) } },
+    )
+}
+
+/** A feature panel with the brand wash: used once per screen for the headline summary. */
+@Composable
+fun HeroPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val c = Deeper.colors
+    val shape = RoundedCornerShape(Radii.xl)
+    Column(
+        modifier.fillMaxWidth().clip(shape).background(heroBrush()).border(BorderWidth.hairline, c.primary.copy(alpha = 0.28f), shape).padding(Spacing.lg),
+        content = content,
+    )
 }
 
 @Composable
@@ -202,7 +390,7 @@ fun SettingRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(c.primaryContainer),
+            Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(c.primary.copy(alpha = TintAlpha.strong)),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, contentDescription = null, tint = c.primary, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(16.dp))
@@ -303,8 +491,10 @@ fun DeeperSheet(onDismiss: () -> Unit, skipPartial: Boolean = false, content: @C
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartial),
-        containerColor = c.surface,
+        containerColor = c.elevated,
         contentColor = c.textPrimary,
+        shape = RoundedCornerShape(topStart = Radii.xl, topEnd = Radii.xl),
+        dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle(color = c.border) },
     ) {
         Column(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
@@ -317,18 +507,20 @@ fun DeeperSheet(onDismiss: () -> Unit, skipPartial: Boolean = false, content: @C
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
     val c = Deeper.colors
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.heightIn(min = 48.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.onPrimary),
-        shape = MaterialTheme.shapes.medium,
+    val shape = MaterialTheme.shapes.medium
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(if (enabled) brandBrush() else androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.surfaceVariant, c.surfaceVariant)))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.xl, vertical = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(text)
+        val fg = if (enabled) Color.White else c.textMuted
+        if (icon != null) Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

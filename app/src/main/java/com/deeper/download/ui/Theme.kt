@@ -14,6 +14,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -51,23 +52,23 @@ class DeeperColors(
 
 private val DarkPalette = DeeperColors(
     isDark = true,
-    background = Color(0xFF0B1220),
-    surface = Color(0xFF111C2E),
-    surfaceVariant = Color(0xFF1B2940),
-    elevated = Color(0xFF202F47),
-    primary = Color(0xFF4C9AFF),
-    onPrimary = Color(0xFF06152B),
-    primaryContainer = Color(0xFF173B67),
+    background = Color(0xFF080F1D),
+    surface = Color(0xFF101B2D),
+    surfaceVariant = Color(0xFF1D2D46),
+    elevated = Color(0xFF17253B),
+    primary = Color(0xFF168BFF),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF12365E),
     onPrimaryContainer = Color(0xFFD6E7FF),
-    secondary = Color(0xFF39C6B5),
-    secondaryContainer = Color(0xFF16443F),
-    textPrimary = Color(0xFFF2F5FA),
-    textSecondary = Color(0xFFA4B2C5),
+    secondary = Color(0xFF00D9D0),
+    secondaryContainer = Color(0xFF0B3F45),
+    textPrimary = Color(0xFFF4F7FC),
+    textSecondary = Color(0xFFA7B5C9),
     textMuted = Color(0xFF718198),
-    border = Color(0xFF293950),
-    success = Color(0xFF38C98B),
-    warning = Color(0xFFF4B84A),
-    error = Color(0xFFF16B70),
+    border = Color(0xFF263A57),
+    success = Color(0xFF35CC91),
+    warning = Color(0xFFF2B84B),
+    error = Color(0xFFEF6874),
     info = Color(0xFF67B7F7),
 )
 
@@ -120,7 +121,8 @@ private fun typographyFor(arabic: Boolean): Typography {
     fun style(size: Int, weight: FontWeight, line: Int) =
         TextStyle(fontFamily = family, fontSize = size.sp, fontWeight = weight, lineHeight = line.sp)
     return Typography(
-        headlineLarge = style(28, FontWeight.SemiBold, 36),
+        displaySmall = style(32, FontWeight.Bold, 40),
+        headlineLarge = style(26, FontWeight.Bold, 34),
         headlineMedium = style(24, FontWeight.SemiBold, 32),
         titleLarge = style(20, FontWeight.SemiBold, 28),
         titleMedium = style(16, FontWeight.SemiBold, 24),
@@ -141,7 +143,7 @@ private val DeeperShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(16.dp),
     extraLarge = RoundedCornerShape(24.dp),
 )
 
@@ -210,4 +212,24 @@ fun DeeperTheme(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDeeperColors provides c) {
         MaterialTheme(colorScheme = scheme, typography = typographyFor(arabic), shapes = DeeperShapes, content = content)
     }
+}
+
+/** Brand gradient (primary to secondary) for hero panels, primary actions and progress. Follows the chosen accent. */
+@Composable
+@ReadOnlyComposable
+fun brandBrush(angled: Boolean = true): androidx.compose.ui.graphics.Brush {
+    val c = Deeper.colors
+    return if (angled) androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.primary, c.secondary))
+    else androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(c.primary, c.secondary))
+}
+
+/** Soft tinted surface for feature panels: a faint accent wash over the card colour, so panels read as raised without shadows. */
+@Composable
+@ReadOnlyComposable
+fun heroBrush(): androidx.compose.ui.graphics.Brush {
+    val c = Deeper.colors
+    val a = if (c.isDark) 0.22f else 0.10f
+    return androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(c.primary.copy(alpha = a).compositeOver(c.elevated), c.secondary.copy(alpha = a * 0.55f).compositeOver(c.surface)),
+    )
 }

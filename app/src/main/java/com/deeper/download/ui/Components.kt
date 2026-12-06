@@ -85,7 +85,7 @@ fun FileTypeBadge(category: FileCategory, size: Dp = 44.dp) {
         else -> c.surfaceVariant to c.textSecondary
     }
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(bg),
+        Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(Brush.linearGradient(listOf(bg, bg.copy(alpha = 0.55f)))).border(BorderWidth.hairline, fg.copy(alpha = 0.18f), RoundedCornerShape(size * 0.28f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(categoryIcon(category), contentDescription = stringResource(categoryLabel(category)), tint = fg, modifier = Modifier.size(size * 0.5f))
@@ -174,7 +174,7 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier, actio
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        DeeperLogo(72.dp)
+        Box(Modifier.size(112.dp).clip(androidx.compose.foundation.shape.CircleShape).background(heroBrush()), contentAlignment = Alignment.Center) { DeeperLogo(64.dp) }
         Spacer(Modifier.height(4.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, color = Deeper.colors.textPrimary, textAlign = TextAlign.Center)
         Text(body, style = MaterialTheme.typography.bodyMedium, color = Deeper.colors.textSecondary, textAlign = TextAlign.Center)
@@ -203,8 +203,8 @@ fun EmptyStateCompact(title: String, body: String, modifier: Modifier = Modifier
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall,
-        color = Deeper.colors.textSecondary,
+        style = MaterialTheme.typography.labelLarge,
+        color = Deeper.colors.primary,
         modifier = modifier.padding(horizontal = 4.dp),
     )
 }
