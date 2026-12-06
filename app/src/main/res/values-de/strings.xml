@@ -116,6 +116,7 @@
     <string name="analysis_stream_only">Diese Seite bietet nur einen Stream (m3u8/mpd), den diese Version nicht als einzelne Datei speichern kann.</string>
     <string name="analysis_unavailable">Dieses Video kann nicht ohne Anmeldung heruntergeladen werden. Es ist evtl. altersbeschränkt, privat, kostenpflichtig oder in deinem Land gesperrt.</string>
     <string name="analysis_playlist">YouTube-Playlists werden noch nicht unterstützt. Füge stattdessen einen einzelnen Videolink ein.</string>
+    <string name="analysis_facebook">Facebook gibt die Video-Adresse nur an einen angemeldeten Browser. Öffne den Link im Deeper-Browser, melde dich bei Bedarf an und starte das Video. Dann erscheint die Download-Schaltfläche.</string>
     <string name="cat_video">Video</string>
     <string name="cat_audio">Audio</string>
     <string name="cat_document">Dokument</string>
