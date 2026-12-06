@@ -43,35 +43,28 @@ fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Un
     androidx.activity.compose.BackHandler(onBack = onClose)
     Surface(Modifier.fillMaxSize(), color = c.background, contentColor = c.textPrimary) {
         Column {
-            Row(Modifier.padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back)) }
-                Text(stringResource(R.string.tabs_title) + " (" + tabs.size + ")", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            ScreenHeader(stringResource(R.string.tabs_title) + " (" + tabs.size + ")", onBack = onClose) {
                 IconButton(onClick = onNewPrivate) { Icon(Icons.Rounded.VisibilityOff, stringResource(R.string.tabs_new_incognito)) }
                 IconButton(onClick = { confirmCloseAll = true }) { Icon(Icons.Rounded.DeleteSweep, stringResource(R.string.tabs_close_all)) }
             }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(150.dp),
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(Spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 items(tabs, key = { it.id }) { tab ->
-                    val shape = MaterialTheme.shapes.large
                     val title = tab.title.ifBlank { tab.url.ifBlank { stringResource(R.string.tabs_new) } }
-                    Column(
-                        Modifier.clip(shape)
-                            .background(if (tab.incognito) c.primaryContainer else c.surface)
-                            .border(if (tab.id == activeId) 2.dp else 1.dp, if (tab.id == activeId) c.primary else c.border, shape)
-                            .clickable { vm.switchTab(tab.id); onClose() },
-                    ) {
-                        Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    DeeperCard(Modifier.fillMaxWidth(), selected = tab.id == activeId, onClick = { vm.switchTab(tab.id); onClose() }) {
+                    Column(if (tab.incognito) Modifier.background(c.primaryContainer) else Modifier) {
+                        Row(Modifier.padding(start = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                             if (tab.incognito) {
-                                Icon(Icons.Rounded.VisibilityOff, stringResource(R.string.tabs_incognito), Modifier.size(20.dp))
+                                Icon(Icons.Rounded.VisibilityOff, stringResource(R.string.tabs_incognito), Modifier.size(IconSizes.md))
                             } else {
                                 SiteIcon(tab.url, title, Modifier.size(24.dp))
                             }
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(Spacing.sm))
                             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             IconButton(onClick = { vm.closeTab(tab.id) }) { Icon(Icons.Rounded.Close, stringResource(R.string.tabs_close)) }
                         }
@@ -84,12 +77,13 @@ fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Un
                             }
                         }
                     }
+                    }
                 }
             }
             PrimaryButton(
                 stringResource(R.string.tabs_new),
                 onClick = { vm.newTab(); onClose() },
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(12.dp),
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(Spacing.md),
                 enabled = tabs.size < MAX_TABS,
                 icon = Icons.Rounded.Add,
             )

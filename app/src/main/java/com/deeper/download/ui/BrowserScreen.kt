@@ -593,12 +593,12 @@ private fun AddressBar(
         if (!focused) field = TextFieldValue(UrlInput.displayHost(controller.url))
     }
     Row(
-        Modifier.fillMaxWidth().background(if (incognito) c.primaryContainer else c.surface).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().background(if (incognito) c.primaryContainer else c.surface).padding(start = Spacing.md, end = Spacing.xs, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             Modifier.weight(1f).height(48.dp).clip(CircleShape).background(c.surfaceVariant)
-                .border(1.dp, c.border, CircleShape).semantics { contentDescription = addressLabel },
+                .border(BorderWidth.hairline, c.border, CircleShape).semantics { contentDescription = addressLabel },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SecurityIndicator(security, incognito, onSecurity)
@@ -1247,7 +1247,7 @@ private fun Note(text: String, error: Boolean) {
         text,
         style = MaterialTheme.typography.bodySmall,
         color = if (error) Deeper.colors.error else Deeper.colors.textMuted,
-        modifier = Modifier.padding(top = 4.dp),
+        modifier = Modifier.padding(top = Spacing.xs),
     )
 }
 
@@ -1256,7 +1256,6 @@ private fun Note(text: String, error: Boolean) {
 private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
     val c = Deeper.colors
     val protection = vm.protection
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val enabled by protection.enabled.collectAsStateWithLifecycle()
     val session by protection.session.collectAsStateWithLifecycle()
     val totals by protection.totals.collectAsStateWithLifecycle()
@@ -1264,10 +1263,10 @@ private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
     val allowed by protection.allowedSites.collectAsStateWithLifecycle()
     val host = vm.controller.pageHost
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = c.surface) {
+    DeeperSheet(onDismiss = onDismiss, skipPartial = true) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Shield, contentDescription = null, tint = if (enabled) c.secondary else c.textMuted, modifier = Modifier.size(28.dp))
@@ -1330,8 +1329,8 @@ private fun ProtectionSheet(vm: BrowserViewModel, onDismiss: () -> Unit) {
 @Composable
 private fun CounterRow(title: String, ads: Int, trackers: Int, popups: Int) {
     val c = Deeper.colors
-    Panel(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    DeeperCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(title, style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Counter(R.string.protection_ads, ads)

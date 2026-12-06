@@ -47,15 +47,15 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
     val recent = remember(history) { history.distinctBy { it.url }.take(3) }
 
     Column(
-        Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(Spacing.xxl))
             DeeperLogo(64.dp)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.sm))
             Text("Deeper", style = MaterialTheme.typography.headlineMedium, color = c.textPrimary)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Spacing.xl - Spacing.xs))
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -68,11 +68,11 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
                 keyboardActions = KeyboardActions(onGo = { if (query.isNotBlank()) { onOpen(query); query = "" } }),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Spacing.xl - Spacing.xs))
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val columns = (maxWidth / 80.dp).toInt().coerceIn(3, 8)
                 val cells: List<Shortcut?> = if (home.shortcuts.size < MAX_SHORTCUTS) home.shortcuts + null else home.shortcuts
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     cells.chunked(columns).forEach { row ->
                         Row(Modifier.fillMaxWidth()) {
                             row.forEach { shortcut ->
@@ -93,10 +93,10 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
                 }
             }
             if (recent.isNotEmpty()) {
-                Spacer(Modifier.height(20.dp))
-                Panel(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(vertical = 8.dp)) {
-                        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.height(Spacing.xl - Spacing.xs))
+                DeeperCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(vertical = Spacing.sm)) {
+                        Row(Modifier.padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.bx_continue), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
                             TextButton(onClick = onSeeHistory) { Text(stringResource(R.string.bx_see_all)) }
                         }
@@ -104,11 +104,11 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Panel(Modifier.fillMaxWidth().clickable(onClick = onProtection)) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(Spacing.md))
+            DeeperCard(Modifier.fillMaxWidth(), onClick = onProtection) {
+                Row(Modifier.padding(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Shield, null, tint = if (enabled) c.secondary else c.textMuted)
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(Spacing.md))
                     Column {
                         Text(stringResource(if (enabled) R.string.protection_on else R.string.protection_off), style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
                         Text(
@@ -118,7 +118,7 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(Spacing.xl))
         }
     }
 
@@ -162,7 +162,7 @@ private fun AddTile(modifier: Modifier, onClick: () -> Unit) {
     val c = Deeper.colors
     Box(modifier, contentAlignment = Alignment.TopCenter) {
         Column(Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(Radii.sm)).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Add, contentDescription = null, tint = c.primary)
             }
             Spacer(Modifier.height(4.dp))
@@ -178,6 +178,7 @@ private fun ShortcutDialog(initial: Shortcut?, onDismiss: () -> Unit, onSave: (S
     var invalid by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Deeper.colors.surface,
         title = { Text(stringResource(if (initial == null) R.string.bx_add_shortcut else R.string.bx_edit_shortcut)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -203,7 +204,7 @@ private fun ShortcutDialog(initial: Shortcut?, onDismiss: () -> Unit, onSave: (S
 fun PageRow(url: String, title: String, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     val c = Deeper.colors
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(start = Spacing.lg, end = Spacing.xs, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SiteIcon(url, title, Modifier.size(36.dp))

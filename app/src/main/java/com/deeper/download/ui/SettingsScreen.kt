@@ -118,7 +118,7 @@ private fun PrivacyLine(text: String) {
 }
 
 @Composable
-private fun deeperSwitchColors() = SwitchDefaults.colors(
+internal fun deeperSwitchColors() = SwitchDefaults.colors(
     checkedTrackColor = Deeper.colors.primary,
     checkedThumbColor = Deeper.colors.onPrimary,
     uncheckedTrackColor = Deeper.colors.surfaceVariant,
