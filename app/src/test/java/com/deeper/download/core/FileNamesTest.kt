@@ -9,7 +9,9 @@ import org.junit.Test
 class FileNamesTest {
     @Test
     fun sanitizeRemovesIllegalCharacters() {
-        assertEquals("a_b_c_d_.mp4", FileNames.sanitize("a/b:c*d?.mp4"))
+        // One sanitization rule for the whole app (P3): illegal
+        // characters are removed, as in sanitizeFileName — not replaced.
+        assertEquals("abcd.mp4", FileNames.sanitize("a/b:c*d?.mp4"))
     }
 
     @Test
@@ -78,9 +80,18 @@ class FileNamesTest {
     }
 
     @Test
+    fun sanitizeIsTheSingleRule() {
+        // The sanitize vs sanitizeFileName divergence is resolved (P3):
+        // both spellings give the same answer, including reserved names.
+        listOf("a/b:c.mp4", "CON.mp4", "  spaced name  ", "///", "فيديو.mp4").forEach { raw ->
+            assertEquals(sanitizeFileName(raw), FileNames.sanitize(raw))
+        }
+    }
+
+    @Test
     fun titleNameGetsExtensionFromContentType() {
         assertEquals(
-            "Tom & Jerry_ Ep 1.mp4",
+            "Tom & Jerry Ep 1.mp4",
             FileNames.fromTitle("Tom & Jerry: Ep 1", "https://cdn.x/12345", "video/mp4"),
         )
         assertEquals(

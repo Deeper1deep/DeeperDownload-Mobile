@@ -100,6 +100,7 @@ fun AppRoot(
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableStateOf(Tab.Downloads.ordinal) }
     var detailsId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showFiles by rememberSaveable { mutableStateOf(false) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var prefill by rememberSaveable { mutableStateOf("") }
     var browserFullscreen by remember { mutableStateOf(false) }
@@ -141,21 +142,30 @@ fun AppRoot(
         }
     }
 
-    // Clipboard offer: once per app open, if the clipboard holds a link that
-    // was never offered before, offer it once (the offered link is remembered
-    // in a small preferences file, so the same link never gets offered twice).
+    // Clipboard watch: every time the app comes to the front (and at first open), if the
+    // clipboard holds a link that was never offered before, offer it once (the offered link is
+    // remembered in a small preferences file, so the same link never gets offered twice).
+    // Android only lets the foreground app read the clipboard, so "resume" is the earliest moment.
     var clipboardOffer by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
-        val prefs = context.getSharedPreferences("clipboard_offer", android.content.Context.MODE_PRIVATE)
-        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-        val text = runCatching {
-            clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
-        }.getOrNull()
-        val offer = clipboardOfferLink(text, prefs.getString("last_offered_url", null))
-        if (offer != null) {
-            prefs.edit().putString("last_offered_url", offer).apply()
-            clipboardOffer = offer
+    val clipboardLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(clipboardLifecycleOwner) {
+        val check = {
+            val prefs = context.getSharedPreferences("clipboard_offer", android.content.Context.MODE_PRIVATE)
+            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            val text = runCatching {
+                clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+            }.getOrNull()
+            val offer = clipboardOfferLink(text, prefs.getString("last_offered_url", null))
+            if (offer != null) {
+                prefs.edit().putString("last_offered_url", offer).apply()
+                clipboardOffer = offer
+            }
         }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) check()
+        }
+        clipboardLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { clipboardLifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(browserFullscreen) {
@@ -167,6 +177,10 @@ fun AppRoot(
     val opened = detailsId
     if (opened != null) {
         DetailsScreen(vm, opened, onBack = { detailsId = null })
+        return
+    }
+    if (showFiles) {
+        FilesScreen(vm, onBack = { showFiles = false })
         return
     }
 
@@ -215,6 +229,7 @@ fun AppRoot(
                     snackbar = snackbar,
                     onAddLink = { prefill = ""; showAdd = true },
                     onOpenDetails = { detailsId = it },
+                    onOpenFiles = { showFiles = true },
                 )
                 Tab.Browser -> BrowserScreen(
                     vm = browserVm,

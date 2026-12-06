@@ -5,9 +5,9 @@ import java.nio.charset.Charset
 
 /** Turns whatever the server or the page gives us into a safe local file name. */
 object FileNames {
-    private const val MAX_LENGTH = 120
-    private val ILLEGAL = Regex("""[\\/:*?"<>|\u0000-\u001F\u007F]""")
-    private val SPACES = Regex("""\s+""")
+    // Sanitization has one rule for the whole app: [sanitizeFileName] in
+    // FileNameLogic.kt (P3). This object keeps only the MIME→extension
+    // mapping and the header/URL name extraction that feed it.
 
     private val MIME_TO_EXT = mapOf(
         "video/mp4" to "mp4",
@@ -43,20 +43,7 @@ object FileNames {
     /** Extensions that only describe how a page was served, never what the file is. */
     private val SERVER_EXT = setOf("php", "asp", "aspx", "jsp", "cgi", "ashx", "do", "html", "htm", "action")
 
-    fun sanitize(raw: String?): String {
-        var s = (raw ?: "")
-            .replace(ILLEGAL, "_")
-            .replace(SPACES, " ")
-            .trim()
-            .trim('.', ' ')
-        if (s.isEmpty() || s.all { it == '_' }) return "download"
-        if (s.length > MAX_LENGTH) {
-            val dot = s.lastIndexOf('.')
-            val ext = if (dot > 0 && s.length - dot <= 10) s.substring(dot) else ""
-            s = s.take(MAX_LENGTH - ext.length).trimEnd('.', ' ') + ext
-        }
-        return s
-    }
+    fun sanitize(raw: String?): String = sanitizeFileName(raw ?: "")
 
     /** Reads `filename*=UTF-8''...` (RFC 5987) first, then plain `filename=`. */
     fun fromContentDisposition(header: String?): String? {
