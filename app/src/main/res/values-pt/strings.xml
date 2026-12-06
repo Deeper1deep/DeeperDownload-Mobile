@@ -652,4 +652,14 @@
     <string name="player_rotate">Girar tela</string>
     <string name="player_error">Não foi possível reproduzir este arquivo</string>
     <string name="settings_tabs_background">Abrir novas guias em segundo plano</string>
+    <string name="tabs_menu">Ações das guias</string>
+    <string name="tabs_pin">Fixar guia</string>
+    <string name="tabs_unpin">Desafixar guia</string>
+    <string name="tabs_pinned">Fixada</string>
+    <string name="tabs_reorder">Reordenar guia</string>
+    <string name="tabs_close_others">Fechar outras guias</string>
+    <string name="tabs_close_right">Fechar guias à direita</string>
+    <string name="tabs_close_all">Fechar todas as guias</string>
+    <string name="tabs_recently_closed">Fechadas recentemente</string>
+    <string name="tabs_recently_empty">Nenhuma guia fechada recentemente</string>
 </resources>

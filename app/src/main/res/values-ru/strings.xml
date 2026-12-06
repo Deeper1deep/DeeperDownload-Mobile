@@ -652,4 +652,14 @@
     <string name="player_rotate">Повернуть экран</string>
     <string name="player_error">Не удалось воспроизвести файл</string>
     <string name="settings_tabs_background">Открывать новые вкладки в фоне</string>
+    <string name="tabs_menu">Действия со вкладками</string>
+    <string name="tabs_pin">Закрепить вкладку</string>
+    <string name="tabs_unpin">Открепить вкладку</string>
+    <string name="tabs_pinned">Закреплено</string>
+    <string name="tabs_reorder">Изменить порядок</string>
+    <string name="tabs_close_others">Закрыть другие вкладки</string>
+    <string name="tabs_close_right">Закрыть вкладки справа</string>
+    <string name="tabs_close_all">Закрыть все вкладки</string>
+    <string name="tabs_recently_closed">Недавно закрытые</string>
+    <string name="tabs_recently_empty">Нет недавно закрытых вкладок</string>
 </resources>

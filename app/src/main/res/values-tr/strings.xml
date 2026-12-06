@@ -652,4 +652,14 @@
     <string name="player_rotate">Ekranı döndür</string>
     <string name="player_error">Bu dosya oynatılamadı</string>
     <string name="settings_tabs_background">Yeni sekmeleri arka planda aç</string>
+    <string name="tabs_menu">Sekme işlemleri</string>
+    <string name="tabs_pin">Sekmeyi sabitle</string>
+    <string name="tabs_unpin">Sekme sabitlemesini kaldır</string>
+    <string name="tabs_pinned">Sabitli</string>
+    <string name="tabs_reorder">Sekmeyi yeniden sırala</string>
+    <string name="tabs_close_others">Diğer sekmeleri kapat</string>
+    <string name="tabs_close_right">Sağdaki sekmeleri kapat</string>
+    <string name="tabs_close_all">Tüm sekmeleri kapat</string>
+    <string name="tabs_recently_closed">Son kapatılanlar</string>
+    <string name="tabs_recently_empty">Son kapatılan sekme yok</string>
 </resources>

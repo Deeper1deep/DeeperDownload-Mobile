@@ -653,4 +653,14 @@
     <string name="player_rotate">تدوير الشاشة</string>
     <string name="player_error">تعذر تشغيل هذا الملف</string>
     <string name="settings_tabs_background">فتح التبويبات الجديدة في الخلفية</string>
+    <string name="tabs_menu">خيارات التبويبات</string>
+    <string name="tabs_pin">تثبيت التبويب</string>
+    <string name="tabs_unpin">إلغاء تثبيت التبويب</string>
+    <string name="tabs_pinned">مثبت</string>
+    <string name="tabs_reorder">إعادة ترتيب التبويب</string>
+    <string name="tabs_close_others">إغلاق التبويبات الأخرى</string>
+    <string name="tabs_close_right">إغلاق التبويبات اللي على اليمين</string>
+    <string name="tabs_close_all">إغلاق كل التبويبات</string>
+    <string name="tabs_recently_closed">المغلقة مؤخرًا</string>
+    <string name="tabs_recently_empty">مفيش تبويبات اتقفلت مؤخرًا</string>
 </resources>

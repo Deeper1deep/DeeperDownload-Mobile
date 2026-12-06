@@ -652,4 +652,14 @@
     <string name="player_rotate">Girar pantalla</string>
     <string name="player_error">No se puede reproducir este archivo</string>
     <string name="settings_tabs_background">Abrir pestañas nuevas en segundo plano</string>
+    <string name="tabs_menu">Acciones de pestañas</string>
+    <string name="tabs_pin">Fijar pestaña</string>
+    <string name="tabs_unpin">Desfijar pestaña</string>
+    <string name="tabs_pinned">Fijada</string>
+    <string name="tabs_reorder">Reordenar pestaña</string>
+    <string name="tabs_close_others">Cerrar las demás pestañas</string>
+    <string name="tabs_close_right">Cerrar pestañas a la derecha</string>
+    <string name="tabs_close_all">Cerrar todas las pestañas</string>
+    <string name="tabs_recently_closed">Cerradas recientemente</string>
+    <string name="tabs_recently_empty">No hay pestañas cerradas recientemente</string>
 </resources>

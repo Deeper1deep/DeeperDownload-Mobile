@@ -652,4 +652,14 @@
     <string name="player_rotate">Rotate screen</string>
     <string name="player_error">This file could not be played</string>
     <string name="settings_tabs_background">Open new tabs in the background</string>
+    <string name="tabs_menu">Tab actions</string>
+    <string name="tabs_pin">Pin tab</string>
+    <string name="tabs_unpin">Unpin tab</string>
+    <string name="tabs_pinned">Pinned</string>
+    <string name="tabs_reorder">Reorder tab</string>
+    <string name="tabs_close_others">Close other tabs</string>
+    <string name="tabs_close_right">Close tabs to the right</string>
+    <string name="tabs_close_all">Close all tabs</string>
+    <string name="tabs_recently_closed">Recently closed</string>
+    <string name="tabs_recently_empty">No recently closed tabs</string>
 </resources>

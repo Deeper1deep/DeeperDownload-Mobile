@@ -652,4 +652,14 @@
     <string name="player_rotate">Bildschirm drehen</string>
     <string name="player_error">Diese Datei kann nicht abgespielt werden</string>
     <string name="settings_tabs_background">Neue Tabs im Hintergrund öffnen</string>
+    <string name="tabs_menu">Tab-Aktionen</string>
+    <string name="tabs_pin">Tab anheften</string>
+    <string name="tabs_unpin">Tab lösen</string>
+    <string name="tabs_pinned">Angeheftet</string>
+    <string name="tabs_reorder">Tab neu anordnen</string>
+    <string name="tabs_close_others">Andere Tabs schließen</string>
+    <string name="tabs_close_right">Tabs rechts schließen</string>
+    <string name="tabs_close_all">Alle Tabs schließen</string>
+    <string name="tabs_recently_closed">Zuletzt geschlossen</string>
+    <string name="tabs_recently_empty">Keine kürzlich geschlossenen Tabs</string>
 </resources>
