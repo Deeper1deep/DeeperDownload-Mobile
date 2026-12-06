@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -51,6 +52,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.deeper.download.R
@@ -357,29 +359,28 @@ private fun ClipboardOfferBanner(
     modifier: Modifier = Modifier,
 ) {
     val c = Deeper.colors
-    Panel(modifier.fillMaxWidth()) {
-        androidx.compose.foundation.layout.Column(
-            Modifier.padding(14.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+    DeeperCard(tonal = true, modifier = modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(DeeperTokens.Space12),
+            verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space6),
         ) {
-            Text(stringResource(R.string.clipboard_title), style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = c.textPrimary)
+            Text(stringResource(R.string.clipboard_title), style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
             Text(
                 link,
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
                 color = c.textSecondary,
                 maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                overflow = TextOverflow.Ellipsis,
             )
-            androidx.compose.foundation.layout.Row(
+            Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.clipboard_dismiss))
                 }
-                androidx.compose.material3.Button(onClick = onDownload) {
-                    Text(stringResource(R.string.clipboard_download))
-                }
+                PrimaryButton(text = stringResource(R.string.clipboard_download), onClick = onDownload)
             }
         }
     }

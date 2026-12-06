@@ -78,7 +78,7 @@ private val LANGUAGES = listOf(
 @Composable
 private fun <T> ChoiceRow(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
     val c = Deeper.colors
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
         items(options, key = { it.toString() }) { option ->
             FilterChip(
                 selected = option == selected,
@@ -110,9 +110,9 @@ private fun PrivacySwitch(title: String, checked: Boolean, onCheckedChange: (Boo
 @Composable
 private fun PrivacyLine(text: String) {
     val c = Deeper.colors
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = c.secondary, modifier = Modifier.size(20.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary, modifier = Modifier.padding(start = 16.dp))
+    Row(Modifier.fillMaxWidth().padding(horizontal = DeeperTokens.Space16, vertical = DeeperTokens.Space12), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = c.secondary, modifier = Modifier.size(DeeperTokens.IconMedium))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary, modifier = Modifier.padding(start = DeeperTokens.Space16))
     }
 }
 
@@ -133,7 +133,7 @@ fun DeeperSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
 @Composable
 private fun SettingBlock(title: String, hint: String? = null, content: @Composable () -> Unit) {
     val c = Deeper.colors
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(DeeperTokens.Space16), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
         if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         content()
@@ -181,108 +181,44 @@ fun SettingsScreen() {
             stringResource(R.string.nav_settings),
             style = MaterialTheme.typography.headlineLarge,
             color = c.textPrimary,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = DeeperTokens.Space16, end = DeeperTokens.Space16, top = DeeperTokens.Space16, bottom = DeeperTokens.Space8),
         )
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            SectionTitle(stringResource(R.string.settings_section_downloads))
-            Panel(Modifier.fillMaxWidth()) {
-                Column {
-                    SettingBlock(stringResource(R.string.settings_connections), stringResource(R.string.settings_connections_hint)) {
-                        ChoiceRow(ChunkPlan.CONNECTION_OPTIONS, settings.connections, { it.toString() }) { v ->
-                            repo.update { it.copy(connections = v) }
-                        }
+        Column(Modifier.padding(horizontal = DeeperTokens.Space16, vertical = DeeperTokens.Space4), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12)) {
+            // 1. Downloads: every row stores a value the repository holds and
+            // the engine reads, except the save folder (see Storage below).
+            SettingGroup(stringResource(R.string.settings_section_downloads)) {
+                SettingBlock(stringResource(R.string.settings_connections), stringResource(R.string.settings_connections_hint)) {
+                    ChoiceRow(ChunkPlan.CONNECTION_OPTIONS, settings.connections, { it.toString() }) { v ->
+                        repo.update { it.copy(connections = v) }
                     }
-                    SettingBlock(stringResource(R.string.settings_concurrent)) {
-                        val unlimited = stringResource(R.string.settings_unlimited)
-                        ChoiceRow(SettingsRepository.CONCURRENT_OPTIONS, settings.maxConcurrent, { if (it == 0) unlimited else it.toString() }) { v ->
-                            repo.update { it.copy(maxConcurrent = v) }
-                        }
-                    }
-                    SettingBlock(stringResource(R.string.settings_speed_limit)) {
-                        val unlimited = stringResource(R.string.speed_unlimited)
-                        ChoiceRow(SettingsRepository.SPEED_LIMIT_OPTIONS, settings.globalSpeedLimitBps, { if (it == 0L) unlimited else Format.speed(it) }) { v ->
-                            repo.update { it.copy(globalSpeedLimitBps = v) }
-                        }
-                    }
-                    SettingRow(
-                        Icons.Rounded.FolderOpen, stringResource(R.string.settings_folder_per_type),
-                        subtitle = stringResource(R.string.settings_folder_per_type_hint),
-                        trailing = { DeeperSwitch(settings.folderPerType) { v -> repo.update { it.copy(folderPerType = v) } } },
-                    )
-                    SettingBlock(stringResource(R.string.settings_save_location)) {
-                        val folderLabel = when {
-                            settings.saveFolderUri.isBlank() -> "Download/Deeper"
-                            else -> saveFolderDisplayName(settings.saveFolderUri) ?: settings.saveFolderUri
-                        }
-                        Text(
-                            folderLabel,
-                            style = MaterialTheme.typography.bodyMedium.merge(NumberStyle),
-                            color = c.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { folderLauncher.launch(null) }) {
-                                Text(stringResource(R.string.settings_choose_folder))
-                            }
-                            if (settings.saveFolderUri.isNotBlank()) {
-                                TextButton(onClick = { repo.update { it.copy(saveFolderUri = "") } }) {
-                                    Text(stringResource(R.string.settings_reset_folder))
-                                }
-                            }
-                        }
-                    }
-                    SettingRow(
-                        Icons.Rounded.Wifi, stringResource(R.string.settings_wifi_only),
-                        subtitle = stringResource(R.string.settings_wifi_only_hint),
-                        trailing = { DeeperSwitch(settings.wifiOnly) { v -> repo.update { it.copy(wifiOnly = v) } } },
-                    )
                 }
-            }
-
-            SectionTitle(stringResource(R.string.settings_section_updates))
-            Panel(Modifier.fillMaxWidth()) {
-                UpdateSettingsRows(
-                    state = updateState,
-                    onCheckNow = { updateVm.check(manual = true) },
-                    onUpdate = { updateVm.onUpdateTapped() },
+                SettingBlock(stringResource(R.string.settings_concurrent)) {
+                    val unlimited = stringResource(R.string.settings_unlimited)
+                    ChoiceRow(SettingsRepository.CONCURRENT_OPTIONS, settings.maxConcurrent, { if (it == 0) unlimited else it.toString() }) { v ->
+                        repo.update { it.copy(maxConcurrent = v) }
+                    }
+                }
+                SettingBlock(stringResource(R.string.settings_speed_limit)) {
+                    val unlimited = stringResource(R.string.speed_unlimited)
+                    ChoiceRow(SettingsRepository.SPEED_LIMIT_OPTIONS, settings.globalSpeedLimitBps, { if (it == 0L) unlimited else Format.speed(it) }) { v ->
+                        repo.update { it.copy(globalSpeedLimitBps = v) }
+                    }
+                }
+                SettingRow(
+                    Icons.Rounded.FolderOpen, stringResource(R.string.settings_folder_per_type),
+                    subtitle = stringResource(R.string.settings_folder_per_type_hint),
+                    trailing = { DeeperSwitch(settings.folderPerType) { v -> repo.update { it.copy(folderPerType = v) } } },
+                )
+                SettingRow(
+                    Icons.Rounded.Wifi, stringResource(R.string.settings_wifi_only),
+                    subtitle = stringResource(R.string.settings_wifi_only_hint),
+                    trailing = { DeeperSwitch(settings.wifiOnly) { v -> repo.update { it.copy(wifiOnly = v) } } },
                 )
             }
 
-            SectionTitle(stringResource(R.string.settings_section_appearance))
-            Panel(Modifier.fillMaxWidth()) {
-                Column {
-                    SettingBlock(stringResource(R.string.settings_theme)) {
-                        ChoiceRow(
-                            ThemeMode.entries,
-                            settings.theme,
-                            {
-                                stringResource(
-                                    when (it) {
-                                        ThemeMode.SYSTEM -> R.string.theme_system
-                                        ThemeMode.LIGHT -> R.string.theme_light
-                                        ThemeMode.DARK -> R.string.theme_dark
-                                    },
-                                )
-                            },
-                        ) { v ->
-                            repo.update { it.copy(theme = v) }
-                            DeeperApp.applyTheme(v)
-                        }
-                    }
-                    SettingBlock(stringResource(R.string.settings_accent)) {
-                        AccentRow(selected = settings.accentId, onSelect = { v -> repo.update { it.copy(accentId = v) } })
-                    }
-                    SettingRow(
-                        Icons.Rounded.Language, stringResource(R.string.settings_language),
-                        value = LANGUAGES.firstOrNull { it.first == currentTag }?.second ?: stringResource(R.string.language_system),
-                        onClick = { languageDialog = true },
-                    )
-                }
-            }
-
-            SectionTitle(stringResource(R.string.settings_section_browser))
-            Panel(Modifier.fillMaxWidth()) {
+            // 2. Browser: only the stored browser options. No home-page or
+            // search-engine settings exist; they need new logic (known gap).
+            SettingGroup(stringResource(R.string.settings_section_browser)) {
                 SettingBlock(stringResource(R.string.settings_browser_mode), stringResource(R.string.settings_browser_mode_hint)) {
                     ChoiceRow(
                         BrowserMode.entries,
@@ -300,10 +236,6 @@ fun SettingsScreen() {
                     }
                 }
                 PrivacyRow(stringResource(R.string.engine_title)) { showEngine = true }
-            }
-
-            SectionTitle(stringResource(R.string.browser_clear_data))
-            Panel(Modifier.fillMaxWidth()) {
                 SettingRow(
                     Icons.Rounded.Delete, stringResource(R.string.browser_clear_data),
                     subtitle = stringResource(R.string.browser_clear_data_hint),
@@ -311,38 +243,113 @@ fun SettingsScreen() {
                 )
             }
 
-            SectionTitle(stringResource(R.string.settings_section_privacy))
-            Panel(Modifier.fillMaxWidth()) {
-                Column {
-                    Text(stringResource(R.string.privacy_body), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.padding(16.dp))
-                    PrivacyLine(stringResource(R.string.privacy_no_account))
-                    PrivacyLine(stringResource(R.string.privacy_no_ads))
-                    PrivacyLine(stringResource(R.string.privacy_no_telemetry))
-                    PrivacyLine(stringResource(R.string.privacy_local_first))
-                    PrivacyRow(stringResource(R.string.privacy_filter_lists)) { showFilterLists = true }
-                    PrivacyRow(stringResource(R.string.privacy_custom_rules)) { showCustomRules = true }
-                    PrivacyRow(stringResource(R.string.protection_allowed_sites)) { showAllowedSites = true }
-                    PrivacySwitch(
-                        stringResource(R.string.privacy_block_cookies),
-                        settings.blockThirdPartyCookies,
-                    ) { v -> repo.update { it.copy(blockThirdPartyCookies = v) } }
-                    PrivacySwitch(
-                        stringResource(R.string.privacy_do_not_track),
-                        settings.doNotTrack,
-                    ) { v -> repo.update { it.copy(doNotTrack = v) } }
-                    PrivacySwitch(
-                        stringResource(R.string.privacy_block_cosmetic),
-                        settings.blockCosmeticAds,
-                    ) { v -> repo.update { it.copy(blockCosmeticAds = v) } }
+            // 3. Privacy & Security: the stored toggles and the existing
+            // manager-sheet entry points, unchanged.
+            SettingGroup(stringResource(R.string.settings_section_privacy)) {
+                Text(stringResource(R.string.privacy_body), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.padding(DeeperTokens.Space16))
+                PrivacyLine(stringResource(R.string.privacy_no_account))
+                PrivacyLine(stringResource(R.string.privacy_no_ads))
+                PrivacyLine(stringResource(R.string.privacy_no_telemetry))
+                PrivacyLine(stringResource(R.string.privacy_local_first))
+                PrivacyRow(stringResource(R.string.privacy_filter_lists)) { showFilterLists = true }
+                PrivacyRow(stringResource(R.string.privacy_custom_rules)) { showCustomRules = true }
+                PrivacyRow(stringResource(R.string.protection_allowed_sites)) { showAllowedSites = true }
+                PrivacySwitch(
+                    stringResource(R.string.privacy_block_cookies),
+                    settings.blockThirdPartyCookies,
+                ) { v -> repo.update { it.copy(blockThirdPartyCookies = v) } }
+                PrivacySwitch(
+                    stringResource(R.string.privacy_do_not_track),
+                    settings.doNotTrack,
+                ) { v -> repo.update { it.copy(doNotTrack = v) } }
+                PrivacySwitch(
+                    stringResource(R.string.privacy_block_cosmetic),
+                    settings.blockCosmeticAds,
+                ) { v -> repo.update { it.copy(blockCosmeticAds = v) } }
+            }
+
+            // 4. Appearance: theme mode and accent presets. The accent
+            // picker is this screen's one bold moment.
+            SettingGroup(stringResource(R.string.settings_section_appearance)) {
+                SettingBlock(stringResource(R.string.settings_theme)) {
+                    ChoiceRow(
+                        ThemeMode.entries,
+                        settings.theme,
+                        {
+                            stringResource(
+                                when (it) {
+                                    ThemeMode.SYSTEM -> R.string.theme_system
+                                    ThemeMode.LIGHT -> R.string.theme_light
+                                    ThemeMode.DARK -> R.string.theme_dark
+                                },
+                            )
+                        },
+                    ) { v ->
+                        repo.update { it.copy(theme = v) }
+                        DeeperApp.applyTheme(v)
+                    }
+                }
+                SettingBlock(stringResource(R.string.settings_accent)) {
+                    AccentRow(selected = settings.accentId, onSelect = { v -> repo.update { it.copy(accentId = v) } })
                 }
             }
 
-            SectionTitle(stringResource(R.string.settings_section_about))
-            Panel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // 5. Language: all supported languages via the existing locale flow.
+            SettingGroup(stringResource(R.string.settings_language)) {
+                SettingRow(
+                    Icons.Rounded.Language, stringResource(R.string.settings_language),
+                    value = LANGUAGES.firstOrNull { it.first == currentTag }?.second ?: stringResource(R.string.language_system),
+                    onClick = { languageDialog = true },
+                )
+            }
+
+            // 6. Storage: the save-folder picker, kept exactly as-is. The
+            // value is stored but the engine does not read it yet (known gap).
+            SettingGroup(stringResource(R.string.settings_save_location)) {
+                Column(Modifier.fillMaxWidth().padding(DeeperTokens.Space16), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
+                    val folderLabel = when {
+                        settings.saveFolderUri.isBlank() -> "Download/Deeper"
+                        else -> saveFolderDisplayName(settings.saveFolderUri) ?: settings.saveFolderUri
+                    }
+                    Text(
+                        folderLabel,
+                        style = MaterialTheme.typography.bodyMedium.merge(NumberStyle),
+                        color = c.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
+                        OutlinedButton(onClick = { folderLauncher.launch(null) }) {
+                            Text(stringResource(R.string.settings_choose_folder))
+                        }
+                        if (settings.saveFolderUri.isNotBlank()) {
+                            TextButton(onClick = { repo.update { it.copy(saveFolderUri = "") } }) {
+                                Text(stringResource(R.string.settings_reset_folder))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Updates: presentation only here — the wiring lives in
+            // AppUpdateUi.kt and is never touched from this file.
+            SettingGroup(stringResource(R.string.settings_section_updates)) {
+                UpdateSettingsRows(
+                    state = updateState,
+                    onCheckNow = { updateVm.check(manual = true) },
+                    onUpdate = { updateVm.onUpdateTapped() },
+                )
+            }
+
+            // 7. Advanced: no backing exists (diagnostics lives inside the
+            // About sheet). No section is invented; see the known gaps.
+            // 8. About: app info, version, changelog, licenses and privacy
+            // entry points, unchanged.
+            SettingGroup(stringResource(R.string.settings_section_about)) {
+                Column(Modifier.padding(DeeperTokens.Space16), verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         DeeperLogo(40.dp)
-                        Column(Modifier.padding(start = 12.dp)) {
+                        Column(Modifier.padding(start = DeeperTokens.Space12)) {
                             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
                             Text(stringResource(R.string.settings_version) + " " + version, style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textSecondary)
                         }
@@ -354,7 +361,7 @@ fun SettingsScreen() {
                     }
                 }
             }
-            androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(DeeperTokens.Space8))
         }
     }
 
@@ -408,7 +415,7 @@ fun SettingsScreen() {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = tag == currentTag, onClick = null)
-                            Text(name, modifier = Modifier.padding(12.dp))
+                            Text(name, modifier = Modifier.padding(DeeperTokens.Space12))
                         }
                     }
                 }
@@ -434,12 +441,14 @@ private fun accentNameRes(id: String): Int = when (id) {
 @Composable
 private fun AccentRow(selected: String, onSelect: (String) -> Unit) {
     val c = Deeper.colors
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(DeeperTokens.Space8)) {
             item {
                 AccentSwatch(
                     // The base palettes' own primaries (see Theme.kt), not the
-                    // currently accented primary.
+                    // currently accented primary. Kept as literals: the
+                    // unaccented palettes are private to Theme.kt, so no
+                    // token or preset colour can express this swatch.
                     color = if (c.isDark) Color(0xFF4C9AFF) else Color(0xFF1769D2),
                     selected = selected == DEFAULT_ACCENT_ID,
                     label = stringResource(R.string.accent_default),
@@ -465,9 +474,9 @@ private fun AccentSwatch(color: Color, selected: Boolean, label: String, onClick
     Box(
         Modifier
             // 48dp touch target around the 40dp circle (padding inside the target).
-            .size(48.dp)
+            .size(MinTouch)
             .clickable(onClick = onClick)
-            .padding(4.dp)
+            .padding(DeeperTokens.Space4)
             .clip(CircleShape)
             .background(color)
             .border(if (selected) 2.dp else 1.dp, if (selected) c.textPrimary else c.border, CircleShape),
@@ -478,7 +487,7 @@ private fun AccentSwatch(color: Color, selected: Boolean, label: String, onClick
                 Icons.Rounded.Check,
                 contentDescription = label,
                 tint = if (c.isDark) Color(0xFF0A1428) else Color.White,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(DeeperTokens.IconMedium),
             )
         }
     }
