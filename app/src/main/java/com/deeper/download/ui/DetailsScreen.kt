@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -117,12 +116,7 @@ fun DetailsScreen(
         containerColor = c.background,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), tint = c.textSecondary)
-                }
-                Text(stringResource(R.string.details_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
-            }
+            ScreenHeader(stringResource(R.string.details_title), onBack = onBack)
         },
     ) { padding ->
         Column(
@@ -130,7 +124,7 @@ fun DetailsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -148,8 +142,8 @@ fun DetailsScreen(
                 Text(errorText(item.errorCode), style = MaterialTheme.typography.bodyMedium, color = c.error)
             }
 
-            Panel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DeeperCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val pct = if (item.status == DownloadStatus.COMPLETED) 100 else (item.progress * 100).toInt()
                     Text(
                         if (item.totalBytes > 0 || item.status == DownloadStatus.COMPLETED) "$pct%" else "—",
@@ -158,7 +152,7 @@ fun DetailsScreen(
                     )
                     LinearProgressIndicator(
                         progress = { if (item.status == DownloadStatus.COMPLETED) 1f else item.progress },
-                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
                         color = statusColor(item.status),
                         trackColor = c.surfaceVariant,
                         drawStopIndicator = {},
@@ -187,16 +181,16 @@ fun DetailsScreen(
             }
 
             if (item.status != DownloadStatus.COMPLETED) {
-                Panel(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DeeperCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.details_chart_title), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
                         Sparkline(samples.toList(), height = 72.dp)
                     }
                 }
             }
 
-            Panel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            DeeperCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LabeledValue(stringResource(R.string.details_source), item.url, Modifier.weight(1f), numeric = false)
                         IconButton(onClick = {
@@ -232,10 +226,7 @@ fun DetailsScreen(
                                         label = {
                                             Text(if (limit == 0L) stringResource(R.string.speed_unlimited) else Format.speed(limit))
                                         },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = c.primaryContainer,
-                                            selectedLabelColor = c.onPrimaryContainer,
-                                        ),
+                                        colors = deeperChipColors(),
                                     )
                                 }
                             }
@@ -246,8 +237,8 @@ fun DetailsScreen(
 
             ActionRow(vm, item, snackbar, onDelete = { confirmDelete = true }, onRename = { showRename = true })
 
-            Panel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            DeeperCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.details_history), style = MaterialTheme.typography.titleSmall, color = c.textSecondary)
                     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
                     item.events.asReversed().forEach { e ->
@@ -258,7 +249,7 @@ fun DetailsScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(Spacing.xl))
         }
     }
 
@@ -282,6 +273,7 @@ fun DetailsScreen(
     if (confirmDelete) {
         val done = item.status == DownloadStatus.COMPLETED
         androidx.compose.material3.AlertDialog(
+            containerColor = Deeper.colors.surface,
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(if (done) R.string.delete_title_done else R.string.delete_title_active)) },
             text = { Text(stringResource(if (done) R.string.delete_body_done else R.string.delete_body_active)) },
@@ -315,6 +307,7 @@ private fun RenameDialog(currentName: String, onDismiss: () -> Unit, onConfirm: 
     val ext = if (dot > 0) currentName.substring(dot + 1) else ""
     var text by remember(currentName) { mutableStateOf(stem) }
     androidx.compose.material3.AlertDialog(
+        containerColor = Deeper.colors.surface,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rename_title)) },
         text = {
