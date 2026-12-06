@@ -64,6 +64,7 @@ private fun analysisErrorText(failed: AddState.Failed): String = when (failed.ki
     AnalysisException.Kind.STREAM_ONLY -> stringResource(R.string.analysis_stream_only)
     AnalysisException.Kind.UNAVAILABLE -> stringResource(R.string.analysis_unavailable)
     AnalysisException.Kind.PLAYLIST -> stringResource(R.string.analysis_playlist)
+    AnalysisException.Kind.FACEBOOK -> stringResource(R.string.analysis_facebook)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

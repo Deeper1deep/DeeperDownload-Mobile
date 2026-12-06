@@ -125,6 +125,7 @@
     <string name="analysis_stream_only">هذه الصفحة تعرض بثًا مباشرًا فقط (m3u8/mpd) ولا يمكن تنزيله كملف واحد في هذه النسخة.</string>
     <string name="analysis_unavailable">هذا الفيديو غير متاح للتنزيل دون تسجيل الدخول — قد يكون مقيّدًا بالعمر أو خاصًا أو مدفوعًا أو محظورًا في بلدك.</string>
     <string name="analysis_playlist">قوائم تشغيل يوتيوب غير مدعومة بعد — الصق رابط فيديو واحد بدلًا منها.</string>
+    <string name="analysis_facebook">فيسبوك لا يعطي رابط الفيديو إلا لمتصفح مسجَّل الدخول. افتح الرابط في متصفح Deeper وسجّل الدخول إن لزم ثم شغّل الفيديو، وسيظهر زر التنزيل.</string>
     <string name="cat_video">فيديو</string>
     <string name="cat_audio">صوت</string>
     <string name="cat_document">مستند</string>
