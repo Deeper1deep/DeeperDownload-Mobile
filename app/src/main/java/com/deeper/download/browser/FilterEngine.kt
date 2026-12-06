@@ -346,7 +346,7 @@ class FilterEngine private constructor(
         genericSelectors.forEach { if (!excluded(it, host)) result += it.selector }
         val chain = ArrayList<String>()
         if (host != null) {
-            var h = host
+            var h: String = host!!
             while (true) {
                 chain += h
                 hostSelectors[h]?.forEach { if (!excluded(it, host)) result += it.selector }

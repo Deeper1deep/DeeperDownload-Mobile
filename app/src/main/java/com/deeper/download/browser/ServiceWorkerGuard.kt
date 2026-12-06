@@ -49,14 +49,13 @@ object ServiceWorkerGuard {
         val key = profileName ?: ""
         if (!installed.add(key)) return true
         val ok = runCatching {
-            val controller: ServiceWorkerControllerCompat =
-                if (profileName == null) {
-                    ServiceWorkerControllerCompat.getInstance()
-                } else {
-                    if (!WebEngine.supportsPrivateProfiles()) return@runCatching false
-                    ProfileStore.getInstance().getProfile(profileName)?.serviceWorkerController
-                        ?: return@runCatching false
-                }
+            val controller: ServiceWorkerControllerCompat? = if (profileName == null) {
+                ServiceWorkerControllerCompat.getInstance()
+            } else {
+                if (!WebEngine.supportsPrivateProfiles()) return@runCatching false
+                ProfileStore.getInstance().getProfile(profileName)?.serviceWorkerController
+            }
+            if (controller == null) return@runCatching false
             controller.setServiceWorkerClient(object : ServiceWorkerClientCompat() {
                 override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? {
                     val headers = request.requestHeaders.orEmpty()
