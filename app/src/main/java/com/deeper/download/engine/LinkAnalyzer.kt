@@ -4,6 +4,7 @@ import com.deeper.download.core.FileCategories
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.FileNames
 import com.deeper.download.core.HtmlMedia
+import com.deeper.download.core.SocialLinks
 import com.deeper.download.core.RequestContext
 import com.deeper.download.core.YouTubeDownloadOption
 import com.deeper.download.core.YouTubeFormats
@@ -72,9 +73,10 @@ class AnalysisException(val kind: Kind, val httpCode: Int = 0, cause: Throwable?
      * [UNAVAILABLE] — the page exists but its video cannot be downloaded
      * anonymously (age-restricted, private, paid, geo-blocked, or
      * sign-in/bot-check). [PLAYLIST] — a YouTube playlist link, which the
-     * app does not expand yet.
+     * app does not expand yet. [FACEBOOK] — a Facebook address, which only a
+     * signed-in browser can read: the user is pointed to the in-app browser.
      */
-    enum class Kind { INVALID_LINK, NETWORK, HTTP, NO_MEDIA, STREAM_ONLY, UNAVAILABLE, PLAYLIST }
+    enum class Kind { INVALID_LINK, NETWORK, HTTP, NO_MEDIA, STREAM_ONLY, UNAVAILABLE, PLAYLIST, FACEBOOK }
 }
 
 /** Looks at a link and works out which files can be downloaded from it. */
@@ -121,6 +123,7 @@ class LinkAnalyzer(
         // before probing anything.
         if (YoutubeUrls.isYouTubeVideoUrl(url)) return analyzeYouTube(url)
         if (YoutubeUrls.isPlaylistOnlyUrl(url)) throw AnalysisException(AnalysisException.Kind.PLAYLIST)
+        if (SocialLinks.isFacebookUrl(url)) throw AnalysisException(AnalysisException.Kind.FACEBOOK)
         val first = probe(url, readHtml = true, context = context)
         if (!first.isHtml) {
             if (isStream(first.mime, first.url)) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
