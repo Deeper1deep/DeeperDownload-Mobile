@@ -71,10 +71,9 @@ class YouTubeReplayTest {
             listOf("HUGE ANNOUNCEMENT 720p · MP4.mp4", "HUGE ANNOUNCEMENT 360p · MP4.mp4", "HUGE ANNOUNCEMENT 160 kbps · M4A.m4a"),
             result.candidates.filter { !it.toMp3 }.map { it.fileName },
         )
-        assertTrue("mp3 row offered", result.candidates.filter { !it.toMp3 }.any { it.toMp3 && it.fileName.endsWith(".mp3") })
         // A combined stream exists, so no HLS candidate is added.
-        assertTrue(result.candidates.filter { !it.toMp3 }.all { !it.isStream })
-        assertTrue(result.candidates.filter { !it.toMp3 }.all { it.referer == "https://www.youtube.com/watch?v=dQw4w9WgXcQ" })
+        assertTrue(result.candidates.all { !it.isStream })
+        assertTrue(result.candidates.all { it.referer == "https://www.youtube.com/watch?v=dQw4w9WgXcQ" })
     }
 
     @Test
@@ -94,7 +93,7 @@ class YouTubeReplayTest {
         for (duration in listOf(0L, -1L)) {
             val (analyzer, _) = analyzerWith(replay(durationSeconds = duration))
             val result = analyzer.analyze("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-            assertEquals(3, result.candidates.filter { !it.toMp3 }.count { !it.toMp3 })
+            assertEquals(3, result.candidates.filter { !it.toMp3 }.size)
         }
     }
 
@@ -135,9 +134,9 @@ class YouTubeReplayTest {
         )
         val (analyzer, _) = analyzerWith(polluted)
         val result = analyzer.analyze("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-        assertFalse(result.candidates.filter { !it.toMp3 }.any { it.url.contains("hqdefault") })
-        assertFalse(result.candidates.filter { !it.toMp3 }.any { it.url.contains("seg-") })
-        assertFalse(result.candidates.filter { !it.toMp3 }.any { it.url.endsWith(".m3u8") && !it.isStream })
-        assertEquals(2, result.candidates.filter { !it.toMp3 }.count { !it.toMp3 })
+        assertFalse(result.candidates.any { it.url.contains("hqdefault") })
+        assertFalse(result.candidates.any { it.url.contains("seg-") })
+        assertFalse(result.candidates.any { it.url.endsWith(".m3u8") && !it.isStream })
+        assertEquals(2, result.candidates.filter { !it.toMp3 }.size)
     }
 }

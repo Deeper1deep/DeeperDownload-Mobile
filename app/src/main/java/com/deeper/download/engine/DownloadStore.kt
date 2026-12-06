@@ -118,7 +118,9 @@ class DownloadStore(private val file: File) {
         i.resumable?.let { o.put("resumable", it) }
         i.referer?.let { o.put("referer", it) }
         i.audioUrl?.let { o.put("audioUrl", it) }
-        if (i.headers.isNotEmpty()) o.put("headers", JSONObject().also { h -> i.headers.forEach { (k, v) -> h.put(k, v) } })
+        // Cookie and Authorization are secrets: they are never written to disk (kept in memory only).
+        val savedHeaders = i.headers.filterKeys { !it.equals("Cookie", true) && !it.equals("Authorization", true) && !it.equals("Proxy-Authorization", true) }
+        if (savedHeaders.isNotEmpty()) o.put("headers", JSONObject().also { h -> savedHeaders.forEach { (k, v) -> h.put(k, v) } })
         i.targetRef?.let { o.put("targetRef", it) }
         i.savedUri?.let { o.put("savedUri", it) }
         i.savedPath?.let { o.put("savedPath", it) }

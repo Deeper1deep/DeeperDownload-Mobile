@@ -709,7 +709,7 @@ class DownloadEngine(
     /** The download's request context plus the headers the video-page reader said its server needs. */
     private fun contextWithHeaders(item: DownloadItem): RequestContext? {
         val base = contextFor(item)
-        if (item.headers.isEmpty()) return base
+        if (item.headers.isEmpty() || item.isPrivate) return base
         val hosts = listOfNotNull(item.url, item.audioUrl).mapNotNull { it.toHttpUrlOrNull()?.host }.toSet()
         return (base ?: RequestContext(pageUrl = item.referer, userAgent = null))
             .copy(extraHeaders = item.headers, extraHeaderHosts = hosts)
@@ -766,7 +766,7 @@ class DownloadEngine(
             // A paired download holds two temp legs plus the merged file
             // at once, so it needs roughly twice its combined total.
             val isPaired = start.audioUrl != null && start.mergeContainer != null
-            val requiredBytes = if (isPaired && start.totalBytes > 0) start.totalBytes * 2 else start.totalBytes
+            val requiredBytes = if (isPaired && start.totalBytes > 0) start.totalBytes * 3 else start.totalBytes
             if (requiredBytes > 0) {
                 val free = runCatching { withContext(Io.dispatcher) { saver.freeSpaceBytes(settings.settings.value.saveFolderUri) } }.getOrNull() ?: -1
                 if (free >= 0 && free < requiredBytes + FREE_SPACE_MARGIN_BYTES) {
@@ -865,6 +865,7 @@ class DownloadEngine(
             it.copy(
                 status = DownloadStatus.COMPLETED,
                 targetRef = null,
+                headers = emptyMap(),
                 savedUri = saved.uri,
                 savedPath = saved.displayPath,
                 errorCode = null,
