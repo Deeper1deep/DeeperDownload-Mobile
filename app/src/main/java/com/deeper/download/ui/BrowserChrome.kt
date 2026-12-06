@@ -144,6 +144,7 @@ class BrowserMenuActions(
     val toggleAdBlock: (Boolean) -> Unit,
     val protection: () -> Unit,
     val sitePermissions: () -> Unit,
+    val pageTools: () -> Unit,
     val settings: () -> Unit,
     val exit: () -> Unit,
 )
@@ -203,6 +204,7 @@ fun BrowserMenuSheet(state: BrowserMenuState, actions: BrowserMenuActions, onDis
             }, onClick = { actions.toggleAdBlock(!state.adBlock) })
             item(Icons.Rounded.Shield, R.string.browser_protection_settings, onClick = actions.protection)
             item(Icons.Rounded.Lock, R.string.menu_site_permissions, onClick = actions.sitePermissions)
+            item(Icons.Rounded.MenuBook, R.string.pt_title, onClick = actions.pageTools)
             item(Icons.Rounded.Settings, R.string.nav_settings, onClick = actions.settings)
             item(Icons.AutoMirrored.Rounded.ExitToApp, R.string.bx_exit, onClick = actions.exit)
         }
