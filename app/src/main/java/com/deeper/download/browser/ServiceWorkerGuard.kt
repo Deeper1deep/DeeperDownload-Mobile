@@ -49,30 +49,36 @@ object ServiceWorkerGuard {
         val key = profileName ?: ""
         if (!installed.add(key)) return true
         val ok = runCatching {
-            val controller: ServiceWorkerControllerCompat? = if (profileName == null) {
-                ServiceWorkerControllerCompat.getInstance()
+            if (profileName == null) {
+                ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(object : ServiceWorkerClientCompat() {
+                    override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
+                        blockedResponse(protection, request)
+                })
             } else {
                 if (!WebEngine.supportsPrivateProfiles()) return@runCatching false
-                ProfileStore.getInstance().getProfile(profileName)?.serviceWorkerController
+                val profile = ProfileStore.getInstance().getProfile(profileName) ?: return@runCatching false
+                profile.serviceWorkerController.setServiceWorkerClient(object : android.webkit.ServiceWorkerClient() {
+                    override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
+                        blockedResponse(protection, request)
+                })
             }
-            if (controller == null) return@runCatching false
-            controller.setServiceWorkerClient(object : ServiceWorkerClientCompat() {
-                override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? {
-                    val headers = request.requestHeaders.orEmpty()
-                    if (decide(
-                        protection,
-                        request.url.toString(),
-                        headers["Origin"] ?: headers["origin"],
-                        headers["Referer"] ?: headers["referer"],
-                        typeOf(request.url, headers["Accept"] ?: headers["accept"]),
-                    ) == null) return null
-                    return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
-                }
-            })
             true
         }.getOrDefault(false)
         if (!ok) installed.remove(key)
         return ok
+    }
+
+    /** Shared decision for both controllers: null lets the request through, otherwise an empty 200. */
+    private fun blockedResponse(protection: ProtectionManager, request: WebResourceRequest): WebResourceResponse? {
+        val headers = request.requestHeaders.orEmpty()
+        if (decide(
+            protection,
+            request.url.toString(),
+            headers["Origin"] ?: headers["origin"],
+            headers["Referer"] ?: headers["referer"],
+            typeOf(request.url, headers["Accept"] ?: headers["accept"]),
+        ) == null) return null
+        return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
     }
 
     /** Forget a private profile once its session ended, so a later one with the same name is set up again. */
