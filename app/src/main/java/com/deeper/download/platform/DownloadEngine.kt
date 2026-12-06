@@ -263,7 +263,6 @@ class DownloadEngine(
                     trimEndMs = c.trimEndMs,
                     resolveLater = c.resolveLater,
                     events = listOf(DownloadEvent(now, DownloadEvent.ADDED)),
-                    audioUrl = c.audioUrl,
                     audioFileName = c.audioFileName,
                     mergeContainer = c.mergeContainer,
                     sourceKey = c.sourceKey,
