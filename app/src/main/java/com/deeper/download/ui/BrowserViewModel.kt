@@ -934,7 +934,23 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             val page = snapshot.pageUrl ?: throw e
             val origin = RequestHeaders.originOf(page) ?: throw e
             snapshot = snapshot.copy(extraHeaders = snapshot.extraHeaders + mapOf("Referer" to page, "Origin" to origin))
-            fetchPlaylistText(client, snapshot, media.url, chainUrl = null).also { workingHeaders[media.url] = snapshot.extraHeaders }
+            // Second chance: the media server's own address as Referer (an embedded player's frame
+            // is usually served from it, and the top page address is then the wrong one).
+            val own = media.url.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}" }
+            val attempts = listOfNotNull(snapshot, own?.let { snapshot.copy(extraHeaders = snapshot.extraHeaders + mapOf("Referer" to "$it/", "Origin" to it)) })
+            var last: HttpFailure = e
+            var got: FetchedPlaylist? = null
+            for ((i, ctx) in attempts.withIndex()) {
+                try {
+                    got = fetchPlaylistText(client, ctx, media.url, chainUrl = null)
+                    workingHeaders[media.url] = ctx.extraHeaders
+                    snapshot = ctx
+                    break
+                } catch (e2: HttpFailure) {
+                    last = HttpFailure(e2.code, "retry ${i + 1}/${attempts.size} failed; first=${e.code}; " + (e2.detail ?: ""))
+                }
+            }
+            got ?: throw last
         }
         val parsed = HlsPlaylist.parse(master.text, master.effectiveUrl)
             ?: return if (SheetRouting.isDashManifest(master.text)) MediaInfo.DashUnsupported
@@ -1230,7 +1246,15 @@ internal suspend fun fetchPlaylistText(
         .tag(RequestContext::class.java, context)
         .build()
     return client.newCall(request).executeCancellable { resp ->
-        if (!resp.isSuccessful) throw HttpFailure(resp.code)
+        if (!resp.isSuccessful) {
+            // Names only, never values: which headers really went out on the failing request.
+            val sent = resp.request.headers.names().sortedBy { it.lowercase() }.joinToString(",")
+            val u = resp.request.url
+            val detail = "host=${u.host} sent=[$sent] cookie=${if (resp.request.header("Cookie") != null) "yes" else "no"}" +
+                " token-in-url=${if (u.query != null) "yes" else "no"} redirected=${if (resp.priorResponse != null) "yes" else "no"}" +
+                " ${resp.protocol}" + (resp.header("server")?.let { " server=${it.take(24)}" } ?: "")
+            throw HttpFailure(resp.code, detail)
+        }
         val body = resp.body ?: throw IOException("Empty response")
         val bytes = RequestHeaders.readAtMost(body.byteStream(), maxBytes)
             ?: throw PlaylistTooLargeException()
