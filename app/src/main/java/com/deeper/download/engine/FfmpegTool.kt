@@ -45,11 +45,28 @@ object FfmpegTool {
         return args.toTypedArray()
     }
 
+    /** Arguments that wrap the pieces of a stream (MPEG-TS) into an MP4 without re-encoding. */
+    internal fun remuxArgs(input: File, out: File): Array<String> = arrayOf(
+        "-y", "-hide_banner", "-loglevel", "error",
+        "-i", input.absolutePath,
+        "-map", "0:v?", "-map", "0:a?",
+        "-c", "copy", "-bsf:a", "aac_adtstoasc",
+        "-movflags", "+faststart",
+        "-f", "mp4",
+        out.absolutePath,
+    )
+
     internal fun seconds(ms: Long): String = String.format(java.util.Locale.US, "%d.%03d", ms / 1000, ms % 1000)
 
     suspend fun trim(input: File, out: File, startMs: Long, endMs: Long) {
         out.delete()
         run(trimArgs(input, out, startMs, endMs), out)
+    }
+
+    /** Copies [input] (a downloaded stream) into an MP4 at [out]; throws [MergeException] when ffmpeg cannot. */
+    suspend fun remuxToMp4(input: File, out: File) {
+        out.delete()
+        run(remuxArgs(input, out), out)
     }
 
     suspend fun join(video: File, audio: File, out: File, container: Container) {

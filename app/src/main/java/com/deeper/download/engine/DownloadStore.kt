@@ -118,10 +118,16 @@ class DownloadStore(private val file: File) {
         i.resumable?.let { o.put("resumable", it) }
         i.referer?.let { o.put("referer", it) }
         i.audioUrl?.let { o.put("audioUrl", it) }
-        if (i.headers.isNotEmpty()) o.put("headers", JSONObject().also { h -> i.headers.forEach { (k, v) -> h.put(k, v) } })
+        // Cookie and Authorization are secrets: they are never written to disk (kept in memory only).
+        val savedHeaders = i.headers.filterKeys { !it.equals("Cookie", true) && !it.equals("Authorization", true) && !it.equals("Proxy-Authorization", true) }
+        if (savedHeaders.isNotEmpty()) o.put("headers", JSONObject().also { h -> savedHeaders.forEach { (k, v) -> h.put(k, v) } })
         i.targetRef?.let { o.put("targetRef", it) }
         i.savedUri?.let { o.put("savedUri", it) }
         i.savedPath?.let { o.put("savedPath", it) }
+        i.audioFileName?.let { o.put("audioFileName", it) }
+        i.mergeContainer?.let { o.put("mergeContainer", it) }
+        i.sourceKey?.let { o.put("sourceKey", it) }
+        i.sourcePage?.let { o.put("sourcePage", it) }
         val events = JSONArray()
         i.events.forEach { e ->
             val eo = JSONObject().put("t", e.time).put("c", e.code)
@@ -167,6 +173,10 @@ class DownloadStore(private val file: File) {
             savedUri = o.optString("savedUri").takeIf { it.isNotEmpty() },
             savedPath = o.optString("savedPath").takeIf { it.isNotEmpty() },
             events = events,
+            audioFileName = o.optString("audioFileName").takeIf { it.isNotEmpty() },
+            mergeContainer = o.optString("mergeContainer").takeIf { it.isNotEmpty() },
+            sourceKey = o.optString("sourceKey").takeIf { it.isNotEmpty() },
+            sourcePage = o.optString("sourcePage").takeIf { it.isNotEmpty() },
         )
     }
 }

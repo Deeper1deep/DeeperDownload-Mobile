@@ -126,6 +126,8 @@ fun errorText(code: String?, wifiOnlyBlocked: Boolean = false): String {
         com.deeper.download.core.FailureMessage.TLS_ERROR -> stringResource(R.string.error_tls)
         com.deeper.download.core.FailureMessage.DNS_ERROR -> stringResource(R.string.error_dns)
         com.deeper.download.core.FailureMessage.TIMEOUT_ERROR -> stringResource(R.string.error_timeout)
+        com.deeper.download.core.FailureMessage.MERGE_FAILED -> stringResource(R.string.error_merge_failed)
+        com.deeper.download.core.FailureMessage.QUALITY_GONE -> stringResource(R.string.error_quality_gone)
         com.deeper.download.core.FailureMessage.UNKNOWN -> stringResource(R.string.error_unknown)
     }
     return if (info.thirdPartyCookiesBlocked) {

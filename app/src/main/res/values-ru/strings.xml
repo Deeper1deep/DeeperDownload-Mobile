@@ -540,6 +540,8 @@
     <string name="error_sign_in_required">Для этого файла нужен вход — войдите в браузере и повторите попытку</string>
     <string name="error_third_party_cookies_hint">Возможная причина — блокировка сторонних файлов cookie: отключите её в настройках и повторите попытку</string>
     <string name="error_timeout">Время ожидания подключения к серверу истекло. Повторите попытку.</string>
+    <string name="error_merge_failed">Не удалось объединить видео и звук в один файл. Попробуйте ещё раз.</string>
+    <string name="error_quality_gone">Это качество больше недоступно. Обновите список доступных форматов и попробуйте снова.</string>
     <string name="error_tls">Не удалось установить защищённое подключение к серверу. Проверьте дату, время и сеть, затем повторите попытку.</string>
     <string name="filename_corrected">Будет сохранено как: %1$s</string>
     <string name="media_dash_unsupported">Это поток DASH, скачивание которого пока не поддерживается.</string>
@@ -574,4 +576,63 @@
     <string name="add_save_to">Save to (tap to change)</string>
     <string name="add_later">Later</string>
     <string name="add_audio_only">Audio only</string>
+    <string name="bx_cert_error">Проблема с сертификатом</string>
+    <string name="bx_secure_body">Соединение с сайтом зашифровано. Это не значит, что самому сайту можно доверять.</string>
+    <string name="bx_insecure_body">Соединение не зашифровано. Не вводите пароли и платёжные данные.</string>
+    <string name="bx_cert_body">Сертификат сайта недействителен, страница не загружена.</string>
+    <string name="bx_reading_list">Список чтения</string>
+    <string name="bx_add_reading">В список чтения</string>
+    <string name="bx_reading_added">Добавлено в список чтения</string>
+    <string name="bx_reading_empty">Нет сохранённых страниц. Сохраняются только ссылки, нужен интернет.</string>
+    <string name="bx_mark_read">Отметить прочитанным</string>
+    <string name="bx_mark_unread">Отметить непрочитанным</string>
+    <string name="bx_add_bookmark">Добавить закладку</string>
+    <string name="bx_add_home_screen">Добавить на главный экран</string>
+    <string name="bx_pin_unsupported">Ваш лаунчер не поддерживает ярлыки</string>
+    <string name="bx_private_no_pin">Приватные страницы нельзя добавить на главный экран</string>
+    <string name="bx_ad_blocker">Блокировщик рекламы</string>
+    <string name="bx_exit">Выход</string>
+    <string name="bx_exit_body">Приватные вкладки закроются, их данные удалятся. Текущие загрузки продолжатся.</string>
+    <string name="bx_continue">Продолжить просмотр</string>
+    <string name="bx_see_all">Показать все</string>
+    <string name="bx_add_shortcut">Добавить</string>
+    <string name="bx_edit_shortcut">Изменить ярлык</string>
+    <string name="bx_edit">Изменить</string>
+    <string name="bx_save">Сохранить</string>
+    <string name="bx_name">Название</string>
+    <string name="bx_address">Адрес</string>
+    <string name="bx_invalid_address">Введите правильный адрес</string>
+    <string name="bx_blocked_total">Заблокировано всего: %1$d</string>
+    <string name="bx_private_saved">Приватные страницы не попадают в историю; куки и данные удаляются после закрытия всех приватных вкладок.</string>
+    <string name="bx_private_limits">Загруженные файлы остаются; сайты, провайдер и сеть всё ещё могут видеть ваши действия.</string>
+    <string name="media_more_formats">Другие форматы (%1$d)</string>
+    <string name="media_advanced_sources">Дополнительные источники</string>
+    <string name="media_no_reencoding">Без перекодирования</string>
+    <string name="media_recommended">Рекомендуем</string>
+    <string name="update_available">Доступно обновление</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">Требуется обновление</string>
+    <string name="update_forced_body">Чтобы продолжить пользоваться приложением, установите эту версию.</string>
+    <string name="update_whats_new">Что нового</string>
+    <string name="update_button">Обновить</string>
+    <string name="update_check_now">Проверить обновления</string>
+    <string name="update_checking">Проверка…</string>
+    <string name="update_up_to_date">Установлена последняя версия</string>
+    <string name="update_check_failed">Не удалось проверить обновления</string>
+    <string name="update_confirm_title">Скачать обновление?</string>
+    <string name="update_confirm_body" formatted="true">Версия %1$s (%2$s) будет скачана, а затем установлена.</string>
+    <string name="update_mobile_data_warning" formatted="true">Вы используете мобильный интернет: загрузка израсходует %1$s трафика.</string>
+    <string name="update_confirm_action">Скачать</string>
+    <string name="update_downloading">Скачивание обновления…</string>
+    <string name="update_download_failed">Не удалось скачать обновление. Попробуйте ещё раз.</string>
+    <string name="update_verify_failed">Файл обновления не прошёл проверку и был удалён.</string>
+    <string name="update_retry">Повторить</string>
+    <string name="update_install">Установить</string>
+    <string name="update_install_blocked_title">Нужно разрешение на установку</string>
+    <string name="update_install_blocked_body">Чтобы установить обновление, разрешите «Установку неизвестных приложений» для этого приложения в настройках.</string>
+    <string name="update_open_settings">Открыть настройки</string>
+    <string name="update_install_denied">Разрешение на установку не выдано. Повторите попытку или откройте настройки.</string>
+    <string name="update_dismiss">Позже</string>
+    <string name="update_current_version" formatted="true">Текущая версия: %1$s</string>
+    <string name="event_remux_failed">Не удалось преобразовать в MP4, сохранён файл .ts</string>
 </resources>

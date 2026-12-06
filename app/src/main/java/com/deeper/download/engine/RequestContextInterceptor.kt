@@ -153,12 +153,15 @@ class RequestContextInterceptor(
                 if (!cookie.isNullOrBlank()) builder.header("Cookie", cookie)
             }
             if (tag != null && tag.extraHeaders.isNotEmpty()) {
-                val sameSite = tag.extraHeaderHosts.any { sameSite(it, hopUrl.host) }
+                // No known hosts (the sheet's own playlist fetch): nothing to restrict against, send them.
+                val sameSite = tag.extraHeaderHosts.isEmpty() || tag.extraHeaderHosts.any { sameSite(it, hopUrl.host) }
                 for ((name, value) in tag.extraHeaders) {
                     if (name.isBlank() || value.isBlank() || name.equals("Host", true) || name.equals("Accept-Encoding", true)) continue
                     if (name.equals("Cookie", true)) {
-                        if (hopUrl.isHttps && sameSite) builder.header("Cookie", mergeCookieHeaders(withUserAgent.header("Cookie"), value) ?: value)
-                    } else {
+                        if (hopUrl.isHttps && tag.extraHeaderHosts.any { sameSite(it, hopUrl.host) }) builder.header("Cookie", mergeCookieHeaders(withUserAgent.header("Cookie"), value) ?: value)
+                    } else if (sameSite || name.equals("Referer", true) || name.equals("Origin", true) || name.equals("User-Agent", true)) {
+                        // Referer, Origin and User-Agent only say which page asked, so they always go (streams
+                        // keep their segments on other hosts); any other extra header stays on its own site.
                         builder.header(name, value)
                     }
                 }
@@ -168,7 +171,13 @@ class RequestContextInterceptor(
 
         /** True when both hosts belong to the same site (same last two labels). */
         internal fun sameSite(a: String, b: String): Boolean {
-            fun key(h: String) = h.lowercase().split('.').takeLast(2).joinToString(".")
+            // Handles two-part endings such as co.uk, com.eg, org.au (no full public-suffix list).
+            val second = setOf("co", "com", "org", "net", "gov", "edu", "ac", "or", "ne", "go")
+            fun key(h: String): String {
+                val parts = h.lowercase().trimEnd('.').split('.')
+                val take = if (parts.size >= 3 && parts.last().length == 2 && parts[parts.size - 2] in second) 3 else 2
+                return parts.takeLast(take).joinToString(".")
+            }
             return key(a) == key(b)
         }
 

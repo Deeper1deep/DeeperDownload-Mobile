@@ -1,6 +1,8 @@
 package com.deeper.download.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -68,6 +71,9 @@ private enum class Tab(val label: Int, val icon: ImageVector) {
 fun AppRoot(
     incomingLink: String?,
     onIncomingConsumed: () -> Unit,
+    /** A web page to show in the browser (from a home-screen shortcut). */
+    incomingPage: String?,
+    onPageConsumed: () -> Unit,
     /** Called when a download was started. Returns true when files will go to the app folder because storage access was refused. */
     onDownloadStarted: () -> Boolean,
 ) {
@@ -105,6 +111,9 @@ fun AppRoot(
     var prefill by rememberSaveable { mutableStateOf("") }
     var browserFullscreen by remember { mutableStateOf(false) }
     val browserVm: BrowserViewModel = viewModel()
+    val updateVm: AppUpdateViewModel = viewModel()
+    val updateState by updateVm.state.collectAsStateWithLifecycle()
+    val updateLinkState by updateVm.linkState.collectAsStateWithLifecycle()
     val view = LocalView.current
     val downloadsList = rememberLazyListState()
     val selection by vm.selection.collectAsStateWithLifecycle()
@@ -132,6 +141,13 @@ fun AppRoot(
         }
     }
 
+    // Update check: once per app start, throttled to once per 12 hours
+    // inside the view model. Never downloads anything on its own; it
+    // only learns whether a newer version exists.
+    LaunchedEffect(Unit) {
+        updateVm.check(manual = false)
+    }
+
     LaunchedEffect(incomingLink) {
         if (incomingLink != null) {
             prefill = incomingLink
@@ -146,6 +162,19 @@ fun AppRoot(
     // clipboard holds a link that was never offered before, offer it once (the offered link is
     // remembered in a small preferences file, so the same link never gets offered twice).
     // Android only lets the foreground app read the clipboard, so "resume" is the earliest moment.
+    LaunchedEffect(incomingPage) {
+        if (incomingPage != null) {
+            browserVm.openInNewTab(incomingPage)
+            tab = Tab.Browser.ordinal
+            detailsId = null
+            showFiles = false
+            onPageConsumed()
+        }
+    }
+
+    // Clipboard offer: once per app open, if the clipboard holds a link that
+    // was never offered before, offer it once (the offered link is remembered
+    // in a small preferences file, so the same link never gets offered twice).
     var clipboardOffer by remember { mutableStateOf<String?>(null) }
     val clipboardLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(clipboardLifecycleOwner) {
@@ -243,26 +272,52 @@ fun AppRoot(
                         }
                     },
                     onFullscreen = { browserFullscreen = it },
+                    onOpenDownloads = { tab = Tab.Downloads.ordinal },
+                    onOpenSettings = { tab = Tab.Settings.ordinal },
+                    onExit = {
+                        // Private data goes first. Running downloads keep their foreground service.
+                        browserVm.closePrivateTabs()
+                        (view.context as? android.app.Activity)?.finishAndRemoveTask()
+                    },
                 )
                 Tab.Torrent -> TorrentListScreen(torrentVm)
                 Tab.Settings -> SettingsScreen()
             }
             if (tab == Tab.Downloads.ordinal) {
-                clipboardOffer?.let { link ->
-                    ClipboardOfferBanner(
-                        link = link,
-                        onDownload = {
-                            clipboardOffer = null
-                            prefill = link
-                            showAdd = true
-                        },
-                        onDismiss = { clipboardOffer = null },
-                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(12.dp),
-                    )
+                Column(
+                    Modifier.align(Alignment.TopCenter).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    clipboardOffer?.let { link ->
+                        ClipboardOfferBanner(
+                            link = link,
+                            onDownload = {
+                                clipboardOffer = null
+                                prefill = link
+                                showAdd = true
+                            },
+                            onDismiss = { clipboardOffer = null },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (updateState.bannerVisible) {
+                        val updateManifest = updateState.manifest
+                        if (updateManifest != null) {
+                            UpdateBanner(
+                                manifest = updateManifest,
+                                onUpdate = { updateVm.onUpdateTapped() },
+                                onDismiss = { updateVm.dismissBanner() },
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+
+    // Update dialogs (confirmation, download progress, forced update,
+    // unknown-sources): rendered once here, for every tab.
+    UpdateDialogs(vm = updateVm, state = updateState, linkState = updateLinkState)
 
     if (showNotifExplain) {
         AlertDialog(

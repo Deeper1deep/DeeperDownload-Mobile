@@ -89,6 +89,8 @@
     <string name="error_tls">Could not connect securely to the server. Check the date, time and network, then try again.</string>
     <string name="error_dns">Could not reach the server address. Check your connection, then try again.</string>
     <string name="error_timeout">The connection to the server timed out. Try again.</string>
+    <string name="error_merge_failed">The video and audio could not be combined into one file. Try again.</string>
+    <string name="error_quality_gone">This quality is no longer available. Refresh the available formats and try again.</string>
     <string name="error_network">The connection dropped. Check your network and retry.</string>
     <string name="error_storage">Not enough space or the file couldn’t be written. Free some space and retry.</string>
     <string name="error_unknown">Something unexpected stopped this download.</string>
@@ -574,4 +576,63 @@
     <string name="add_save_to">Save to (tap to change)</string>
     <string name="add_later">Later</string>
     <string name="add_audio_only">Audio only</string>
+    <string name="bx_cert_error">Certificate problem</string>
+    <string name="bx_secure_body">The connection to this site is encrypted. That does not mean the site itself is trustworthy.</string>
+    <string name="bx_insecure_body">The connection is not encrypted. Others may see what you send, so do not enter passwords or payment details.</string>
+    <string name="bx_cert_body">The site’s certificate is not valid, so the page was not loaded.</string>
+    <string name="bx_reading_list">Reading list</string>
+    <string name="bx_add_reading">Add to reading list</string>
+    <string name="bx_reading_added">Added to the reading list</string>
+    <string name="bx_reading_empty">No saved pages. Only links are kept; opening them needs a connection.</string>
+    <string name="bx_mark_read">Mark as read</string>
+    <string name="bx_mark_unread">Mark as unread</string>
+    <string name="bx_add_bookmark">Add bookmark</string>
+    <string name="bx_add_home_screen">Add to Home screen</string>
+    <string name="bx_pin_unsupported">Your launcher cannot add shortcuts</string>
+    <string name="bx_private_no_pin">Private pages cannot be added to the Home screen</string>
+    <string name="bx_ad_blocker">Ad blocker</string>
+    <string name="bx_exit">Exit</string>
+    <string name="bx_exit_body">Private tabs will be closed and their data deleted. Running downloads continue in the notification.</string>
+    <string name="bx_continue">Continue browsing</string>
+    <string name="bx_see_all">See all</string>
+    <string name="bx_add_shortcut">Add</string>
+    <string name="bx_edit_shortcut">Edit shortcut</string>
+    <string name="bx_edit">Edit</string>
+    <string name="bx_save">Save</string>
+    <string name="bx_name">Name</string>
+    <string name="bx_address">Address</string>
+    <string name="bx_invalid_address">Enter a valid web address</string>
+    <string name="bx_blocked_total">Blocked so far: %1$d</string>
+    <string name="bx_private_saved">Pages in private tabs are not kept in history, and their cookies and data are deleted when all private tabs are closed.</string>
+    <string name="bx_private_limits">Downloaded files stay on the device, and websites, your internet provider and your network may still see your activity.</string>
+    <string name="media_more_formats">More formats (%1$d)</string>
+    <string name="media_advanced_sources">Advanced sources</string>
+    <string name="media_no_reencoding">No re-encoding</string>
+    <string name="media_recommended">Recommended</string>
+    <string name="update_available">Update available</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">Update required</string>
+    <string name="update_forced_body">You must install this version to keep using the app.</string>
+    <string name="update_whats_new">What’s new</string>
+    <string name="update_button">Update</string>
+    <string name="update_check_now">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">You’re up to date</string>
+    <string name="update_check_failed">Couldn’t check for updates</string>
+    <string name="update_confirm_title">Download the update?</string>
+    <string name="update_confirm_body" formatted="true">Version %1$s (%2$s) will be downloaded, then installed.</string>
+    <string name="update_mobile_data_warning" formatted="true">You’re on mobile data — this download will use %1$s of your allowance.</string>
+    <string name="update_confirm_action">Download</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_download_failed">The update couldn’t be downloaded. Try again.</string>
+    <string name="update_verify_failed">The update file couldn’t be verified, so it was deleted.</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_install">Install</string>
+    <string name="update_install_blocked_title">Install permission needed</string>
+    <string name="update_install_blocked_body">To install the update, allow “Install unknown apps” for this app in Settings.</string>
+    <string name="update_open_settings">Open Settings</string>
+    <string name="update_install_denied">Install permission wasn’t granted. You can retry or open Settings.</string>
+    <string name="update_dismiss">Later</string>
+    <string name="update_current_version" formatted="true">Current version: %1$s</string>
+    <string name="event_remux_failed">Could not convert to MP4, kept the original .ts file</string>
 </resources>

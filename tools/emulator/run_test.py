@@ -102,13 +102,37 @@ def save_failure(name):
             f.write(adb("logcat", "-d", check=False))
         with open(os.path.join(OUT, tag + "_state.txt"), "w") as f:
             f.write(shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'; pm list packages | grep -i deeper; pidof " + PKG, check=False))
+        # also print it: the job log is readable even where the uploaded artifact is not
+        print("--- state:", shell("dumpsys window | grep -E 'mCurrentFocus'; pidof " + PKG, check=False).strip())
+        print("--- crash buffer:", shell("logcat -d -b crash | tail -n 60", check=False))
+        print("--- app lines:")
+        for l in app_log_now(80):
+            print("   ", l)
     except Exception as e:
         print("logcat failed:", e)
+
+def killed_by_system():
+    """True when Android killed the app because a Google Play services provider it uses (fonts)
+    died under it. That is the emulator image updating itself, not an app crash."""
+    try:
+        log = adb("logcat", "-d", check=False).decode(errors="ignore")
+    except subprocess.TimeoutExpired:
+        return False  # adb itself is stuck; report the step's own error
+    return any("Killing" in l and PKG in l and "depends on provider com.google.android.gms" in l for l in log.splitlines())
 
 def step(name, fn):
     t = time.time()
     try:
-        fn()
+        try:
+            fn()
+        except Exception:
+            if not killed_by_system() or shell(f"pidof {PKG}", check=False).strip():
+                raise
+            print("RETRY", name, "- the system killed the app (Play services restarted); relaunching once")
+            shell("logcat -c", check=False)
+            shell(f"am start -W -n {PKG}/{ACTIVITY} --ez deeper.skip_home true")
+            time.sleep(5)
+            fn()
         results.append((name, True, f"{time.time()-t:.0f}s"))
         print("PASS", name)
     except Exception as e:
@@ -177,6 +201,19 @@ def launch():
         time.sleep(1)
     else:
         raise AssertionError("app is not in front 30s after am start; focus: " + focus.strip()[:200])
+    # A fresh install opens on the first-run intro. Walk it with the bottom button:
+    # "Skip" is drawn under the status bar on this device, so taps there never arrive.
+    end = time.time() + 90
+    while time.time() < end:
+        root = dump()
+        button = find_all(root, "Get started", exact=True) or find_all(root, "Next", exact=True)
+        if button:
+            tap(button[0])
+            time.sleep(2)
+            continue
+        if find_all(root, "Browser"):
+            break
+        time.sleep(1.5)
     wait_for("Downloads", 40)
     time.sleep(2)
     shot("01_downloads")
@@ -242,7 +279,7 @@ def media_sheet():
     time.sleep(1)
     shot("07_media_sheet")
     root = dump()
-    assert find_all(root, "clip.mp4"), "clip.mp4 is not listed"
+    assert find_all(root, "Deeper test page"), "the video is not listed; screen: %s" % [n["text"] for n in nodes(root) if n["text"]]
     assert find_all(root, "HLS stream"), "HLS stream is not listed"
     assert find_all(root, "Choose quality"), "quality choice is not shown"
     assert find_all(root, "480p") and find_all(root, "240p"), "HLS qualities are not shown"
@@ -270,7 +307,7 @@ def download_hls():
 def downloads_list():
 
     tap(wait_for("Downloads", 20, exact=True)[-1])
-    wait_for("clip", 20)
+    wait_for("Deeper test page", 20)
     time.sleep(1)
     shot("10_downloads_list")
 
@@ -290,6 +327,49 @@ step("mp4 download lands in Download/Deeper with right size", download_mp4)
 step("HLS download lands in Download/Deeper with right size", download_hls)
 step("downloads list shows the files", downloads_list)
 step("protection sheet opens", protection)
+
+def close_sheets():
+    for _ in range(3):
+        if find_all(dump(), "Filter lists") or find_all(dump(), "Media on this page"):
+            shell("input keyevent 4")
+            time.sleep(1.5)
+
+def menu_item(label):
+    tap(wait_for("More options", 20, exact=True)[-1])
+    time.sleep(1.5)
+    found = find_all(dump(), label, exact=True)
+    if not found:
+        shell("input swipe 500 1800 500 600 300")
+        time.sleep(1)
+        found = wait_for(label, 10, exact=True)
+    return found[0]
+
+def redesign_screens():
+    close_sheets()
+    tap(wait_for("Browser", 20, exact=True)[-1])
+    time.sleep(1)
+    close_sheets()
+    tap(wait_for("More options", 20, exact=True)[-1])
+    time.sleep(1.5)
+    shot("12_menu")
+    shell("input keyevent 4")
+    tap(wait_for("Home", 20, exact=True)[0])
+    wait_for("Continue browsing", 20)
+    shot("13_home")
+    tap(wait_for("Tabs", 20, exact=True)[0])
+    wait_for("New tab", 20)
+    time.sleep(1)
+    shot("14_tabs")
+    shell("input keyevent 4")
+    tap(menu_item("History"))
+    wait_for("Reading list", 20)
+    shot("15_history")
+    shell("input keyevent 4")
+    tap(menu_item("New incognito tab"))
+    time.sleep(2)
+    shot("16_private")
+
+step("redesigned screens open", redesign_screens)
 
 with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
     log_raw = adb("logcat", "-d", check=False)

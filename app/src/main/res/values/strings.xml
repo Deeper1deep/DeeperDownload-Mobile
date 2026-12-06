@@ -97,6 +97,8 @@
     <string name="error_tls">تعذّر الاتصال الآمن بالخادم. تحقّق من التاريخ والوقت والشبكة ثم أعد المحاولة.</string>
     <string name="error_dns">تعذّر الوصول إلى عنوان الخادم. تحقّق من الاتصال ثم أعد المحاولة.</string>
     <string name="error_timeout">انتهت مهلة الاتصال بالخادم. أعد المحاولة.</string>
+    <string name="error_merge_failed">تعذّر دمج الفيديو والصوت في ملف واحد. أعد المحاولة.</string>
+    <string name="error_quality_gone">هذه الجودة لم تعد متوفرة. حدّث قائمة الصيغ المتاحة ثم أعد المحاولة.</string>
     <string name="add_title">إضافة تنزيل</string>
     <string name="add_url_label">رابط الملف أو الصفحة</string>
     <string name="add_paste">لصق</string>
@@ -575,4 +577,63 @@
     <string name="add_save_to">مكان الحفظ (اضغط للتغيير)</string>
     <string name="add_later">لاحقًا</string>
     <string name="add_audio_only">صوت فقط</string>
+    <string name="bx_cert_error">مشكلة في شهادة الموقع</string>
+    <string name="bx_secure_body">الاتصال بهذا الموقع مشفّر. هذا لا يعني أن الموقع نفسه موثوق.</string>
+    <string name="bx_insecure_body">الاتصال غير مشفّر. قد يرى غيرك ما ترسله، فلا تُدخل كلمات مرور أو بيانات دفع.</string>
+    <string name="bx_cert_body">شهادة الموقع غير صالحة، لذلك أوقف التطبيق تحميل الصفحة.</string>
+    <string name="bx_reading_list">قائمة القراءة</string>
+    <string name="bx_add_reading">إضافة إلى قائمة القراءة</string>
+    <string name="bx_reading_added">أُضيفت إلى قائمة القراءة</string>
+    <string name="bx_reading_empty">لا توجد صفحات محفوظة. تُحفظ الروابط فقط، وتحتاج إلى الإنترنت لفتحها.</string>
+    <string name="bx_mark_read">تحديد كمقروءة</string>
+    <string name="bx_mark_unread">تحديد كغير مقروءة</string>
+    <string name="bx_add_bookmark">إضافة إشارة مرجعية</string>
+    <string name="bx_add_home_screen">إضافة للشاشة الرئيسية</string>
+    <string name="bx_pin_unsupported">شاشتك الرئيسية لا تدعم إضافة الاختصارات</string>
+    <string name="bx_private_no_pin">لا يمكن إضافة صفحة من التصفح الخفي إلى الشاشة الرئيسية</string>
+    <string name="bx_ad_blocker">حاجب الإعلانات</string>
+    <string name="bx_exit">خروج</string>
+    <string name="bx_exit_body">ستُغلق التبويبات الخاصة وتُحذف بياناتها. التنزيلات الجارية تستمر في الإشعارات.</string>
+    <string name="bx_continue">أكمل التصفح</string>
+    <string name="bx_see_all">عرض الكل</string>
+    <string name="bx_add_shortcut">إضافة</string>
+    <string name="bx_edit_shortcut">تعديل الاختصار</string>
+    <string name="bx_edit">تعديل</string>
+    <string name="bx_save">حفظ</string>
+    <string name="bx_name">الاسم</string>
+    <string name="bx_address">العنوان</string>
+    <string name="bx_invalid_address">اكتب عنوان موقع صحيحًا</string>
+    <string name="bx_blocked_total">تم حجبه حتى الآن: %1$d</string>
+    <string name="bx_private_saved">لا تُحفظ صفحات التبويبات الخاصة في السجل، وتُحذف كوكيزها وبياناتها عند إغلاقها كلها.</string>
+    <string name="bx_private_limits">الملفات التي تنزّلها تبقى على الجهاز، وقد تظل المواقع ومزوّد الإنترنت وشبكتك قادرة على رؤية نشاطك.</string>
+    <string name="media_more_formats">صيغ أخرى (%1$d)</string>
+    <string name="media_advanced_sources">مصادر متقدمة</string>
+    <string name="media_no_reencoding">بدون إعادة ترميز</string>
+    <string name="media_recommended">موصى به</string>
+    <string name="update_available">تحديث متاح</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">التحديث مطلوب</string>
+    <string name="update_forced_body">يجب تثبيت هذا الإصدار لمتابعة استخدام التطبيق.</string>
+    <string name="update_whats_new">ما الجديد</string>
+    <string name="update_button">تحديث</string>
+    <string name="update_check_now">التحقق من وجود تحديثات</string>
+    <string name="update_checking">جارٍ التحقق…</string>
+    <string name="update_up_to_date">أنت تستخدم أحدث إصدار</string>
+    <string name="update_check_failed">تعذّر التحقق من التحديثات</string>
+    <string name="update_confirm_title">تنزيل التحديث؟</string>
+    <string name="update_confirm_body" formatted="true">سيتم تنزيل الإصدار %1$s (%2$s) ثم تثبيته.</string>
+    <string name="update_mobile_data_warning" formatted="true">أنت تستخدم بيانات الجوال، وسيستهلك التنزيل %1$s من باقتك.</string>
+    <string name="update_confirm_action">تنزيل</string>
+    <string name="update_downloading">جارٍ تنزيل التحديث…</string>
+    <string name="update_download_failed">تعذّر تنزيل التحديث. أعد المحاولة.</string>
+    <string name="update_verify_failed">تعذّر التحقق من ملف التحديث، وحُذف الملف.</string>
+    <string name="update_retry">إعادة المحاولة</string>
+    <string name="update_install">تثبيت</string>
+    <string name="update_install_blocked_title">يلزم إذن التثبيت</string>
+    <string name="update_install_blocked_body">للسماح بتثبيت التحديث، فعّل «تثبيت التطبيقات غير المعروفة» لهذا التطبيق في الإعدادات.</string>
+    <string name="update_open_settings">فتح الإعدادات</string>
+    <string name="update_install_denied">لم يُمنح إذن التثبيت. يمكنك إعادة المحاولة أو فتح الإعدادات.</string>
+    <string name="update_dismiss">لاحقًا</string>
+    <string name="update_current_version" formatted="true">الإصدار الحالي: %1$s</string>
+    <string name="event_remux_failed">تعذر تحويل الفيديو إلى MP4، تم الاحتفاظ بملف TS</string>
 </resources>

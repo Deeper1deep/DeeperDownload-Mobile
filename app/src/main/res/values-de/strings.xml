@@ -540,6 +540,8 @@
     <string name="error_sign_in_required">Für diese Datei ist eine Anmeldung nötig – melde dich im Browser an und versuche es erneut</string>
     <string name="error_third_party_cookies_hint">Das Blockieren von Drittanbieter-Cookies könnte die Ursache sein – deaktiviere es in den Einstellungen und versuche es erneut</string>
     <string name="error_timeout">Zeitüberschreitung bei der Verbindung zum Server. Versuche es erneut.</string>
+    <string name="error_merge_failed">Video und Audio konnten nicht zusammengeführt werden. Bitte erneut versuchen.</string>
+    <string name="error_quality_gone">Diese Qualität ist nicht mehr verfügbar. Aktualisiere die verfügbaren Formate und versuche es erneut.</string>
     <string name="error_tls">Keine sichere Verbindung zum Server möglich. Prüfe Datum, Uhrzeit und Netzwerk und versuche es erneut.</string>
     <string name="filename_corrected">Wird gespeichert als: %1$s</string>
     <string name="media_dash_unsupported">Dies ist ein DASH-Stream, dessen Download noch nicht unterstützt wird.</string>
@@ -574,4 +576,63 @@
     <string name="add_save_to">Save to (tap to change)</string>
     <string name="add_later">Later</string>
     <string name="add_audio_only">Audio only</string>
+    <string name="bx_cert_error">Zertifikatproblem</string>
+    <string name="bx_secure_body">Die Verbindung zu dieser Website ist verschlüsselt. Das bedeutet nicht, dass die Website selbst vertrauenswürdig ist.</string>
+    <string name="bx_insecure_body">Die Verbindung ist nicht verschlüsselt. Gib keine Passwörter oder Zahlungsdaten ein.</string>
+    <string name="bx_cert_body">Das Zertifikat der Website ist ungültig, die Seite wurde nicht geladen.</string>
+    <string name="bx_reading_list">Leseliste</string>
+    <string name="bx_add_reading">Zur Leseliste hinzufügen</string>
+    <string name="bx_reading_added">Zur Leseliste hinzugefügt</string>
+    <string name="bx_reading_empty">Keine gespeicherten Seiten. Nur Links werden gespeichert; zum Öffnen ist Internet nötig.</string>
+    <string name="bx_mark_read">Als gelesen markieren</string>
+    <string name="bx_mark_unread">Als ungelesen markieren</string>
+    <string name="bx_add_bookmark">Lesezeichen hinzufügen</string>
+    <string name="bx_add_home_screen">Zum Startbildschirm hinzufügen</string>
+    <string name="bx_pin_unsupported">Dein Launcher unterstützt keine Verknüpfungen</string>
+    <string name="bx_private_no_pin">Private Seiten können nicht zum Startbildschirm hinzugefügt werden</string>
+    <string name="bx_ad_blocker">Werbeblocker</string>
+    <string name="bx_exit">Beenden</string>
+    <string name="bx_exit_body">Private Tabs werden geschlossen und ihre Daten gelöscht. Laufende Downloads werden fortgesetzt.</string>
+    <string name="bx_continue">Weitersurfen</string>
+    <string name="bx_see_all">Alle ansehen</string>
+    <string name="bx_add_shortcut">Hinzufügen</string>
+    <string name="bx_edit_shortcut">Verknüpfung bearbeiten</string>
+    <string name="bx_edit">Bearbeiten</string>
+    <string name="bx_save">Speichern</string>
+    <string name="bx_name">Name</string>
+    <string name="bx_address">Adresse</string>
+    <string name="bx_invalid_address">Gib eine gültige Adresse ein</string>
+    <string name="bx_blocked_total">Bisher blockiert: %1$d</string>
+    <string name="bx_private_saved">Seiten in privaten Tabs erscheinen nicht im Verlauf; Cookies und Daten werden gelöscht, wenn alle privaten Tabs geschlossen sind.</string>
+    <string name="bx_private_limits">Heruntergeladene Dateien bleiben erhalten; Websites, Anbieter und Netzwerk können deine Aktivität weiterhin sehen.</string>
+    <string name="media_more_formats">Weitere Formate (%1$d)</string>
+    <string name="media_advanced_sources">Erweiterte Quellen</string>
+    <string name="media_no_reencoding">Ohne Neukodierung</string>
+    <string name="media_recommended">Empfohlen</string>
+    <string name="update_available">Update verfügbar</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">Update erforderlich</string>
+    <string name="update_forced_body">Diese Version muss installiert werden, um die App weiter zu nutzen.</string>
+    <string name="update_whats_new">Neuerungen</string>
+    <string name="update_button">Aktualisieren</string>
+    <string name="update_check_now">Nach Updates suchen</string>
+    <string name="update_checking">Suche läuft…</string>
+    <string name="update_up_to_date">Du nutzt die neueste Version</string>
+    <string name="update_check_failed">Updateprüfung fehlgeschlagen</string>
+    <string name="update_confirm_title">Update herunterladen?</string>
+    <string name="update_confirm_body" formatted="true">Version %1$s (%2$s) wird heruntergeladen und dann installiert.</string>
+    <string name="update_mobile_data_warning" formatted="true">Du nutzt mobile Daten – dieser Download verbraucht %1$s deines Volumens.</string>
+    <string name="update_confirm_action">Herunterladen</string>
+    <string name="update_downloading">Update wird heruntergeladen…</string>
+    <string name="update_download_failed">Das Update konnte nicht heruntergeladen werden. Bitte erneut versuchen.</string>
+    <string name="update_verify_failed">Die Updatedatei konnte nicht geprüft werden und wurde gelöscht.</string>
+    <string name="update_retry">Erneut versuchen</string>
+    <string name="update_install">Installieren</string>
+    <string name="update_install_blocked_title">Installationsberechtigung nötig</string>
+    <string name="update_install_blocked_body">Aktiviere „Unbekannte Apps installieren“ für diese App in den Einstellungen, um das Update zu installieren.</string>
+    <string name="update_open_settings">Einstellungen öffnen</string>
+    <string name="update_install_denied">Die Installationsberechtigung wurde nicht erteilt. Du kannst es erneut versuchen oder die Einstellungen öffnen.</string>
+    <string name="update_dismiss">Später</string>
+    <string name="update_current_version" formatted="true">Aktuelle Version: %1$s</string>
+    <string name="event_remux_failed">Konvertierung in MP4 nicht möglich, .ts-Datei behalten</string>
 </resources>

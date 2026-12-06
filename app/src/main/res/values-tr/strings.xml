@@ -540,6 +540,8 @@
     <string name="error_sign_in_required">Bu dosya oturum açma gerektiriyor — tarayıcıda oturum açıp yeniden deneyin</string>
     <string name="error_third_party_cookies_hint">Üçüncü taraf çerezlerinin engellenmesi nedeni olabilir — Ayarlar’dan kapatıp yeniden deneyin</string>
     <string name="error_timeout">Sunucu bağlantısı zaman aşımına uğradı. Yeniden deneyin.</string>
+    <string name="error_merge_failed">Video ve ses tek dosyada birleştirilemedi. Yeniden deneyin.</string>
+    <string name="error_quality_gone">Bu kalite artık mevcut değil. Kullanılabilir biçimleri yenileyip yeniden deneyin.</string>
     <string name="error_tls">Sunucuya güvenli bağlantı kurulamadı. Tarihi, saati ve ağı kontrol edip yeniden deneyin.</string>
     <string name="filename_corrected">Şu adla kaydedilecek: %1$s</string>
     <string name="media_dash_unsupported">Bu bir DASH yayını ve indirilmesi henüz desteklenmiyor.</string>
@@ -574,4 +576,63 @@
     <string name="add_save_to">Save to (tap to change)</string>
     <string name="add_later">Later</string>
     <string name="add_audio_only">Audio only</string>
+    <string name="bx_cert_error">Sertifika sorunu</string>
+    <string name="bx_secure_body">Bu siteye bağlantı şifreli. Bu, sitenin güvenilir olduğu anlamına gelmez.</string>
+    <string name="bx_insecure_body">Bağlantı şifreli değil. Parola veya ödeme bilgisi girmeyin.</string>
+    <string name="bx_cert_body">Sitenin sertifikası geçersiz olduğu için sayfa yüklenmedi.</string>
+    <string name="bx_reading_list">Okuma listesi</string>
+    <string name="bx_add_reading">Okuma listesine ekle</string>
+    <string name="bx_reading_added">Okuma listesine eklendi</string>
+    <string name="bx_reading_empty">Kayıtlı sayfa yok. Yalnızca bağlantılar saklanır; açmak için internet gerekir.</string>
+    <string name="bx_mark_read">Okundu işaretle</string>
+    <string name="bx_mark_unread">Okunmadı işaretle</string>
+    <string name="bx_add_bookmark">Yer imi ekle</string>
+    <string name="bx_add_home_screen">Ana ekrana ekle</string>
+    <string name="bx_pin_unsupported">Başlatıcınız kısayol eklemeyi desteklemiyor</string>
+    <string name="bx_private_no_pin">Gizli sayfalar ana ekrana eklenemez</string>
+    <string name="bx_ad_blocker">Reklam engelleyici</string>
+    <string name="bx_exit">Çıkış</string>
+    <string name="bx_exit_body">Gizli sekmeler kapatılıp verileri silinecek. Süren indirmeler devam eder.</string>
+    <string name="bx_continue">Gezinmeye devam et</string>
+    <string name="bx_see_all">Tümünü gör</string>
+    <string name="bx_add_shortcut">Ekle</string>
+    <string name="bx_edit_shortcut">Kısayolu düzenle</string>
+    <string name="bx_edit">Düzenle</string>
+    <string name="bx_save">Kaydet</string>
+    <string name="bx_name">Ad</string>
+    <string name="bx_address">Adres</string>
+    <string name="bx_invalid_address">Geçerli bir adres girin</string>
+    <string name="bx_blocked_total">Şimdiye kadar engellenen: %1$d</string>
+    <string name="bx_private_saved">Gizli sekmelerdeki sayfalar geçmişe kaydedilmez; tüm gizli sekmeler kapanınca çerez ve veriler silinir.</string>
+    <string name="bx_private_limits">İndirilen dosyalar cihazda kalır; siteler, internet sağlayıcınız ve ağınız etkinliğinizi görebilir.</string>
+    <string name="media_more_formats">Diğer biçimler (%1$d)</string>
+    <string name="media_advanced_sources">Gelişmiş kaynaklar</string>
+    <string name="media_no_reencoding">Yeniden kodlama yok</string>
+    <string name="media_recommended">Önerilen</string>
+    <string name="update_available">Güncelleme mevcut</string>
+    <string name="update_version_size" formatted="true">%1$s · %2$s</string>
+    <string name="update_forced_title">Güncelleme gerekli</string>
+    <string name="update_forced_body">Uygulamayı kullanmaya devam etmek için bu sürümü yüklemeniz gerekiyor.</string>
+    <string name="update_whats_new">Yenilikler</string>
+    <string name="update_button">Güncelle</string>
+    <string name="update_check_now">Güncellemeleri denetle</string>
+    <string name="update_checking">Denetleniyor…</string>
+    <string name="update_up_to_date">En son sürümü kullanıyorsunuz</string>
+    <string name="update_check_failed">Güncellemeler denetlenemedi</string>
+    <string name="update_confirm_title">Güncelleme indirilsin mi?</string>
+    <string name="update_confirm_body" formatted="true">%1$s (%2$s) sürümü indirilecek ve ardından yüklenecek.</string>
+    <string name="update_mobile_data_warning" formatted="true">Mobil veri kullanıyorsunuz — bu indirme %1$s veri kullanacak.</string>
+    <string name="update_confirm_action">İndir</string>
+    <string name="update_downloading">Güncelleme indiriliyor…</string>
+    <string name="update_download_failed">Güncelleme indirilemedi. Tekrar deneyin.</string>
+    <string name="update_verify_failed">Güncelleme dosyası doğrulanamadı, bu yüzden silindi.</string>
+    <string name="update_retry">Tekrar dene</string>
+    <string name="update_install">Yükle</string>
+    <string name="update_install_blocked_title">Yükleme izni gerekli</string>
+    <string name="update_install_blocked_body">Güncellemeyi yüklemek için Ayarlar’da bu uygulama için “Bilinmeyen uygulamaları yükle” seçeneğine izin verin.</string>
+    <string name="update_open_settings">Ayarları aç</string>
+    <string name="update_install_denied">Yükleme izni verilmedi. Tekrar deneyebilir veya Ayarlar’ı açabilirsiniz.</string>
+    <string name="update_dismiss">Sonra</string>
+    <string name="update_current_version" formatted="true">Mevcut sürüm: %1$s</string>
+    <string name="event_remux_failed">MP4\'e dönüştürülemedi, .ts dosyası korundu</string>
 </resources>

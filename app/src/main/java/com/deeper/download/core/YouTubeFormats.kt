@@ -28,6 +28,17 @@ data class ExtractedYouTubeVideo(
     /** Streams delivered by any other non-progressive method. */
     val nonProgressiveVideoStreams: Int = 0,
     val nonProgressiveAudioStreams: Int = 0,
+    /**
+     * Picture-only streams from the extractor's separate video-only list
+     * (`StreamInfo.videoOnlyStreams`), when the extractor offered one.
+     * Empty for hand-built values and for extractions that folded
+     * picture-only streams into [videoStreams]. [YouTubeQualityList]
+     * pairs these with audio; [YouTubeFormats.presentation] validates
+     * them together with [videoStreams].
+     */
+    val videoOnlyStreams: List<YouTubeStreamOption> = emptyList(),
+    /** Raw count of [videoOnlyStreams] as returned by the extractor, before any filtering, for diagnostics. */
+    val rawVideoOnlyStreams: Int = 0,
 )
 
 /** One stream the extractor offered. [extension] has no dot (`mp4`, `m4a`, `opus`). */
@@ -39,12 +50,45 @@ data class YouTubeStreamOption(
     val height: Int,
     /** Bits per second; 0 when the extractor did not say. See [normalizeBitrateBps]: values below 1000 are the extractor's kilobits-per-second table values, already scaled to bits per second by the extractor mapping. */
     val bitrate: Int,
-    /** True when the stream carries picture but no sound (it needs a merge the app cannot do yet). */
+    /** True when the stream carries picture but no sound (the quality list pairs it with an audio stream; [YouTubeFormats.presentation] keeps it flagged). */
     val isVideoOnly: Boolean,
     /** Frames per second; 0 when unknown. Genuine only — never invented. */
     val fps: Int = 0,
-    /** Video codec as the extractor names it (`avc1.640028`, `vp9`, `av01...`); null when unknown or for sound. */
+    /**
+     * The extractor's codec string for this stream (`avc1…`, `vp09…`,
+     * `av01…`, `mp4a…`, `opus`, …) when the extractor exposed one, else
+     * null. Never invented from the container: a null codec means the
+     * pairing logic must fall back to the extension.
+     */
     val codec: String? = null,
+    /** BCP 47 language tag of an audio stream (`en`, `ar`, …) when the extractor exposed one, else null. Null on video streams. */
+    val audioLanguage: String? = null,
+    /**
+     * True only when the extractor positively reported this audio stream
+     * as dubbed ([AudioTrackType.DUBBED] in NewPipe v0.27.1, which also
+     * covers auto-dubbed tracks, `dubbed-auto`). False means "not known
+     * to be dubbed". Never fabricated: when the extractor reported no
+     * track type, both [isDubbed] and [isOriginal] stay false and the
+     * pairing logic ranks the stream between original and dubbed.
+     */
+    val isDubbed: Boolean = false,
+    /**
+     * True only when the extractor positively reported this audio stream
+     * as the original track ([AudioTrackType.ORIGINAL] in NewPipe
+     * v0.27.1). Descriptive and secondary tracks report neither flag.
+     * Added alongside the specified fields so original-language
+     * preference can be honoured without inventing it: without this
+     * flag, "original" would be indistinguishable from "unknown".
+     */
+    val isOriginal: Boolean = false,
+    /**
+     * The extractor's authoritative content length in bytes when it
+     * exposed one (NewPipe `ItagItem.contentLength`, known only for
+     * some streams), else -1. -1 means "unknown", never 0.
+     */
+    val contentLength: Long = -1,
+    /** True when the stream was delivered as HLS. Video-only HLS streams are skipped by the quality list (they cannot be paired). */
+    val isHls: Boolean = false,
 )
 
 /** One downloadable choice offered to the user, in the order it should be listed. */
@@ -59,12 +103,26 @@ data class YouTubeDownloadOption(
     val isAudioOnly: Boolean,
     /** -1 when unknown. */
     val estimatedBytes: Long,
-    /** `720p`, `128 kbps`, or empty when nothing is known. */
+    /** `720p`, `128 kbps`, or empty when nothing is known. Quality-list rows carry the fuller label (resolution, tier, container) built by [YouTubeQualityList]. */
     val label: String,
     /** Frames per second; 0 when unknown. */
     val fps: Int = 0,
     /** Video codec as the extractor names it; null when unknown or for sound. */
     val codec: String? = null,
+    /**
+     * The paired audio stream's URL, for a picture-only video paired with
+     * audio by [YouTubeQualityList]. Null for combined streams (the
+     * sound is in the file already) and for audio-only options.
+     */
+    val audioUrl: String? = null,
+    /** The merged output container (`mp4` or `webm`) for a paired option, else null. The saved file's extension follows this, never the video stream's own extension. */
+    val mergeContainer: String? = null,
+    /** The stable, URL-independent quality key (see [YouTubeQualityList.stableKeyFor]), set by the quality list; null for options built by [YouTubeFormats.presentation]. */
+    val sourceKey: String? = null,
+    /** True for a combined (picture + sound) stream downloaded directly, as opposed to a paired picture-only + audio option. */
+    val isCombined: Boolean = false,
+    /** The picture codec as the extractor reported it, normalised (`h264`, `vp9`, `av1`); null when it did not say. */
+    val videoCodec: String? = null,
 )
 
 /** Why one extractor stream was rejected before it could reach the sheet. Counted, never logged with its URL. */
@@ -131,7 +189,13 @@ object YouTubeFormats {
         }
 
         val validatedVideo = ArrayList<YouTubeStreamOption>()
-        for (raw in video.videoStreams) {
+        // Picture-only streams arrive in two places: folded into
+        // [ExtractedYouTubeVideo.videoStreams] (hand-built values, older
+        // mappings) and in the extractor's separate [videoOnlyStreams]
+        // list. Validate the union, once per URL, so diagnostics count
+        // what the extractor really offered.
+        val allVideo = (video.videoStreams + video.videoOnlyStreams).distinctBy { it.url }
+        for (raw in allVideo) {
             val reason = validateYouTubeOption(raw, isAudio = false)
             if (reason != null) {
                 reject(reason)
