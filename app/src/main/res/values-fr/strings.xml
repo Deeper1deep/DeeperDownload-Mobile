@@ -653,10 +653,10 @@
     <string name="player_error">Impossible de lire ce fichier</string>
     <string name="settings_tabs_background">Ouvrir les nouveaux onglets en arrière-plan</string>
     <string name="tabs_menu">Actions des onglets</string>
-    <string name="tabs_pin">Épingler l'onglet</string>
-    <string name="tabs_unpin">Désépingler l'onglet</string>
+    <string name="tabs_pin">Épingler l\'onglet</string>
+    <string name="tabs_unpin">Désépingler l\'onglet</string>
     <string name="tabs_pinned">Épinglé</string>
-    <string name="tabs_reorder">Réorganiser l'onglet</string>
+    <string name="tabs_reorder">Réorganiser l\'onglet</string>
     <string name="tabs_close_others">Fermer les autres onglets</string>
     <string name="tabs_close_right">Fermer les onglets à droite</string>
     <string name="tabs_close_all">Fermer tous les onglets</string>
