@@ -22,3 +22,7 @@
 -keep class com.arthenica.ffmpegkit.** { *; }
 -keep class com.arthenica.smartexception.** { *; }
 -dontwarn com.arthenica.**
+
+# TEST: keep the browser and ad-blocking classes whole.
+-keep class com.deeper.download.browser.** { *; }
+-keep class com.deeper.download.core.** { *; }
