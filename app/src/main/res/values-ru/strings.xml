@@ -625,4 +625,6 @@
     <string name="files_view_grid">Сетка</string>
     <string name="files_view_list">Список</string>
     <string name="files_no_results">Ничего не найдено</string>
+    <string name="add_quality_title">Качество</string>
+    <string name="media_already_downloaded">Уже в ваших загрузках</string>
 </resources>

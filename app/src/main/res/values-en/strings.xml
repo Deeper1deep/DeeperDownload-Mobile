@@ -625,4 +625,6 @@
     <string name="files_view_grid">Grid view</string>
     <string name="files_view_list">List view</string>
     <string name="files_no_results">No matching files</string>
+    <string name="add_quality_title">Quality</string>
+    <string name="media_already_downloaded">Already in your downloads</string>
 </resources>

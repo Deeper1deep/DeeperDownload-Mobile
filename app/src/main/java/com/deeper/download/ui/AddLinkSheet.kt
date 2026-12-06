@@ -210,6 +210,7 @@ fun AddLinkSheet(
                 is AddState.Failed -> Text(analysisErrorText(s), style = MaterialTheme.typography.bodyMedium, color = c.error)
                 is AddState.Ready -> {
                     val candidates = s.analysis.candidates
+                    val qualityChoice = isQualityChoice(candidates)
                     var picked by remember(s) { mutableStateOf(setOf(0)) }
                     var nameText by remember(s) { mutableStateOf(candidates.firstOrNull()?.fileName.orEmpty()) }
                     // P3: the typed name goes through the same shared
@@ -242,14 +243,27 @@ fun AddLinkSheet(
                         style = MaterialTheme.typography.labelMedium,
                         color = c.secondary,
                     )
-                    if (candidates.size > 1) {
+                    if (candidates.size > 1 && !qualityChoice) {
                         Text(
                             stringResource(R.string.add_found_page, candidates.size),
                             style = MaterialTheme.typography.titleSmall,
                             color = c.textSecondary,
                         )
                     }
-                    candidates.forEachIndexed { index, cand ->
+                    if (qualityChoice) {
+                        s.analysis.title?.takeIf { it.isNotBlank() }?.let { title ->
+                            Text(title, style = MaterialTheme.typography.titleSmall, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(stringResource(R.string.add_quality_title), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
+                        candidates.forEachIndexed { index, cand ->
+                            MediaOptionRow(
+                                title = cand.qualityLabel ?: cand.fileName,
+                                subtitle = if (cand.sizeBytes > 0) Format.bytes(cand.sizeBytes) else stringResource(R.string.details_unknown_size),
+                                selected = index in picked,
+                                onClick = { picked = setOf(index) },
+                            )
+                        }
+                    } else candidates.forEachIndexed { index, cand ->
                         Row(
                             Modifier
                                 .fillMaxWidth()

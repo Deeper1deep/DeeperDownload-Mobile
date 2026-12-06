@@ -625,4 +625,6 @@
     <string name="files_view_grid">Visualização em grade</string>
     <string name="files_view_list">Visualização em lista</string>
     <string name="files_no_results">Nenhum arquivo encontrado</string>
+    <string name="add_quality_title">Qualidade</string>
+    <string name="media_already_downloaded">Já está nos seus downloads</string>
 </resources>

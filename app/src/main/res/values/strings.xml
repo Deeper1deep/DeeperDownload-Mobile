@@ -626,4 +626,6 @@
     <string name="files_view_grid">عرض شبكي</string>
     <string name="files_view_list">عرض قائمة</string>
     <string name="files_no_results">لا توجد ملفات مطابقة</string>
+    <string name="add_quality_title">الجودة</string>
+    <string name="media_already_downloaded">موجود في تنزيلاتك</string>
 </resources>

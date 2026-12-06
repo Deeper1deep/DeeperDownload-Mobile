@@ -120,6 +120,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.rounded.CheckCircle
+import com.deeper.download.core.isDuplicateDownload
+import com.deeper.download.deeperApp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -685,6 +688,8 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val infos by vm.info.collectAsStateWithLifecycle()
     val items = vm.controller.media
+    val downloads by LocalContext.current.deeperApp.engine.items.collectAsStateWithLifecycle()
+    val existingUrls = remember(downloads) { downloads.map { it.url } }
     val tabs by vm.tabs.collectAsStateWithLifecycle()
     val activeTabId by vm.activeTabId.collectAsStateWithLifecycle()
     val activeIncognito = tabs.firstOrNull { it.id == activeTabId }?.incognito == true
@@ -747,7 +752,7 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                 LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(visible, key = { it.url }) { media ->
                         LaunchedEffect(media.url) { vm.ensureInfo(media) }
-                        MediaRow(media, infos[media.url], vm, onAdded, onPreview = { preview = it })
+                        MediaRow(media, infos[media.url], vm, onAdded, onPreview = { preview = it }, alreadyDownloaded = isDuplicateDownload(media.url, existingUrls))
                         HorizontalDivider(color = c.border)
                     }
                 }
@@ -782,7 +787,7 @@ private fun withReason(message: String, reason: FailReason?): String {
 }
 
 @Composable
-private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewModel, onAdded: () -> Unit, onPreview: (DetectedMedia) -> Unit) {
+private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewModel, onAdded: () -> Unit, onPreview: (DetectedMedia) -> Unit, alreadyDownloaded: Boolean = false) {
     val c = Deeper.colors
     if (info is MediaInfo.Stream && info.youTube) {
         YouTubeMediaEntry(media, info, vm, onAdded, onPreview = { onPreview(media) }) { MediaThumbnail(media, vm) }
@@ -808,6 +813,9 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
                     else -> media.label
                 }
                 Text(name, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (alreadyDownloaded) {
+                    StatusPill(stringResource(R.string.media_already_downloaded), c.warning, Icons.Rounded.CheckCircle)
+                }
                 val parts = ArrayList<String>()
                 // A stream whose every variant is sound-only is an
                 // Audio entry, not a Video one — even when the page

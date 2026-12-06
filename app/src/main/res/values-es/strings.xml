@@ -625,4 +625,6 @@
     <string name="files_view_grid">Vista de cuadrícula</string>
     <string name="files_view_list">Vista de lista</string>
     <string name="files_no_results">Ningún archivo coincide</string>
+    <string name="add_quality_title">Calidad</string>
+    <string name="media_already_downloaded">Ya está en tus descargas</string>
 </resources>

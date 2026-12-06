@@ -625,4 +625,6 @@
     <string name="files_view_grid">Rasteransicht</string>
     <string name="files_view_list">Listenansicht</string>
     <string name="files_no_results">Keine passenden Dateien</string>
+    <string name="add_quality_title">Qualität</string>
+    <string name="media_already_downloaded">Bereits in deinen Downloads</string>
 </resources>

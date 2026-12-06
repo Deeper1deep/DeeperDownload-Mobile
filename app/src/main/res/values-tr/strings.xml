@@ -625,4 +625,6 @@
     <string name="files_view_grid">Izgara görünümü</string>
     <string name="files_view_list">Liste görünümü</string>
     <string name="files_no_results">Eşleşen dosya yok</string>
+    <string name="add_quality_title">Kalite</string>
+    <string name="media_already_downloaded">Zaten indirilenlerde</string>
 </resources>

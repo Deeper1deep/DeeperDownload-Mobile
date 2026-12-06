@@ -625,4 +625,6 @@
     <string name="files_view_grid">Affichage en grille</string>
     <string name="files_view_list">Affichage en liste</string>
     <string name="files_no_results">Aucun fichier correspondant</string>
+    <string name="add_quality_title">Qualité</string>
+    <string name="media_already_downloaded">Déjà dans vos téléchargements</string>
 </resources>
