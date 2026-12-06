@@ -786,12 +786,33 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** This context with the headers the page itself sent for the request added (its Referer, Origin and User-Agent). */
+    private fun RequestContext.withCaptured(captured: Map<String, String>): RequestContext =
+        if (captured.isEmpty()) this else copy(extraHeaders = extraHeaders + captured)
+
+    /** Headers that made a stream's playlist readable after a 401/403, reused for its download. */
+    private val workingHeaders = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
+
+    private fun sentHeaders(url: String): Map<String, String> = controller.headersFor(url) + workingHeaders[url].orEmpty()
+
     private suspend fun resolveStream(media: DetectedMedia): MediaInfo {
         // D15: the master fetch carries the page context; a variant fetch carries the master URL
         // as its chain — the same per-playlist derivation the downloader uses — so the sheet and
         // the download agree on Referer. The effective (post-redirect) URL is the parse base.
-        val snapshot = context()
-        val master = fetchPlaylistText(if (activeIsPrivate()) privateHttp else deeper.httpClient, snapshot, media.url, chainUrl = null)
+        val client = if (activeIsPrivate()) privateHttp else deeper.httpClient
+        var snapshot = context().withCaptured(controller.headersFor(media.url))
+        val master = try {
+            fetchPlaylistText(client, snapshot, media.url, chainUrl = null)
+        } catch (e: HttpFailure) {
+            // 401/403 from a CDN that checks who is asking: retry as the page would, with its
+            // full address as Referer and its origin as Origin, then keep what worked for the
+            // variant fetches below.
+            if (e.code != 403 && e.code != 401) throw e
+            val page = snapshot.pageUrl ?: throw e
+            val origin = RequestHeaders.originOf(page) ?: throw e
+            snapshot = snapshot.copy(extraHeaders = snapshot.extraHeaders + mapOf("Referer" to page, "Origin" to origin))
+            fetchPlaylistText(client, snapshot, media.url, chainUrl = null).also { workingHeaders[media.url] = snapshot.extraHeaders }
+        }
         val parsed = HlsPlaylist.parse(master.text, master.effectiveUrl)
             ?: return if (SheetRouting.isDashManifest(master.text)) MediaInfo.DashUnsupported
             else MediaInfo.StreamFailed(FailReason.NOT_PLAYLIST)
@@ -810,7 +831,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 // All levels have the same length, so one of them tells us the duration.
                 val sample = parsed.variants.firstOrNull { !it.separateAudio } ?: parsed.variants.first()
                 val innerFetch = runCatching {
-                    fetchPlaylistText(if (activeIsPrivate()) privateHttp else deeper.httpClient, snapshot, sample.url, chainUrl = master.effectiveUrl)
+                    fetchPlaylistText(client, snapshot, sample.url, chainUrl = master.effectiveUrl)
                 }.getOrNull()
                 val inner = innerFetch?.let { HlsPlaylist.parse(it.text, it.effectiveUrl) as? HlsPlaylist.Media }
                 if (inner != null && !inner.supported) return MediaInfo.StreamUnsupported
@@ -959,10 +980,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 // name the analyzer resolved for them. Either way the name
                 // comes from [defaultFileName], with an edit applied on top.
                 val defaultName = defaultFileName(media) ?: return false
+                val candidate0 = info.candidate
                 val candidate = info.candidate.copy(
                     fileName = applyNameOverride(defaultName, nameOverride, takenNames),
                     referer = page,
                     isPrivate = activeIsPrivate(),
+                    headers = candidate0.headers + sentHeaders(media.url),
                 )
                 deeper.engine.add(listOf(candidate))
                 true
@@ -993,7 +1016,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                                 referer = page,
                                 isPrivate = activeIsPrivate(),
                                 audioUrl = chosen.audioUrl,
-                                headers = chosen.headers,
+                                headers = chosen.headers + sentHeaders(media.url),
                                 toMp3 = chosen.toMp3,
                             ),
                         ),
@@ -1013,7 +1036,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                             isStream = true,
                             referer = page,
                             isPrivate = activeIsPrivate(),
-                            headers = chosen.headers,
+                            headers = chosen.headers + sentHeaders(media.url),
                         ),
                     ),
                 )
