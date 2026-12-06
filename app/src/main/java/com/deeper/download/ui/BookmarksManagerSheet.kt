@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
@@ -148,7 +148,7 @@ fun BookmarksManagerSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onOpen: (
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { currentFolder = null }) { Text(stringResource(R.string.folder_root)) }
                     path.forEach { segment ->
-                        Icon(Icons.AutoMirrored.Rounded.ChevronRight, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(DeeperTokens.IconSmall))
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(DeeperTokens.IconSmall))
                         TextButton(onClick = { currentFolder = segment.id }) { Text(segment.name) }
                     }
                 }
