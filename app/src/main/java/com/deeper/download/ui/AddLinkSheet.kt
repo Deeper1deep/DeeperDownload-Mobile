@@ -1,9 +1,7 @@
 package com.deeper.download.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,13 +13,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -42,7 +37,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.deeper.download.R
@@ -143,10 +137,10 @@ fun AddLinkSheet(
                 .imePadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = DeeperTokens.Space20, vertical = DeeperTokens.Space4),
+            verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
         ) {
-            Text(stringResource(R.string.add_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+            SheetHeader(title = stringResource(R.string.add_title), onClose = { vm.resetAdd(); onDismiss() })
 
             Row {
                 TextButton(onClick = { showBatch = true }) {
@@ -157,11 +151,10 @@ fun AddLinkSheet(
                 }
             }
 
-            OutlinedTextField(
+            DeeperTextField(
                 value = url,
                 onValueChange = { url = it; clipboardEmpty = false },
-                label = { Text(stringResource(R.string.add_url_label)) },
-                singleLine = true,
+                label = stringResource(R.string.add_url_label),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 trailingIcon = {
                     TextButton(onClick = {
@@ -177,37 +170,36 @@ fun AddLinkSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
             if (clipboardEmpty) {
-                Text(stringResource(R.string.add_clipboard_empty), style = MaterialTheme.typography.bodySmall, color = c.warning)
+                DeeperInfoBanner(text = stringResource(R.string.add_clipboard_empty), tone = DeeperStatusTone.Warning)
             }
             if (duplicate) {
-                Text(stringResource(R.string.add_duplicate_warning), style = MaterialTheme.typography.bodySmall, color = c.warning)
+                DeeperInfoBanner(text = stringResource(R.string.add_duplicate_warning), tone = DeeperStatusTone.Warning)
             }
 
             if (looksLikeMagnetLink(url)) {
                 Text(stringResource(R.string.add_type_magnet), style = MaterialTheme.typography.labelMedium, color = c.secondary)
                 if (isValidMagnetLink(url)) {
-                    Button(
+                    PrimaryButton(
+                        text = stringResource(R.string.torrent_add),
                         onClick = { scope.launch { onTorrentOutcome(torrentVm.addMagnet(url), R.string.torrent_invalid_magnet) } },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) {
-                        Text(stringResource(R.string.torrent_add))
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 } else {
                     Text(stringResource(R.string.torrent_invalid_magnet), style = MaterialTheme.typography.bodyMedium, color = c.error)
                 }
             }
             torrentNote?.let { note ->
-                Text(stringResource(note), style = MaterialTheme.typography.bodyMedium, color = c.warning)
+                DeeperInfoBanner(text = stringResource(note), tone = DeeperStatusTone.Warning)
             }
 
             when (val s = state) {
                 AddState.Idle -> Unit
                 AddState.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = c.primary)
-                    Spacer(Modifier.size(12.dp))
+                    CircularProgressIndicator(Modifier.size(DeeperTokens.IconMedium), strokeWidth = DeeperTokens.Space2, color = c.primary)
+                    Spacer(Modifier.size(DeeperTokens.Space12))
                     Text(stringResource(R.string.add_analyzing), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
                 }
-                is AddState.Failed -> Text(analysisErrorText(s), style = MaterialTheme.typography.bodyMedium, color = c.error)
+                is AddState.Failed -> DeeperInfoBanner(text = analysisErrorText(s), tone = DeeperStatusTone.Error)
                 is AddState.Ready -> {
                     val candidates = s.analysis.candidates
                     var picked by remember(s) { mutableStateOf(setOf(0)) }
@@ -250,44 +242,44 @@ fun AddLinkSheet(
                         )
                     }
                     candidates.forEachIndexed { index, cand ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = candidates.size > 1) {
-                                    picked = if (index in picked) picked - index else picked + index
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (candidates.size > 1) {
-                                Checkbox(checked = index in picked, onCheckedChange = {
-                                    picked = if (index in picked) picked - index else picked + index
-                                })
-                            }
-                            FileTypeBadge(cand.category, 40.dp)
-                            Spacer(Modifier.size(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    cand.fileName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = c.textPrimary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    stringResource(categoryLabel(cand.category)) + " · " +
-                                        if (cand.sizeBytes > 0) Format.bytes(cand.sizeBytes) else stringResource(R.string.details_unknown_size),
-                                    style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
-                                    color = c.textSecondary,
-                                )
+                        val subtitle = stringResource(categoryLabel(cand.category)) + " · " +
+                            if (cand.sizeBytes > 0) Format.bytes(cand.sizeBytes) else stringResource(R.string.details_unknown_size)
+                        if (candidates.size > 1) {
+                            MediaOptionRow(
+                                title = cand.fileName,
+                                subtitle = subtitle,
+                                selected = index in picked,
+                                onClick = { picked = if (index in picked) picked - index else picked + index },
+                            )
+                        } else {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                FileTypeBadge(cand.category)
+                                Spacer(Modifier.size(DeeperTokens.Space12))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        cand.fileName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = c.textPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        subtitle,
+                                        style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
+                                        color = c.textSecondary,
+                                    )
+                                }
                             }
                         }
                     }
                     if (candidates.size == 1) {
-                        OutlinedTextField(
+                        DeeperTextField(
                             value = nameText,
                             onValueChange = { nameText = it },
-                            label = { Text(stringResource(R.string.add_file_name)) },
-                            singleLine = true,
+                            label = stringResource(R.string.add_file_name),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         if (correctedName != null && nameText.isNotBlank() && correctedName != nameText.trim()) {
@@ -300,26 +292,23 @@ fun AddLinkSheet(
                     }
                     val first = candidates.getOrNull(picked.minOrNull() ?: 0)
                     val folder = "Download/Deeper" + if (settings.folderPerType && first != null) "/${first.category.folderName}" else ""
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space2)) {
                         Text(stringResource(R.string.add_destination), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
                         Text(folder, style = MaterialTheme.typography.bodyMedium.merge(NumberStyle), color = c.textPrimary)
                     }
-                    Button(
+                    PrimaryButton(
+                        text = if (picked.size > 1) stringResource(R.string.add_start_n, picked.size) else stringResource(R.string.add_start),
                         onClick = {
                             val chosen = picked.sorted().mapNotNull { candidates.getOrNull(it) }
                             vm.start(chosen, if (candidates.size == 1) nameText.trim() else null)
                             onStarted()
                         },
                         enabled = picked.isNotEmpty() && (candidates.size != 1 || nameText.isNotBlank()),
-                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp),
-                    ) {
-                        Text(
-                            if (picked.size > 1) stringResource(R.string.add_start_n, picked.size) else stringResource(R.string.add_start),
-                        )
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DeeperTokens.Space16))
         }
     }
 }

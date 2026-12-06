@@ -7,17 +7,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -32,7 +34,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
 import com.deeper.download.core.parseLinkFile
@@ -85,10 +86,10 @@ fun BatchImportSheet(
                 .imePadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = DeeperTokens.Space20, vertical = DeeperTokens.Space4),
+            verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space12),
         ) {
-            Text(stringResource(R.string.batch_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+            SheetHeader(title = stringResource(R.string.batch_title), onClose = onDismiss)
             Text(stringResource(R.string.batch_hint), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
 
             OutlinedTextField(
@@ -96,39 +97,47 @@ fun BatchImportSheet(
                 onValueChange = { text = it },
                 minLines = 4,
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(DeeperTokens.RadiusMedium),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = c.surfaceVariant,
+                    unfocusedContainerColor = c.surfaceVariant,
+                    focusedTextColor = c.textPrimary,
+                    unfocusedTextColor = c.textPrimary,
+                    cursorColor = c.primary,
+                    focusedBorderColor = c.primary,
+                    unfocusedBorderColor = c.border,
+                ),
             )
             OutlinedButton(
                 onClick = { clipboard.getText()?.text?.let { text = it } },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = MinTouch),
             ) {
                 Text(stringResource(R.string.batch_paste))
             }
             OutlinedButton(
                 onClick = { fileLauncher.launch(arrayOf("text/plain")) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = MinTouch),
             ) {
                 Text(stringResource(R.string.batch_import_file))
             }
 
             when {
                 text.isBlank() -> Unit
-                preview.total == 0 -> Text(
-                    stringResource(R.string.batch_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = c.error,
+                preview.total == 0 -> DeeperInfoBanner(
+                    text = stringResource(R.string.batch_empty),
+                    tone = DeeperStatusTone.Error,
                 )
                 else -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(DeeperTokens.Space2)) {
                         Text(
                             stringResource(R.string.batch_found, preview.total),
                             style = MaterialTheme.typography.titleSmall,
                             color = c.textPrimary,
                         )
                         if (preview.duplicates.isNotEmpty()) {
-                            Text(
-                                stringResource(R.string.batch_duplicates, preview.duplicates.size),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = c.warning,
+                            DeeperInfoBanner(
+                                text = stringResource(R.string.batch_duplicates, preview.duplicates.size),
+                                tone = DeeperStatusTone.Warning,
                             )
                         }
                     }
@@ -141,19 +150,18 @@ fun BatchImportSheet(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Button(
+                    PrimaryButton(
+                        text = stringResource(R.string.batch_add_all),
                         onClick = {
                             vm.startBatch(preview.fresh)
                             onStarted()
                         },
                         enabled = preview.fresh.isNotEmpty(),
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) {
-                        Text(stringResource(R.string.batch_add_all))
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DeeperTokens.Space16))
         }
     }
 }
