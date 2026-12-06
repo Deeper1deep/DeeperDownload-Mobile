@@ -85,6 +85,17 @@ class BrowserController(
 
     private val collector = MediaCollector()
 
+    /**
+     * The headers the page itself sent with each captured media request (Referer, Origin,
+     * User-Agent). Many CDNs answer 403 to a playlist or file unless these match what the
+     * page's own player sent, and the player's Referer is often an embed frame, not the tab
+     * address. Never holds a Cookie: cookies are added per hop from the WebView store.
+     */
+    private val capturedHeaders = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
+
+    /** The headers the page sent when it requested [url], or empty when it was not seen as a request. */
+    fun headersFor(url: String): Map<String, String> = capturedHeaders[url].orEmpty()
+
     /** Media found on the current page: from what the page requests and from what is in the page. */
     var media by mutableStateOf<List<DetectedMedia>>(emptyList())
         private set
@@ -419,6 +430,13 @@ class BrowserController(
             if (shouldClassifyMediaRequest(request.method, blockedKind != null) &&
                 MediaClassifier.fromRequest(link) != null
             ) {
+                val sent = request.requestHeaders.orEmpty()
+                    .filterKeys { k -> k.equals("Referer", true) || k.equals("Origin", true) || k.equals("User-Agent", true) }
+                    .filterValues { it.isNotBlank() }
+                if (sent.isNotEmpty()) {
+                    if (capturedHeaders.size >= 400) capturedHeaders.clear()
+                    capturedHeaders[link] = sent
+                }
                 main.post { if (collector.addRequest(link)) refreshMedia() }
             }
             if (blockedKind != null) {

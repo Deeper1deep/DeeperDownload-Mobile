@@ -58,6 +58,7 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
     private val analyzer = LinkAnalyzer(
         app.deeperApp.httpClient,
         NewPipeYouTubeSource(app.deeperApp.httpClient, app.deeperApp.requestContextProvider),
+        videoSites = app.deeperApp.videoSites,
     )
 
     val items: StateFlow<List<DownloadItem>> = engine.items
@@ -198,8 +199,8 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
         _addState.value = AddState.Idle
     }
 
-    fun start(candidates: List<Candidate>, nameOverride: String?) {
-        engine.add(candidates, nameOverride)
+    fun start(candidates: List<Candidate>, nameOverride: String?, later: Boolean = false) {
+        engine.add(candidates, nameOverride, startPaused = later)
         resetAdd()
     }
 

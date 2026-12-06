@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
 }
 
 // versionCode / versionName come from the CI (-PversionCode=… -PversionName=…).
@@ -29,8 +30,8 @@ android {
         versionName = appVersionName
         // Only the languages the app is translated into; library locales are dropped.
         resourceConfigurations += listOf("ar", "en", "fr", "es", "de", "pt", "tr", "ru")
-        // The torrent library ships native code. Only arm64-v8a (current phones) is bundled:
-        // older 32-bit phones (armeabi-v7a) and the x86_64 emulator used by CI are not supported
+        // The torrent library ships native code. Only arm64-v8a (current phones) is bundled (torrent library and ffmpeg):
+        // older 32-bit phones (armeabi-v7a) and x86_64 (emulators) are not supported
         // by builds from this branch.
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -86,6 +87,21 @@ android {
     }
 }
 
+// yt-dlp (finds the video and its qualities on video pages) runs in Python 3.11 inside the app.
+// The newest yt-dlp of the day of the build is installed.
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        pip {
+            install("yt-dlp")
+            install("certifi")
+            install("requests")
+            install("urllib3")
+            install("websockets")
+        }
+    }
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
@@ -103,6 +119,7 @@ dependencies {
     // Compatibility APIs for the device's WebView (profiles, renderer monitoring, navigation).
     // This is a client library: it does NOT contain or update the Chromium engine, which the device provides.
     implementation("androidx.webkit:webkit:1.18.0")
+    implementation("androidx.browser:browser:1.8.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // YouTube extraction: NewPipe Extractor v0.27.1 (GPL-3.0, same licence as
     // this app — see THIRD_PARTY_NOTICES.md). Via JitPack; see settings.gradle.kts.
@@ -112,8 +129,9 @@ dependencies {
     // Torrent engine: libtorrent4j (MIT) wrapping libtorrent (BSD-3-Clause). One native artifact per ABI.
     implementation("org.libtorrent4j:libtorrent4j:2.1.0-39")
     implementation("org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-39")
-    implementation("org.libtorrent4j:libtorrent4j-android-arm:2.1.0-39")
-    implementation("org.libtorrent4j:libtorrent4j-android-x86_64:2.1.0-39")
+    // ffmpeg for joining VP9/AV1/WebM pictures with sound and for MP3 (LGPL-3.0, see THIRD_PARTY_NOTICES.md).
+    // The maintained continuation of ffmpeg-kit; the original was removed from Maven Central.
+    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.9")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")

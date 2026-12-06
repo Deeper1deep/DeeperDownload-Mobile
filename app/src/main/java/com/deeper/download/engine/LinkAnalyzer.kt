@@ -10,6 +10,7 @@ import com.deeper.download.core.YouTubeFormats
 import com.deeper.download.core.YouTubeQualityList
 import com.deeper.download.core.YoutubeUrls
 import com.deeper.download.core.isValidLink
+import com.deeper.download.core.pairVideoWithAudio
 import com.deeper.download.core.titleFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -42,6 +43,15 @@ data class Candidate(
     val referer: String? = null,
     /** Found in a private tab: downloaded without any cookies from the normal profile. */
     val isPrivate: Boolean = false,
+    /** [url] is a video page; the file itself is picked when the download starts (playlist entries). */
+    val resolveLater: Boolean = false,
+    /** Headers the file's server needs (user agent, referer, cookies from the page reader). */
+    val headers: Map<String, String> = emptyMap(),
+    /** Turn the downloaded sound into an MP3 (ffmpeg). */
+    val toMp3: Boolean = false,
+    /** Keep only this part of the file (milliseconds; end 0 = to the end). */
+    val trimStartMs: Long = 0,
+    val trimEndMs: Long = 0,
     /**
      * Paired YouTube downloads only: the second (audio) stream's URL,
      * the merged output container, the stable quality key and the page
@@ -84,6 +94,8 @@ class LinkAnalyzer(
     private val youTube: YouTubeStreamSource = NewPipeYouTubeSource(client),
     /** Total time allowed for one extraction before it is abandoned (D35). */
     private val extractionTimeoutMs: Long = EXTRACTION_TIMEOUT_MS,
+    /** Reads pages of known video sites (and playlists) with yt-dlp; null in private tabs and tests. */
+    private val videoSites: VideoSiteSource? = null,
     /** Device SDK for the quality list's merge-support gates; injectable so SDK-gated rows are testable without a phone. */
     private val sdkInt: Int = android.os.Build.VERSION.SDK_INT,
 ) {
@@ -120,7 +132,27 @@ class LinkAnalyzer(
         // HTML probe below can never find their streams. Extract them
         // before probing anything.
         if (YoutubeUrls.isYouTubeVideoUrl(url)) return analyzeYouTube(url)
-        if (YoutubeUrls.isPlaylistOnlyUrl(url)) throw AnalysisException(AnalysisException.Kind.PLAYLIST)
+        if (YoutubeUrls.isPlaylistOnlyUrl(url)) {
+            val list = try {
+                videoSites?.playlist(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            return list ?: throw AnalysisException(AnalysisException.Kind.PLAYLIST)
+        }
+        if (videoSites != null && videoSites.handles(url)) {
+            // A known video site: yt-dlp first; when it cannot read the page, the usual page scan runs.
+            val read = try {
+                videoSites.page(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (read != null && read.candidates.isNotEmpty()) return read
+        }
         val first = probe(url, readHtml = true, context = context)
         if (!first.isHtml) {
             if (isStream(first.mime, first.url)) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
@@ -185,9 +217,18 @@ class LinkAnalyzer(
         if (video.isLive) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
         val presentation = YouTubeFormats.presentation(video)
         val options = YouTubeQualityList.buildQualityList(video, sdkInt)
+        val mp3 = options.filter { it.isAudioOnly }.maxByOrNull { it.bitrate }?.let { best ->
+            listOf(
+                toYouTubeCandidate(best, video.title, canonicalUrl).copy(
+                    fileName = titleFileName(video.title, null, "mp3", qualifier = "mp3"),
+                    mimeType = "audio/mpeg",
+                    toMp3 = true,
+                ),
+            )
+        }.orEmpty()
         val candidates = options
             .map { toYouTubeCandidate(it, video.title, canonicalUrl) }
-            .distinctBy { it.url }
+            .distinctBy { it.url } + mp3
         val hls = if (YouTubeFormats.needsHlsPresentation(presentation)) {
             listOf(
                 Candidate(

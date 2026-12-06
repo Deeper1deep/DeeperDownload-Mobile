@@ -69,7 +69,7 @@ class YouTubeReplayTest {
         assertEquals("HUGE ANNOUNCEMENT.", result.title)
         assertEquals(
             listOf("HUGE ANNOUNCEMENT 720p · MP4.mp4", "HUGE ANNOUNCEMENT 360p · MP4.mp4", "HUGE ANNOUNCEMENT 160 kbps · M4A.m4a"),
-            result.candidates.map { it.fileName },
+            result.candidates.filter { !it.toMp3 }.map { it.fileName },
         )
         // A combined stream exists, so no HLS candidate is added.
         assertTrue(result.candidates.all { !it.isStream })
@@ -80,9 +80,9 @@ class YouTubeReplayTest {
     fun replayWithOnlyAudioStreamsStillOffersHlsVideo() = runBlocking {
         val (analyzer, _) = analyzerWith(replay(videoStreams = emptyList()))
         val result = analyzer.analyze("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-        val names = result.candidates.map { it.fileName }
+        val names = result.candidates.filter { !it.toMp3 }.map { it.fileName }
         assertTrue("audio candidate kept", names.contains("HUGE ANNOUNCEMENT 160 kbps · M4A.m4a"))
-        val hls = result.candidates.single { it.isStream }
+        val hls = result.candidates.filter { !it.toMp3 }.single { it.isStream }
         assertEquals("https://example.test/master.m3u8", hls.url)
         assertEquals("HUGE ANNOUNCEMENT.ts", hls.fileName)
         assertEquals("video/mp2t", hls.mimeType)
@@ -93,7 +93,7 @@ class YouTubeReplayTest {
         for (duration in listOf(0L, -1L)) {
             val (analyzer, _) = analyzerWith(replay(durationSeconds = duration))
             val result = analyzer.analyze("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-            assertEquals(3, result.candidates.size)
+            assertEquals(3, result.candidates.filter { !it.toMp3 }.size)
         }
     }
 
@@ -137,6 +137,6 @@ class YouTubeReplayTest {
         assertFalse(result.candidates.any { it.url.contains("hqdefault") })
         assertFalse(result.candidates.any { it.url.contains("seg-") })
         assertFalse(result.candidates.any { it.url.endsWith(".m3u8") && !it.isStream })
-        assertEquals(2, result.candidates.size)
+        assertEquals(2, result.candidates.filter { !it.toMp3 }.size)
     }
 }

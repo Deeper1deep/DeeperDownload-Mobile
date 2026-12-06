@@ -77,7 +77,7 @@ class LinkAnalyzerYouTubeTest {
         assertEquals(listOf(url), source.fetchedUrls)
         assertEquals("Test Video", result.title)
         assertTrue(result.isPage)
-        val names = result.candidates.map { it.fileName }
+        val names = result.candidates.filter { !it.toMp3 }.map { it.fileName }
         assertEquals(
             listOf(
                 "Test Video 1080p · MP4.mp4",
@@ -190,7 +190,7 @@ class LinkAnalyzerYouTubeTest {
         val hlsOnly = standardVideo().copy(videoStreams = emptyList(), audioStreams = emptyList(), hlsUrl = "https://example.test/master.m3u8")
         val (analyzer, _) = analyzerWith(hlsOnly)
         val result = analyzer.analyze("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-        val candidate = result.candidates.single()
+        val candidate = result.candidates.filter { !it.toMp3 }.single()
         assertTrue(candidate.isStream)
         assertEquals("https://example.test/master.m3u8", candidate.url)
         assertEquals("Test Video.ts", candidate.fileName)
@@ -222,7 +222,7 @@ class LinkAnalyzerYouTubeTest {
         )
         val (analyzer, _) = analyzerWith(video)
         val result = analyzer.analyze("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-        assertEquals(2, result.candidates.size)
+        assertEquals(2, result.candidates.filter { !it.toMp3 }.size)
         assertEquals("https://googlevideo.example/a128", result.candidates[0].audioUrl)
         assertEquals("mp4", result.candidates[0].mergeContainer)
         assertEquals("Test Video 1080p · MP4.mp4", result.candidates[0].fileName)
@@ -246,9 +246,9 @@ class LinkAnalyzerYouTubeTest {
         )
         val (analyzer, _) = analyzerWith(video)
         val result = analyzer.analyze("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
-        assertEquals(1, result.candidates.size)
-        assertEquals("Test Video 128 kbps · M4A.m4a", result.candidates.single().fileName)
-        assertEquals(null, result.candidates.single().mergeContainer)
+        assertEquals(1, result.candidates.filter { !it.toMp3 }.size)
+        assertEquals("Test Video 128 kbps · M4A.m4a", result.candidates.filter { !it.toMp3 }.single().fileName)
+        assertEquals(null, result.candidates.filter { !it.toMp3 }.single().mergeContainer)
     }
 
     @Test
@@ -273,8 +273,8 @@ class LinkAnalyzerYouTubeTest {
         val result28 = analyzer28.analyze("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
         // Below SDK 29 the VP9/WebM row is hidden; only the
         // audio-only row remains.
-        assertEquals(1, result28.candidates.size)
-        assertEquals(null, result28.candidates.single().mergeContainer)
+        assertEquals(1, result28.candidates.filter { !it.toMp3 }.size)
+        assertEquals(null, result28.candidates.filter { !it.toMp3 }.single().mergeContainer)
 
         val source29 = FakeSource(FakeSource.Behavior.Video(video))
         val analyzer29 = LinkAnalyzer(OkHttpClient(), source29, sdkInt = 29)

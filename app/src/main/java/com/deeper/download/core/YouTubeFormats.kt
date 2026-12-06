@@ -107,6 +107,8 @@ data class YouTubeDownloadOption(
     val label: String,
     /** Frames per second; 0 when unknown. */
     val fps: Int = 0,
+    /** Video codec as the extractor names it; null when unknown or for sound. */
+    val codec: String? = null,
     /**
      * The paired audio stream's URL, for a picture-only video paired with
      * audio by [YouTubeQualityList]. Null for combined streams (the
@@ -324,6 +326,7 @@ object YouTubeFormats {
             estimatedBytes = estimatedBytes(stream.bitrate, durationSeconds),
             label = label,
             fps = if (isAudioOnly) 0 else stream.fps,
+            codec = if (isAudioOnly) null else stream.codec,
         )
     }
 

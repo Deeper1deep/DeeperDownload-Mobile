@@ -15,6 +15,10 @@ data class YtFormat(
     val tbr: Double? = null,
     val protocol: String? = null,
     val note: String? = null,
+    /** The direct address of this format, when yt-dlp gave one. */
+    val url: String? = null,
+    /** Headers yt-dlp sends for this address (user agent, referer, cookies); empty when none. */
+    val headers: Map<String, String> = emptyMap(),
 ) {
     val hasVideo: Boolean get() = vcodec != null && vcodec != "none"
     val hasAudio: Boolean get() = acodec != null && acodec != "none"
@@ -70,6 +74,8 @@ fun parseYtDlpJson(text: String): YtVideoInfo? {
             tbr = f.jnum("tbr"),
             protocol = f.jstr("protocol"),
             note = f.jstr("format_note"),
+            url = f.jstr("url"),
+            headers = f.jobj("http_headers").orEmpty().mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap(),
         )
     }
 

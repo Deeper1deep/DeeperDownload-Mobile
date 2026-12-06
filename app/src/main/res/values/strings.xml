@@ -559,6 +559,24 @@
     <string name="engine_yes">نعم</string>
     <string name="engine_no">لا</string>
     <string name="engine_unknown">غير معروف</string>
+    <string name="settings_bubble">فقاعة التقدم العائمة</string>
+    <string name="settings_bubble_hint">تعرض نسبة التحميل فوق التطبيقات الأخرى أثناء التحميل. اضغط عليها لفتح التطبيق، واسحبها لتحريكها.</string>
+    <string name="settings_bubble_needs_permission">الفقاعة مفعّلة لكن الإذن غير ممنوح. فعّل «العرض فوق التطبيقات الأخرى».</string>
+    <string name="bubble_permission_title">السماح بالعرض فوق التطبيقات الأخرى</string>
+    <string name="bubble_permission_body">لعرض فقاعة التقدم فوق التطبيقات الأخرى، يحتاج التطبيق إلى إذن «العرض فوق التطبيقات الأخرى». سيتم فتح شاشة الإعدادات، فعّل الإذن لهذا التطبيق ثم ارجع.</string>
+    <string name="bubble_permission_go">فتح الإعدادات</string>
+    <string name="bubble_permission_cancel">إلغاء</string>
+    <string name="open_in_chrome">فتح في Chrome</string>
+    <string name="add_video_found">تم العثور على فيديو · اختر الجودة</string>
+    <string name="add_trim_title">تنزيل جزء فقط</string>
+    <string name="add_trim_hint">اختر أين يبدأ وأين ينتهي</string>
+    <string name="add_trim_start">البداية (مثال 1:30)</string>
+    <string name="add_trim_end">النهاية (فارغ = للآخر)</string>
+    <string name="add_trim_invalid">راجع الأوقات: النهاية يجب أن تأتي بعد البداية</string>
+    <string name="add_trim_note">القص يبدأ من أقرب إطار رئيسي قبل البداية، ويتم بعد انتهاء التنزيل.</string>
+    <string name="add_save_to">مكان الحفظ (اضغط للتغيير)</string>
+    <string name="add_later">لاحقًا</string>
+    <string name="add_audio_only">صوت فقط</string>
     <string name="bx_cert_error">مشكلة في شهادة الموقع</string>
     <string name="bx_secure_body">الاتصال بهذا الموقع مشفّر. هذا لا يعني أن الموقع نفسه موثوق.</string>
     <string name="bx_insecure_body">الاتصال غير مشفّر. قد يرى غيرك ما ترسله، فلا تُدخل كلمات مرور أو بيانات دفع.</string>
@@ -617,4 +635,5 @@
     <string name="update_install_denied">لم يُمنح إذن التثبيت. يمكنك إعادة المحاولة أو فتح الإعدادات.</string>
     <string name="update_dismiss">لاحقًا</string>
     <string name="update_current_version" formatted="true">الإصدار الحالي: %1$s</string>
+    <string name="event_remux_failed">تعذر تحويل الفيديو إلى MP4، تم الاحتفاظ بملف TS</string>
 </resources>

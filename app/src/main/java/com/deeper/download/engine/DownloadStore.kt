@@ -108,15 +108,22 @@ class DownloadStore(private val file: File) {
             .put("createdAt", i.createdAt)
             .put("isStream", i.isStream)
             .put("isPrivate", i.isPrivate)
+            .put("resolveLater", i.resolveLater)
+            .put("toMp3", i.toMp3)
+            .put("trimStartMs", i.trimStartMs)
+            .put("trimEndMs", i.trimEndMs)
         i.mimeType?.let { o.put("mimeType", it) }
         i.errorCode?.let { o.put("errorCode", it) }
         i.validator?.let { o.put("validator", it) }
         i.resumable?.let { o.put("resumable", it) }
         i.referer?.let { o.put("referer", it) }
+        i.audioUrl?.let { o.put("audioUrl", it) }
+        // Cookie and Authorization are secrets: they are never written to disk (kept in memory only).
+        val savedHeaders = i.headers.filterKeys { !it.equals("Cookie", true) && !it.equals("Authorization", true) && !it.equals("Proxy-Authorization", true) }
+        if (savedHeaders.isNotEmpty()) o.put("headers", JSONObject().also { h -> savedHeaders.forEach { (k, v) -> h.put(k, v) } })
         i.targetRef?.let { o.put("targetRef", it) }
         i.savedUri?.let { o.put("savedUri", it) }
         i.savedPath?.let { o.put("savedPath", it) }
-        i.audioUrl?.let { o.put("audioUrl", it) }
         i.audioFileName?.let { o.put("audioFileName", it) }
         i.mergeContainer?.let { o.put("mergeContainer", it) }
         i.sourceKey?.let { o.put("sourceKey", it) }
@@ -155,12 +162,17 @@ class DownloadStore(private val file: File) {
             createdAt = o.getLong("createdAt"),
             isStream = o.optBoolean("isStream", false),
             isPrivate = o.optBoolean("isPrivate", false),
+            audioUrl = o.optString("audioUrl").takeIf { it.isNotEmpty() },
+            resolveLater = o.optBoolean("resolveLater", false),
+            toMp3 = o.optBoolean("toMp3", false),
+            trimStartMs = o.optLong("trimStartMs", 0),
+            trimEndMs = o.optLong("trimEndMs", 0),
             referer = o.optString("referer").takeIf { it.isNotEmpty() },
+            headers = o.optJSONObject("headers")?.let { h -> h.keys().asSequence().associateWith { h.optString(it) } } ?: emptyMap(),
             targetRef = o.optString("targetRef").takeIf { it.isNotEmpty() },
             savedUri = o.optString("savedUri").takeIf { it.isNotEmpty() },
             savedPath = o.optString("savedPath").takeIf { it.isNotEmpty() },
             events = events,
-            audioUrl = o.optString("audioUrl").takeIf { it.isNotEmpty() },
             audioFileName = o.optString("audioFileName").takeIf { it.isNotEmpty() },
             mergeContainer = o.optString("mergeContainer").takeIf { it.isNotEmpty() },
             sourceKey = o.optString("sourceKey").takeIf { it.isNotEmpty() },

@@ -19,9 +19,12 @@ import com.deeper.download.engine.Candidate
 import com.deeper.download.engine.DownloadDiagnostics
 import com.deeper.download.engine.DownloadEvent
 import com.deeper.download.engine.DownloadItem
+import com.deeper.download.engine.isTrimmed
 import com.deeper.download.engine.DownloadStatus
+import com.deeper.download.engine.FfmpegTool
 import com.deeper.download.engine.DownloadStore
 import com.deeper.download.engine.DownloadTarget
+import com.deeper.download.engine.TrackMerger
 import com.deeper.download.engine.FileTarget
 import com.deeper.download.engine.HlsDownloader
 import com.deeper.download.engine.Io
@@ -42,6 +45,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +55,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
@@ -86,6 +91,8 @@ class DownloadEngine(
      * the failure is terminal for the item. The browser half is P2.
      */
     private val refreshUrl: (suspend (DownloadItem) -> String?)? = null,
+    /** Picks the file to download for a video page (playlist entries are added as pages and resolved when they start). */
+    private val resolvePage: (suspend (String) -> Candidate?)? = null,
     /**
      * Where paired-download temp files (video/audio legs, merged
      * output) live. Null (the default) uses a `merge_tmp` subfolder of
@@ -106,6 +113,12 @@ class DownloadEngine(
      */
     var refreshUrlHook: (suspend (DownloadItem) -> String?)? = null
 
+    /**
+     * Set by the browser view model: the Referer/Origin/User-Agent the page's player sent when it
+     * requested a (fresh) address, or empty. Merged into a download's headers when its link is
+     * refreshed, so the new link is fetched the way the page fetched it.
+     */
+    var headersForUrlHook: ((String) -> Map<String, String>)? = null
     /**
      * Fresh key resolution for paired YouTube downloads: given the
      * source page and the stored stable quality key, returns the fresh
@@ -217,7 +230,7 @@ class DownloadEngine(
      * allocation is serialized: concurrent adds of the same name get
      * distinct names (D30).
      */
-    fun add(candidates: List<Candidate>, nameOverride: String? = null): List<Long> {
+    fun add(candidates: List<Candidate>, nameOverride: String? = null, startPaused: Boolean = false): List<Long> {
         val now = System.currentTimeMillis()
         val s = settings.settings.value
         val created: List<DownloadItem>
@@ -235,15 +248,20 @@ class DownloadEngine(
                     category = c.category,
                     totalBytes = c.sizeBytes,
                     downloadedBytes = 0,
-                    status = DownloadStatus.QUEUED,
+                    status = if (startPaused) DownloadStatus.PAUSED else DownloadStatus.QUEUED,
                     validator = c.validator,
                     connections = s.connections,
                     createdAt = now,
                     isStream = c.isStream,
                     referer = c.referer,
                     isPrivate = c.isPrivate,
-                    events = listOf(DownloadEvent(now, DownloadEvent.ADDED)),
                     audioUrl = c.audioUrl,
+                    headers = c.headers,
+                    toMp3 = c.toMp3,
+                    trimStartMs = c.trimStartMs,
+                    trimEndMs = c.trimEndMs,
+                    resolveLater = c.resolveLater,
+                    events = listOf(DownloadEvent(now, DownloadEvent.ADDED)),
                     audioFileName = c.audioFileName,
                     mergeContainer = c.mergeContainer,
                     sourceKey = c.sourceKey,
@@ -310,6 +328,7 @@ class DownloadEngine(
                 persistNow()
                 job?.cancelAndJoin()
                 metaFile(id).delete()
+                deleteJoinFiles(id)
                 deleteLegTemps(id)
                 itemLimiters.remove(id)
                 // A half-written file is useless, so it always goes; a finished one only when asked.
@@ -567,6 +586,7 @@ class DownloadEngine(
                             update(id) {
                                 it.copy(
                                     url = fresh,
+                                    headers = it.headers + runCatching { headersForUrlHook?.invoke(fresh) }.getOrNull().orEmpty(),
                                     downloadedBytes = 0,
                                     diagnostics = DownloadDiagnostics(
                                         stage = e.stage,
@@ -601,6 +621,9 @@ class DownloadEngine(
                 fail(id, "storage")
                 return
             } catch (e: HlsDownloader.UnsupportedStreamException) {
+                fail(id, "stream")
+                return
+            } catch (e: MergeException) {
                 fail(id, "stream")
                 return
             } catch (e: IOException) {
@@ -683,8 +706,46 @@ class DownloadEngine(
         }
     }
 
+    /** The download's request context plus the headers the video-page reader said its server needs. */
+    private fun contextWithHeaders(item: DownloadItem): RequestContext? {
+        val base = contextFor(item)
+        if (item.headers.isEmpty() || item.isPrivate) return base
+        val hosts = listOfNotNull(item.url, item.audioUrl).mapNotNull { it.toHttpUrlOrNull()?.host }.toSet()
+        return (base ?: RequestContext(pageUrl = item.referer, userAgent = null))
+            .copy(extraHeaders = item.headers, extraHeaderHosts = hosts)
+    }
+
     private suspend fun transfer(id: Long) {
-        val start = get(id) ?: return
+        val initial = get(id) ?: return
+        // A playlist entry is added as a page: pick its file now, then go on as for any other download.
+        val start = if (initial.resolveLater) {
+            val picked = try {
+                resolvePage?.invoke(initial.url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (picked == null) {
+                fail(id, "stream")
+                return
+            }
+            update(id) {
+                it.copy(
+                    url = picked.url,
+                    audioUrl = picked.audioUrl,
+                    isStream = picked.isStream,
+                    totalBytes = picked.sizeBytes,
+                    referer = picked.referer ?: it.url,
+                    headers = picked.headers,
+                    resolveLater = false,
+                )
+            }
+            persistNow()
+            get(id) ?: return
+        } else {
+            initial
+        }
         val meta = metaFile(id)
 
         // The "already assembled" shortcut (D25): length alone is not
@@ -705,7 +766,7 @@ class DownloadEngine(
             // A paired download holds two temp legs plus the merged file
             // at once, so it needs roughly twice its combined total.
             val isPaired = start.audioUrl != null && start.mergeContainer != null
-            val requiredBytes = if (isPaired && start.totalBytes > 0) start.totalBytes * 2 else start.totalBytes
+            val requiredBytes = if (isPaired && start.totalBytes > 0) start.totalBytes * 3 else start.totalBytes
             if (requiredBytes > 0) {
                 val free = runCatching { withContext(Io.dispatcher) { saver.freeSpaceBytes(settings.settings.value.saveFolderUri) } }.getOrNull() ?: -1
                 if (free >= 0 && free < requiredBytes + FREE_SPACE_MARGIN_BYTES) {
@@ -715,7 +776,7 @@ class DownloadEngine(
             }
             val limiter = itemLimiters.getOrPut(id) { RateLimiter(start.speedLimitBps) }
             val limiters = listOf(globalLimiter, limiter)
-            val context = contextFor(start)
+            val context = contextWithHeaders(start)
             val meter = SpeedMeter()
             val publishedAt = AtomicLong(0)
             val report = { done: Long, total: Long, connections: Int ->
@@ -737,7 +798,14 @@ class DownloadEngine(
                     }
                 }
             }
-            if (start.isStream) {
+            if (start.toMp3 || start.isTrimmed || (start.audioUrl != null && !isPaired)) {
+                val joinedBytes = downloadAndJoin(start, limiters, context, report)
+                update(id) {
+                    it.copy(totalBytes = joinedBytes, downloadedBytes = joinedBytes, resumable = true, speedBps = 0, activeConnections = 0)
+                }
+            } else if (start.isStream && start.fileName.endsWith(".ts", ignoreCase = true)) {
+                downloadHlsAsMp4(id, start, meta, limiters, context, report)
+            } else if (start.isStream) {
                 val result = hls.download(
                     HlsDownloader.Params(
                         playlistUrl = start.url,
@@ -799,6 +867,7 @@ class DownloadEngine(
             it.copy(
                 status = DownloadStatus.COMPLETED,
                 targetRef = null,
+                headers = emptyMap(),
                 savedUri = saved.uri,
                 savedPath = saved.displayPath,
                 errorCode = null,
@@ -807,6 +876,201 @@ class DownloadEngine(
         }
         persistNow()
         get(id)?.let { notifier.completed(it) }
+    }
+
+    /**
+     * Downloads the picture file and the sound file one after the other, joins them with
+     * [TrackMerger], and writes the result into the download's own target. Each step leaves a
+     * marker file, so a pause, a kill or a lost network resumes from the step it reached.
+     * Returns the size of the joined file.
+     */
+    private suspend fun downloadAndJoin(
+        start: DownloadItem,
+        limiters: List<RateLimiter>,
+        context: RequestContext?,
+        report: (Long, Long, Int) -> Unit,
+    ): Long {
+        val id = start.id
+        val audioUrl: String? = start.audioUrl ?: if (start.toMp3) start.url else null
+        val videoPart = File(metaDir, "$id.vpart")
+        val audioPart = File(metaDir, "$id.apart")
+        val joined = File(metaDir, "$id.joined.mp4")
+        val joinedMark = File(metaDir, "$id.joined.ok")
+        val total = if (start.totalBytes > 0) start.totalBytes else -1L
+
+        suspend fun fetch(url: String, part: File, tag: String, offset: Long): Long {
+            val mark = File(metaDir, "$id.$tag.ok")
+            if (mark.exists() && part.isFile) return part.length()
+            val result = downloader.download(
+                SegmentedDownloader.Params(
+                    url = url,
+                    target = { fileTarget(part) },
+                    meta = File(metaDir, "$id.${tag}state"),
+                    connections = start.connections,
+                    limiters = limiters,
+                    context = context,
+                ),
+            ) { done, _, connections -> report(offset + done, total, connections) }
+            mark.writeText("1")
+            return result.totalBytes
+        }
+
+        if (!joinedMark.exists() || !joined.isFile) {
+            val videoBytes = if (start.toMp3) 0L else fetch(start.url, videoPart, "v", 0)
+            if (audioUrl != null) fetch(audioUrl, audioPart, "a", videoBytes)
+            update(id) { if (it.status == DownloadStatus.DOWNLOADING) it.copy(status = DownloadStatus.SAVING, speedBps = 0, activeConnections = 0) else it }
+            try {
+                if (start.toMp3) {
+                    FfmpegTool.toMp3(audioPart, joined)
+                } else if (audioUrl == null) {
+                    // Whole file only needs cutting: no sound file to join.
+                    withContext(Io.dispatcher) { videoPart.copyTo(joined, overwrite = true) }
+                } else if (TrackMerger.canJoinNatively(videoPart, audioPart)) {
+                    withContext(Io.dispatcher) {
+                        TrackMerger.merge(videoPart, audioPart, joined) { isActive }
+                    }
+                } else {
+                    val container = if (start.fileName.endsWith(".webm", ignoreCase = true)) FfmpegTool.Container.WEBM else FfmpegTool.Container.MP4
+                    FfmpegTool.join(videoPart, audioPart, joined, container)
+                }
+            } catch (e: MergeException) {
+                // A pause or removal stops the join on purpose: that is not a failure.
+                currentCoroutineContext().ensureActive()
+                throw e
+            }
+            if (start.isTrimmed) {
+                val ext = start.fileName.substringAfterLast('.', "mp4")
+                val cut = File(metaDir, "$id.cut.$ext")
+                try {
+                    FfmpegTool.trim(joined, cut, start.trimStartMs, start.trimEndMs)
+                } catch (e: MergeException) {
+                    currentCoroutineContext().ensureActive()
+                    throw e
+                }
+                withContext(Io.dispatcher) { cut.copyTo(joined, overwrite = true) }
+                cut.delete()
+            }
+            joinedMark.writeText("1")
+            File(metaDir, "$id.v.ok").delete()
+            File(metaDir, "$id.a.ok").delete()
+            videoPart.delete()
+            audioPart.delete()
+        }
+
+        val size = joined.length()
+        try {
+            withContext(Io.dispatcher) {
+                openTarget(id).use { target ->
+                    target.setLength(0)
+                    joined.inputStream().use { input ->
+                        val buf = ByteArray(256 * 1024)
+                        var position = 0L
+                        while (true) {
+                            ensureActive()
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            target.write(buf, n, position)
+                            position += n
+                        }
+                    }
+                    target.sync()
+                }
+            }
+        } catch (e: IOException) {
+            if (e is StorageException) throw e
+            throw StorageException(e)
+        }
+        joined.delete()
+        joinedMark.delete()
+        return size
+    }
+
+    /**
+     * A stream saved as `.ts` is wrapped into an `.mp4` after the download: the pieces go to a work
+     * file, ffmpeg copies them into MP4 (no re-encoding, so it takes seconds), and the MP4 becomes
+     * the saved file. When ffmpeg cannot do it, the `.ts` is kept and the failure is recorded.
+     */
+    private suspend fun downloadHlsAsMp4(
+        id: Long,
+        start: DownloadItem,
+        meta: File,
+        limiters: List<RateLimiter>,
+        context: RequestContext?,
+        report: (Long, Long, Int) -> Unit,
+    ) {
+        val tsFile = File(metaDir, "$id.hls.ts")
+        val mp4File = File(metaDir, "$id.hls.mp4")
+        val result = hls.download(
+            HlsDownloader.Params(
+                playlistUrl = start.url,
+                target = { fileTarget(tsFile) },
+                meta = meta,
+                connections = start.connections,
+                limiters = limiters,
+                context = context,
+                preferredVariantUrl = start.url,
+            ),
+            report,
+        )
+        var source = tsFile
+        var remuxed = false
+        try {
+            FfmpegTool.remuxToMp4(tsFile, mp4File)
+            source = mp4File
+            remuxed = true
+        } catch (e: Throwable) {
+            // A pause or removal stops ffmpeg on purpose: that is not a failure. Anything else
+            // (ffmpeg refused the streams, library missing) keeps the .ts.
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            currentCoroutineContext().ensureActive()
+            mp4File.delete()
+        }
+        if (remuxed) {
+            val others = _items.value.filter { it.id != id }.map { it.fileName }.toSet()
+            val name = uniqueFileName(
+                prepareEditedName(start.fileName, "mp4", others, fallbackName = start.fileName),
+                others,
+                ignoreCase = true,
+            )
+            update(id) { it.copy(fileName = name, mimeType = "video/mp4") }
+        } else {
+            update(id) { it.withEvent(DownloadEvent.REMUX_FAILED) }
+        }
+        val size = source.length()
+        try {
+            withContext(Io.dispatcher) {
+                openTarget(id).use { target ->
+                    target.setLength(0)
+                    source.inputStream().use { input ->
+                        val buf = ByteArray(256 * 1024)
+                        var position = 0L
+                        while (true) {
+                            ensureActive()
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            target.write(buf, n, position)
+                            position += n
+                        }
+                    }
+                    target.sync()
+                }
+            }
+        } catch (e: IOException) {
+            if (e is StorageException) throw e
+            throw StorageException(e)
+        }
+        tsFile.delete()
+        mp4File.delete()
+        update(id) {
+            it.copy(totalBytes = size, downloadedBytes = size, resumable = true, speedBps = 0, activeConnections = 0)
+        }
+    }
+
+    private fun fileTarget(file: File): DownloadTarget = com.deeper.download.engine.FileTarget.open(file)
+
+    /** Removes the pieces of a joined download (picture, sound, joined file, markers, resume data). */
+    private fun deleteJoinFiles(id: Long) {
+        metaDir.listFiles { f -> f.name.startsWith("$id.") }?.forEach { runCatching { it.delete() } }
     }
 
     /**
@@ -988,7 +1252,7 @@ class DownloadEngine(
                     meta = metaFile(item.id),
                     connections = item.connections,
                     validator = item.validator,
-                    context = contextFor(item),
+                    context = contextWithHeaders(item),
                 ),
             )
         }.getOrNull() ?: return false
@@ -1027,6 +1291,11 @@ class DownloadEngine(
             files.filter { file ->
                 file.name in orphanNames ||
                     (file.name.endsWith(".meta.tmp") && now - file.lastModified() > ORPHAN_TMP_AGE_MS)
+            }.forEach { file -> runCatching { file.delete() } }
+            // Work files of a stream being turned into MP4 ("<id>.hls.ts", "<id>.hls.mp4") whose download is gone.
+            files.filter { f ->
+                (f.name.endsWith(".hls.ts") || f.name.endsWith(".hls.mp4")) &&
+                    f.name.substringBefore('.').toLongOrNull().let { it == null || it !in liveIds }
             }.forEach { file -> runCatching { file.delete() } }
         }
         val keepRefs = items.mapNotNull { it.targetRef }.toSet()

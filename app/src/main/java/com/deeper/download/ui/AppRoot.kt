@@ -158,6 +158,10 @@ fun AppRoot(
         }
     }
 
+    // Clipboard watch: every time the app comes to the front (and at first open), if the
+    // clipboard holds a link that was never offered before, offer it once (the offered link is
+    // remembered in a small preferences file, so the same link never gets offered twice).
+    // Android only lets the foreground app read the clipboard, so "resume" is the earliest moment.
     LaunchedEffect(incomingPage) {
         if (incomingPage != null) {
             browserVm.openInNewTab(incomingPage)
@@ -172,17 +176,25 @@ fun AppRoot(
     // was never offered before, offer it once (the offered link is remembered
     // in a small preferences file, so the same link never gets offered twice).
     var clipboardOffer by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
-        val prefs = context.getSharedPreferences("clipboard_offer", android.content.Context.MODE_PRIVATE)
-        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-        val text = runCatching {
-            clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
-        }.getOrNull()
-        val offer = clipboardOfferLink(text, prefs.getString("last_offered_url", null))
-        if (offer != null) {
-            prefs.edit().putString("last_offered_url", offer).apply()
-            clipboardOffer = offer
+    val clipboardLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(clipboardLifecycleOwner) {
+        val check = {
+            val prefs = context.getSharedPreferences("clipboard_offer", android.content.Context.MODE_PRIVATE)
+            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            val text = runCatching {
+                clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+            }.getOrNull()
+            val offer = clipboardOfferLink(text, prefs.getString("last_offered_url", null))
+            if (offer != null) {
+                prefs.edit().putString("last_offered_url", offer).apply()
+                clipboardOffer = offer
+            }
         }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) check()
+        }
+        clipboardLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { clipboardLifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(browserFullscreen) {

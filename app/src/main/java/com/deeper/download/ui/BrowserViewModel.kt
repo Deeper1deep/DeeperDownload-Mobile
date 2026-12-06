@@ -14,6 +14,8 @@ import com.deeper.download.core.FailReason
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.FileNames
 import com.deeper.download.core.HttpFailure
+import com.deeper.download.core.streamQualityLabel
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.deeper.download.core.RequestContext
 import com.deeper.download.core.SheetRoute
 import com.deeper.download.core.SheetRouting
@@ -21,6 +23,8 @@ import com.deeper.download.core.YouTubeFormats
 import com.deeper.download.core.YouTubePresentation
 import com.deeper.download.core.YouTubeQualityList
 import com.deeper.download.core.YoutubeUrls
+import com.deeper.download.core.pairVideoWithAudio
+import kotlinx.coroutines.sync.withLock
 import com.deeper.download.core.activeTabIndex
 import com.deeper.download.core.cleanYouTubePageTitle
 import com.deeper.download.core.findFresherUrl
@@ -112,6 +116,10 @@ data class StreamVariant(
     val isAudioOnly: Boolean = false,
     /** Frames per second, 0 when unknown; shown with the resolution label when genuine. */
     val fps: Int = 0,
+    /** Headers the file's server needs (from the video-page reader). */
+    val headers: Map<String, String> = emptyMap(),
+    /** Offered as an MP3: the sound is converted with ffmpeg after download. */
+    val toMp3: Boolean = false,
     /**
      * Paired YouTube variants only: the second (audio) stream's URL and
      * the merged output container (`mp4`/`webm`), carried into the
@@ -163,6 +171,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val analyzer = LinkAnalyzer(
         deeper.httpClient,
         NewPipeYouTubeSource(deeper.httpClient, deeper.requestContextProvider),
+        videoSites = deeper.videoSites,
     )
     private val youTube = NewPipeYouTubeSource(deeper.httpClient, deeper.requestContextProvider)
 
@@ -452,6 +461,10 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         // for the same media. The hook itself only ever returns a same-host+path address (the
         // engine re-checks that too) or null.
         deeper.engine.refreshUrlHook = { item -> refreshDownloadUrl(item) }
+        deeper.engine.headersForUrlHook = { url ->
+            runCatching { controllers.values.toList().firstNotNullOfOrNull { c -> c.headersFor(url).takeIf { it.isNotEmpty() } } }
+                .getOrNull().orEmpty()
+        }
         // The one writer for the browser store: saves run one at a time, in
         // order, and always write the latest state (the same pattern the
         // download engine uses for its own store).
@@ -639,7 +652,53 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val videoPageCache = HashMap<String, MediaInfo.Stream>()
+    private val videoPageLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * A page of a known video site (not YouTube, not a private tab): yt-dlp reads the page and the
+     * sheet lists its qualities. Null when yt-dlp cannot read it; the usual scan of captured
+     * addresses then runs as before. One read per page, shared by every row on it.
+     */
+    private suspend fun resolveVideoSitePage(): MediaInfo.Stream? {
+        val page = controller.url.takeIf { it.startsWith("http") } ?: return null
+        if (activeIsPrivate() || YoutubeUrls.isYouTubeUrl(page) || !deeper.videoSites.handles(page)) return null
+        return videoPageLock.withLock {
+            videoPageCache[page] ?: run {
+                val found = deeper.videoSites.choices(page) ?: return@run null
+                val variants = found.choices.map { c ->
+                    StreamVariant(
+                        url = c.url,
+                        label = c.label,
+                        estimatedBytes = c.sizeBytes,
+                        separateAudio = false,
+                        height = c.height,
+                        isDirectFile = !c.isStream,
+                        mimeType = null,
+                        extension = c.extension,
+                        isAudioOnly = c.isAudioOnly,
+                        fps = c.fps,
+                        audioUrl = c.audioUrl,
+                        headers = c.headers,
+                    )
+                }
+                val withMp3 = variants + variants.filter { it.isAudioOnly }.take(1).map {
+                    it.copy(label = streamQualityLabel(0, 0, it.bandwidth, "audio/mpeg", "mp3", true), mimeType = "audio/mpeg", extension = "mp3", toMp3 = true)
+                }
+                MediaInfo.Stream(
+                    variants = withMp3,
+                    durationSeconds = 0.0,
+                    fragmented = false,
+                    directFiles = variants.all { it.isDirectFile },
+                    title = found.title ?: cleanYouTubePageTitle(controller.title),
+                    audioOnly = variants.all { it.isAudioOnly },
+                ).also { videoPageCache[page] = it }
+            }
+        }
+    }
+
     private suspend fun resolveSafely(media: DetectedMedia): MediaInfo = try {
+        if (!YoutubeUrls.isYouTubeVideoUrl(media.url)) resolveVideoSitePage()?.let { return it }
         when (SheetRouting.route(controller.url.takeIf { it.startsWith("http") }, media.url, media.kind == MediaKind.STREAM)) {
             SheetRoute.YOUTUBE_ENTRY -> resolveYouTube(media)
             // A captured playback address on a YouTube page: resolve the
@@ -784,6 +843,30 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 videoCodec = option.videoCodec,
             )
         }.toMutableList()
+        // Picture-only MP4 streams that have an M4A sound stream to go with them are joined after
+        // download (Android's own muxer), so they become ordinary rows instead of disabled ones.
+        pairVideoWithAudio(presentation.options).forEach { m ->
+            val i = variants.indexOfFirst { it.url == m.video.url }
+            if (i >= 0) {
+                val v = variants[i]
+                variants[i] = v.copy(
+                    separateAudio = false,
+                    audioUrl = m.audio.url,
+                    mimeType = if (m.video.extension.equals("webm", true)) "video/webm" else "video/mp4",
+                    extension = if (m.video.extension.equals("webm", true)) "webm" else "mp4",
+                    estimatedBytes = if (m.video.estimatedBytes > 0 && m.audio.estimatedBytes > 0) m.video.estimatedBytes + m.audio.estimatedBytes else -1,
+                )
+            }
+        }
+        // The best sound-only stream is also offered as an MP3 (converted with ffmpeg after download).
+        variants.filter { it.isAudioOnly }.maxByOrNull { it.bandwidth }?.let { best ->
+            variants += best.copy(
+                label = streamQualityLabel(0, 0, best.bandwidth, "audio/mpeg", "mp3", true),
+                mimeType = "audio/mpeg",
+                extension = "mp3",
+                toMp3 = true,
+            )
+        }
         // The HLS presentation is offered whenever no combined stream
         // survived — even when sound-only choices exist — so a video
         // download with picture is available instead of leaving an
@@ -823,12 +906,52 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** This context with the headers the page itself sent for the request added (its Referer, Origin and User-Agent). */
+    private fun RequestContext.withCaptured(captured: Map<String, String>, url: String): RequestContext {
+        if (captured.isEmpty()) return this
+        val host = url.toHttpUrlOrNull()?.host
+        return copy(extraHeaders = extraHeaders + captured, extraHeaderHosts = extraHeaderHosts + listOfNotNull(host))
+    }
+
+    /** Headers that made a stream's playlist readable after a 401/403, reused for its download. */
+    private val workingHeaders = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
+
+    private fun sentHeaders(url: String): Map<String, String> = controller.headersFor(url) + workingHeaders[url].orEmpty()
+
     private suspend fun resolveStream(media: DetectedMedia): MediaInfo {
         // D15: the master fetch carries the page context; a variant fetch carries the master URL
         // as its chain — the same per-playlist derivation the downloader uses — so the sheet and
         // the download agree on Referer. The effective (post-redirect) URL is the parse base.
-        val snapshot = context()
-        val master = fetchPlaylistText(if (activeIsPrivate()) privateHttp else deeper.httpClient, snapshot, media.url, chainUrl = null)
+        val client = if (activeIsPrivate()) privateHttp else deeper.httpClient
+        var snapshot = context().withCaptured(controller.headersFor(media.url), media.url)
+        val master = try {
+            fetchPlaylistText(client, snapshot, media.url, chainUrl = null)
+        } catch (e: HttpFailure) {
+            // 401/403 from a CDN that checks who is asking: retry as the page would, with its
+            // full address as Referer and its origin as Origin, then keep what worked for the
+            // variant fetches below.
+            if (e.code != 403 && e.code != 401) throw e
+            val page = snapshot.pageUrl ?: throw e
+            val origin = RequestHeaders.originOf(page) ?: throw e
+            snapshot = snapshot.copy(extraHeaders = snapshot.extraHeaders + mapOf("Referer" to page, "Origin" to origin))
+            // Second chance: the media server's own address as Referer (an embedded player's frame
+            // is usually served from it, and the top page address is then the wrong one).
+            val own = media.url.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}" }
+            val attempts = listOfNotNull(snapshot, own?.let { snapshot.copy(extraHeaders = snapshot.extraHeaders + mapOf("Referer" to "$it/", "Origin" to it)) })
+            var last: HttpFailure = e
+            var got: FetchedPlaylist? = null
+            for ((i, ctx) in attempts.withIndex()) {
+                try {
+                    got = fetchPlaylistText(client, ctx, media.url, chainUrl = null)
+                    workingHeaders[media.url] = ctx.extraHeaders
+                    snapshot = ctx
+                    break
+                } catch (e2: HttpFailure) {
+                    last = HttpFailure(e2.code, "retry ${i + 1}/${attempts.size} failed; first=${e.code}; " + (e2.detail ?: ""))
+                }
+            }
+            got ?: throw last
+        }
         val parsed = HlsPlaylist.parse(master.text, master.effectiveUrl)
             ?: return if (SheetRouting.isDashManifest(master.text)) MediaInfo.DashUnsupported
             else MediaInfo.StreamFailed(FailReason.NOT_PLAYLIST)
@@ -847,7 +970,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 // All levels have the same length, so one of them tells us the duration.
                 val sample = parsed.variants.firstOrNull { !it.separateAudio } ?: parsed.variants.first()
                 val innerFetch = runCatching {
-                    fetchPlaylistText(if (activeIsPrivate()) privateHttp else deeper.httpClient, snapshot, sample.url, chainUrl = master.effectiveUrl)
+                    fetchPlaylistText(client, snapshot, sample.url, chainUrl = master.effectiveUrl)
                 }.getOrNull()
                 val inner = innerFetch?.let { HlsPlaylist.parse(it.text, it.effectiveUrl) as? HlsPlaylist.Media }
                 if (inner != null && !inner.supported) return MediaInfo.StreamUnsupported
@@ -1003,10 +1126,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 // name the analyzer resolved for them. Either way the name
                 // comes from [defaultFileName], with an edit applied on top.
                 val defaultName = defaultFileName(media) ?: return false
+                val candidate0 = info.candidate
                 val candidate = info.candidate.copy(
                     fileName = applyNameOverride(defaultName, nameOverride, takenNames),
                     referer = page,
                     isPrivate = activeIsPrivate(),
+                    headers = candidate0.headers + sentHeaders(media.url),
                 )
                 deeper.engine.add(listOf(candidate))
                 true
@@ -1042,6 +1167,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                                 referer = page,
                                 isPrivate = activeIsPrivate(),
                                 audioUrl = chosen.audioUrl,
+                                headers = chosen.headers + sentHeaders(media.url),
+                                toMp3 = chosen.toMp3,
                                 mergeContainer = chosen.mergeContainer,
                                 sourceKey = chosen.sourceKey,
                                 sourcePage = chosen.sourcePage ?: page,
@@ -1063,6 +1190,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                             isStream = true,
                             referer = page,
                             isPrivate = activeIsPrivate(),
+                            headers = chosen.headers + sentHeaders(media.url),
                         ),
                     ),
                 )
@@ -1118,7 +1246,15 @@ internal suspend fun fetchPlaylistText(
         .tag(RequestContext::class.java, context)
         .build()
     return client.newCall(request).executeCancellable { resp ->
-        if (!resp.isSuccessful) throw HttpFailure(resp.code)
+        if (!resp.isSuccessful) {
+            // Names only, never values: which headers really went out on the failing request.
+            val sent = resp.request.headers.names().sortedBy { it.lowercase() }.joinToString(",")
+            val u = resp.request.url
+            val detail = "host=${u.host} sent=[$sent] cookie=${if (resp.request.header("Cookie") != null) "yes" else "no"}" +
+                " token-in-url=${if (u.query != null) "yes" else "no"} redirected=${if (resp.priorResponse != null) "yes" else "no"}" +
+                " ${resp.protocol}" + (resp.header("server")?.let { " server=${it.take(24)}" } ?: "")
+            throw HttpFailure(resp.code, detail)
+        }
         val body = resp.body ?: throw IOException("Empty response")
         val bytes = RequestHeaders.readAtMost(body.byteStream(), maxBytes)
             ?: throw PlaylistTooLargeException()

@@ -772,7 +772,7 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
 private fun withReason(message: String, reason: FailReason?): String {
     if (reason?.kind == FailReason.Kind.UNAVAILABLE) return stringResource(R.string.analysis_unavailable)
     val text = when (reason?.kind) {
-        FailReason.Kind.HTTP -> "HTTP ${reason?.code ?: 0}"
+        FailReason.Kind.HTTP -> "HTTP ${reason?.code ?: 0}" + (reason?.detail?.let { "\n$it" } ?: "")
         FailReason.Kind.NOT_PLAYLIST -> stringResource(R.string.media_reason_not_playlist)
         FailReason.Kind.NETWORK -> stringResource(R.string.media_reason_network)
         FailReason.Kind.PLAYLIST_TOO_LARGE -> stringResource(R.string.media_reason_playlist_too_large)

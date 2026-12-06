@@ -17,6 +17,8 @@ data class DownloadEvent(val time: Long, val code: String, val arg: String? = nu
         const val COMPLETED = "completed"
         const val WIFI_HOLD = "wifi_hold"
         const val SAVE_FOLDER_FALLBACK = "save_folder_fallback"
+        /** The stream could not be wrapped into an MP4; the original .ts file was kept. */
+        const val REMUX_FAILED = "remux_failed"
         /** The engine swapped in a refreshed URL after a 403/410 and retried once (D24). */
         const val REFRESHED = "refreshed"
     }
@@ -81,7 +83,18 @@ data class DownloadItem(
     val createdAt: Long,
     /** True when [url] is an HLS playlist that is downloaded piece by piece. */
     val isStream: Boolean = false,
+    /** Sound file joined to [url] (a picture-only file) when the download ends; null for ordinary downloads. */
+    val audioUrl: String? = null,
+    /** [url] is a video page: the real file is chosen when the download starts (playlist entries). */
+    val resolveLater: Boolean = false,
+    /** The sound file is turned into an MP3 (ffmpeg) when it has been downloaded. */
+    val toMp3: Boolean = false,
+    /** Keep only the part from [trimStartMs] to [trimEndMs] (0 = to the end), cut with ffmpeg after the download. */
+    val trimStartMs: Long = 0,
+    val trimEndMs: Long = 0,
     val referer: String? = null,
+    /** Headers the file's server needs, from the video-page reader; empty for ordinary downloads. */
+    val headers: Map<String, String> = emptyMap(),
     /** Started from a private tab: sent without normal-profile cookies. */
     val isPrivate: Boolean = false,
     /** Where the file is being written right now: a pending MediaStore entry or a file. Becomes [savedUri] when done. */
@@ -105,7 +118,6 @@ data class DownloadItem(
      * so a paired download survives restarts, retries and queue
      * operations with its pairing intact.
      */
-    val audioUrl: String? = null,
     /** The audio leg's file name when the caller supplied one; the engine derives its temp files from the download id when null. */
     val audioFileName: String? = null,
     val mergeContainer: String? = null,
@@ -128,3 +140,6 @@ data class DownloadItem(
         const val MAX_EVENTS = 40
     }
 }
+
+/** True when only a part of the file is kept (cut with ffmpeg after the download). */
+val DownloadItem.isTrimmed: Boolean get() = trimStartMs > 0 || trimEndMs > 0

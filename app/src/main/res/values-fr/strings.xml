@@ -558,6 +558,24 @@
     <string name="rename_title">Renommer le fichier</string>
     <string name="snack_rename_failed">Impossible de renommer le fichier</string>
     <string name="snack_renamed">Renommé</string>
+    <string name="settings_bubble">Floating progress bubble</string>
+    <string name="settings_bubble_hint">Shows download progress over other apps while downloads run. Tap it to open the app, drag it to move it.</string>
+    <string name="settings_bubble_needs_permission">The bubble is on but the permission is missing. Allow \"Display over other apps\".</string>
+    <string name="bubble_permission_title">Allow display over other apps</string>
+    <string name="bubble_permission_body">To show the progress bubble over other apps, Deeper Download needs the \"Display over other apps\" permission. Settings will open: turn it on for this app, then come back.</string>
+    <string name="bubble_permission_go">Open settings</string>
+    <string name="bubble_permission_cancel">Cancel</string>
+    <string name="open_in_chrome">Open in Chrome</string>
+    <string name="add_video_found">Video found · choose a quality</string>
+    <string name="add_trim_title">Download a part only</string>
+    <string name="add_trim_hint">Choose where it starts and ends</string>
+    <string name="add_trim_start">Start (e.g. 1:30)</string>
+    <string name="add_trim_end">End (blank = to the end)</string>
+    <string name="add_trim_invalid">Check the times: the end must come after the start</string>
+    <string name="add_trim_note">The cut starts at the nearest key frame before the start and is made after the download finishes.</string>
+    <string name="add_save_to">Save to (tap to change)</string>
+    <string name="add_later">Later</string>
+    <string name="add_audio_only">Audio only</string>
     <string name="bx_cert_error">Problème de certificat</string>
     <string name="bx_secure_body">La connexion à ce site est chiffrée. Cela ne signifie pas que le site est digne de confiance.</string>
     <string name="bx_insecure_body">La connexion n’est pas chiffrée. N’y saisissez ni mots de passe ni données de paiement.</string>
@@ -616,4 +634,5 @@
     <string name="update_install_denied">L’autorisation d’installation n’a pas été accordée. Vous pouvez réessayer ou ouvrir les paramètres.</string>
     <string name="update_dismiss">Plus tard</string>
     <string name="update_current_version" formatted="true">Version actuelle : %1$s</string>
+    <string name="event_remux_failed">Conversion en MP4 impossible, fichier .ts conservé</string>
 </resources>

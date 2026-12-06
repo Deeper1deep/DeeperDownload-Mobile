@@ -558,6 +558,24 @@
     <string name="rename_title">Mudar o nome do ficheiro</string>
     <string name="snack_rename_failed">Não foi possível mudar o nome do ficheiro</string>
     <string name="snack_renamed">Nome alterado</string>
+    <string name="settings_bubble">Floating progress bubble</string>
+    <string name="settings_bubble_hint">Shows download progress over other apps while downloads run. Tap it to open the app, drag it to move it.</string>
+    <string name="settings_bubble_needs_permission">The bubble is on but the permission is missing. Allow \"Display over other apps\".</string>
+    <string name="bubble_permission_title">Allow display over other apps</string>
+    <string name="bubble_permission_body">To show the progress bubble over other apps, Deeper Download needs the \"Display over other apps\" permission. Settings will open: turn it on for this app, then come back.</string>
+    <string name="bubble_permission_go">Open settings</string>
+    <string name="bubble_permission_cancel">Cancel</string>
+    <string name="open_in_chrome">Open in Chrome</string>
+    <string name="add_video_found">Video found · choose a quality</string>
+    <string name="add_trim_title">Download a part only</string>
+    <string name="add_trim_hint">Choose where it starts and ends</string>
+    <string name="add_trim_start">Start (e.g. 1:30)</string>
+    <string name="add_trim_end">End (blank = to the end)</string>
+    <string name="add_trim_invalid">Check the times: the end must come after the start</string>
+    <string name="add_trim_note">The cut starts at the nearest key frame before the start and is made after the download finishes.</string>
+    <string name="add_save_to">Save to (tap to change)</string>
+    <string name="add_later">Later</string>
+    <string name="add_audio_only">Audio only</string>
     <string name="bx_cert_error">Problema de certificado</string>
     <string name="bx_secure_body">A ligação a este site é cifrada. Isso não significa que o site seja de confiança.</string>
     <string name="bx_insecure_body">A ligação não é cifrada. Não introduza palavras-passe nem dados de pagamento.</string>
@@ -616,4 +634,5 @@
     <string name="update_install_denied">A permissão de instalação não foi concedida. Pode tentar novamente ou abrir as Definições.</string>
     <string name="update_dismiss">Mais tarde</string>
     <string name="update_current_version" formatted="true">Versão atual: %1$s</string>
+    <string name="event_remux_failed">Não foi possível converter para MP4, arquivo .ts mantido</string>
 </resources>

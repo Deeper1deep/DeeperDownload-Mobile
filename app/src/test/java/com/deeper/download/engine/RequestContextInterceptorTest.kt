@@ -10,6 +10,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -30,6 +31,22 @@ class RequestContextInterceptorTest {
 
     private fun tagged(url: String, context: RequestContext): Request =
         httpsRequest(url).newBuilder().tag(RequestContext::class.java, context).build()
+
+    @Test
+    fun extraHeadersWinAndCookieStaysOnItsSite() {
+        val context = RequestContext(
+            "https://www.example.com/v", "Tag-UA",
+            extraHeaders = mapOf("User-Agent" to "Reader-UA", "Referer" to "https://www.example.com/", "Cookie" to "s=1"),
+            extraHeaderHosts = setOf("v16.example.com"),
+        )
+        val same = RequestContextInterceptor.applyContext(tagged("https://v16.example.com/a.mp4", context), null, null)
+        assertEquals("Reader-UA", same.header("User-Agent"))
+        assertEquals("https://www.example.com/", same.header("Referer"))
+        assertEquals("s=1", same.header("Cookie"))
+        val other = RequestContextInterceptor.applyContext(tagged("https://cdn.other.net/a.mp4", context), null, null)
+        assertEquals("Reader-UA", other.header("User-Agent"))
+        assertNull(other.header("Cookie"))
+    }
 
     // ---- The pure per-hop decision (https URLs MockWebServer cannot serve) ----
 
