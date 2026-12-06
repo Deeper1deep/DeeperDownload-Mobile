@@ -360,6 +360,10 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         // for the same media. The hook itself only ever returns a same-host+path address (the
         // engine re-checks that too) or null.
         deeper.engine.refreshUrlHook = { item -> refreshDownloadUrl(item) }
+        deeper.engine.headersForUrlHook = { url ->
+            runCatching { controllers.values.toList().firstNotNullOfOrNull { c -> c.headersFor(url).takeIf { it.isNotEmpty() } } }
+                .getOrNull().orEmpty()
+        }
         // The one writer for the browser store: saves run one at a time, in
         // order, and always write the latest state (the same pattern the
         // download engine uses for its own store).

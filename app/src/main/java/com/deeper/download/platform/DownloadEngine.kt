@@ -95,6 +95,13 @@ class DownloadEngine(
      * same media (same host + path) and records a `refreshed` event.
      */
     var refreshUrlHook: (suspend (DownloadItem) -> String?)? = null
+
+    /**
+     * Set by the browser view model: the Referer/Origin/User-Agent the page's player sent when it
+     * requested a (fresh) address, or empty. Merged into a download's headers when its link is
+     * refreshed, so the new link is fetched the way the page fetched it.
+     */
+    var headersForUrlHook: ((String) -> Map<String, String>)? = null
     private class StorageException(cause: Throwable) : IOException(cause)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -495,6 +502,7 @@ class DownloadEngine(
                         update(id) {
                             it.copy(
                                 url = fresh,
+                                headers = it.headers + runCatching { headersForUrlHook?.invoke(fresh) }.getOrNull().orEmpty(),
                                 downloadedBytes = 0,
                                 diagnostics = DownloadDiagnostics(
                                     stage = e.stage,
