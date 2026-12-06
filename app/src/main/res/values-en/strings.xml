@@ -618,4 +618,11 @@
     <string name="update_current_version" formatted="true">Current version: %1$s</string>
     <string name="filter_failed">Failed</string>
     <string name="summary_failed">Failed</string>
+    <string name="batch_invalid" formatted="true">%1$d invalid links will be skipped</string>
+    <string name="tabs_close_all">Close all tabs</string>
+    <string name="tabs_close_all_body">All open tabs, including private ones, will be closed. A new blank tab will open.</string>
+    <string name="files_search_hint">Search files</string>
+    <string name="files_view_grid">Grid view</string>
+    <string name="files_view_list">List view</string>
+    <string name="files_no_results">No matching files</string>
 </resources>

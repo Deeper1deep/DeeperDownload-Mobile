@@ -63,6 +63,15 @@ fun closeBrowserTab(
     return remaining to neighbour.id
 }
 
+/**
+ * Closes every tab at once. The browser is never left without a tab, so the
+ * result is one fresh blank tab (id [blankId]), which is also the active one.
+ */
+fun closeAllBrowserTabs(blankId: String): Pair<List<BrowserTabState>, String> {
+    val blank = BrowserTabState(id = blankId)
+    return listOf(blank) to blank.id
+}
+
 /** Where the active tab sits in the list (0 when it is not there), for remembering it across restarts. */
 fun activeTabIndex(tabs: List<BrowserTabState>, activeId: String): Int =
     tabs.indexOfFirst { it.id == activeId }.coerceAtLeast(0)

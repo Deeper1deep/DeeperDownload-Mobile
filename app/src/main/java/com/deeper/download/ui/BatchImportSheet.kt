@@ -4,6 +4,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -112,35 +119,33 @@ fun BatchImportSheet(
 
             when {
                 text.isBlank() -> Unit
-                preview.total == 0 -> Text(
+                preview.total == 0 && preview.invalid.isEmpty() -> Text(
                     stringResource(R.string.batch_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.error,
                 )
                 else -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (preview.total > 0) {
                         Text(
                             stringResource(R.string.batch_found, preview.total),
                             style = MaterialTheme.typography.titleSmall,
                             color = c.textPrimary,
                         )
-                        if (preview.duplicates.isNotEmpty()) {
-                            Text(
-                                stringResource(R.string.batch_duplicates, preview.duplicates.size),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = c.warning,
-                            )
-                        }
                     }
-                    preview.fresh.forEach { link ->
-                        Text(
-                            link,
-                            style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
-                            color = c.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    if (preview.duplicates.isNotEmpty()) {
+                        InfoBanner(
+                            text = stringResource(R.string.batch_duplicates, preview.duplicates.size),
+                            tone = BannerTone.WARNING,
                         )
                     }
+                    if (preview.invalid.isNotEmpty()) {
+                        InfoBanner(
+                            text = stringResource(R.string.batch_invalid, preview.invalid.size),
+                            tone = BannerTone.ERROR,
+                        )
+                    }
+                    preview.fresh.forEach { link -> BatchLinkRow(link, valid = true) }
+                    preview.invalid.forEach { link -> BatchLinkRow(link, valid = false) }
                     Button(
                         onClick = {
                             vm.startBatch(preview.fresh)
@@ -155,5 +160,27 @@ fun BatchImportSheet(
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+/** One link of the import preview, marked valid (will be added) or invalid (will be skipped). */
+@Composable
+private fun BatchLinkRow(link: String, valid: Boolean) {
+    val c = Deeper.colors
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Icon(
+            if (valid) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+            contentDescription = null,
+            tint = if (valid) c.success else c.error,
+            modifier = Modifier.size(IconSizes.sm),
+        )
+        Text(
+            link,
+            style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
+            color = if (valid) c.textSecondary else c.error,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
     }
 }

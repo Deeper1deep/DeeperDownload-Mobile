@@ -618,4 +618,11 @@
     <string name="update_current_version" formatted="true">Mevcut sürüm: %1$s</string>
     <string name="filter_failed">Başarısız</string>
     <string name="summary_failed">Başarısız</string>
+    <string name="batch_invalid" formatted="true">%1$d geçersiz bağlantı atlanacak</string>
+    <string name="tabs_close_all">Tüm sekmeleri kapat</string>
+    <string name="tabs_close_all_body">Gizli olanlar dahil tüm açık sekmeler kapatılacak. Yeni bir boş sekme açılacak.</string>
+    <string name="files_search_hint">Dosyalarda ara</string>
+    <string name="files_view_grid">Izgara görünümü</string>
+    <string name="files_view_list">Liste görünümü</string>
+    <string name="files_no_results">Eşleşen dosya yok</string>
 </resources>

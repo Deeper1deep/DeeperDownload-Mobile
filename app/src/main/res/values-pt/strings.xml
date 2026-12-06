@@ -618,4 +618,11 @@
     <string name="update_current_version" formatted="true">Versão atual: %1$s</string>
     <string name="filter_failed">Com falha</string>
     <string name="summary_failed">Falhas</string>
+    <string name="batch_invalid" formatted="true">%1$d links inválidos serão ignorados</string>
+    <string name="tabs_close_all">Fechar todas as guias</string>
+    <string name="tabs_close_all_body">Todas as guias abertas, inclusive as privadas, serão fechadas. Uma nova guia em branco será aberta.</string>
+    <string name="files_search_hint">Pesquisar arquivos</string>
+    <string name="files_view_grid">Visualização em grade</string>
+    <string name="files_view_list">Visualização em lista</string>
+    <string name="files_no_results">Nenhum arquivo encontrado</string>
 </resources>

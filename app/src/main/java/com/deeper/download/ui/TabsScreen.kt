@@ -39,6 +39,7 @@ fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Un
     val c = Deeper.colors
     val tabs by vm.tabs.collectAsStateWithLifecycle()
     val activeId by vm.activeTabId.collectAsStateWithLifecycle()
+    var confirmCloseAll by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(onBack = onClose)
     Surface(Modifier.fillMaxSize(), color = c.background, contentColor = c.textPrimary) {
         Column {
@@ -46,6 +47,7 @@ fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Un
                 IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back)) }
                 Text(stringResource(R.string.tabs_title) + " (" + tabs.size + ")", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 IconButton(onClick = onNewPrivate) { Icon(Icons.Rounded.VisibilityOff, stringResource(R.string.tabs_new_incognito)) }
+                IconButton(onClick = { confirmCloseAll = true }) { Icon(Icons.Rounded.DeleteSweep, stringResource(R.string.tabs_close_all)) }
             }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(150.dp),
@@ -92,5 +94,23 @@ fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Un
                 icon = Icons.Rounded.Add,
             )
         }
+    }
+    if (confirmCloseAll) {
+        AlertDialog(
+            onDismissRequest = { confirmCloseAll = false },
+            containerColor = c.surface,
+            title = { Text(stringResource(R.string.tabs_close_all), color = c.textPrimary) },
+            text = { Text(stringResource(R.string.tabs_close_all_body), color = c.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmCloseAll = false
+                    vm.closeAllTabs()
+                    onClose()
+                }) { Text(stringResource(R.string.tabs_close_all), color = c.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmCloseAll = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
     }
 }

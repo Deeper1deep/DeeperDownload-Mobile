@@ -619,4 +619,11 @@
     <string name="update_current_version" formatted="true">الإصدار الحالي: %1$s</string>
     <string name="filter_failed">فاشلة</string>
     <string name="summary_failed">فاشلة</string>
+    <string name="batch_invalid" formatted="true">%1$d من الروابط غير صالحة وسيتم تخطيها</string>
+    <string name="tabs_close_all">إغلاق كل التبويبات</string>
+    <string name="tabs_close_all_body">سيتم إغلاق كل التبويبات المفتوحة بما فيها الخاصة، وسيُفتح تبويب فارغ جديد.</string>
+    <string name="files_search_hint">ابحث في الملفات</string>
+    <string name="files_view_grid">عرض شبكي</string>
+    <string name="files_view_list">عرض قائمة</string>
+    <string name="files_no_results">لا توجد ملفات مطابقة</string>
 </resources>

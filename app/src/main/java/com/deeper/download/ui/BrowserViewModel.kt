@@ -25,6 +25,7 @@ import com.deeper.download.core.activeTabIndex
 import com.deeper.download.core.cleanYouTubePageTitle
 import com.deeper.download.core.findFresherUrl
 import com.deeper.download.core.clampTextZoom
+import com.deeper.download.core.closeAllBrowserTabs
 import com.deeper.download.core.closeBrowserTab
 import com.deeper.download.core.openBrowserTab
 import com.deeper.download.core.qualityLabel
@@ -348,6 +349,23 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (closing.incognito && updated.none { it.incognito }) {
             privateSession.end()
         }
+        persistBrowserData()
+        refreshRequestContext()
+    }
+
+    /**
+     * Closes every tab and leaves one fresh blank tab. All WebViews are destroyed; when any tab was private
+     * the private profile is deleted too, exactly as when the last private tab is closed one by one.
+     */
+    fun closeAllTabs() {
+        val hadPrivate = _tabs.value.any { it.incognito }
+        val (updated, newActive) = closeAllBrowserTabs(newTabId())
+        previews.clear()
+        controllers.values.toList().forEach { it.destroy() }
+        controllers.clear()
+        _tabs.value = updated
+        _activeTabId.value = newActive
+        if (hadPrivate) privateSession.end()
         persistBrowserData()
         refreshRequestContext()
     }

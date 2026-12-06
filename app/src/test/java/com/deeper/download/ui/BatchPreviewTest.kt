@@ -61,3 +61,16 @@ class BatchPreviewTest {
         assertEquals(1, preview.total)
     }
 }
+
+class BatchPreviewInvalidTest {
+    @Test
+    fun invalidLinksAreCountedSeparatelyAndNeverInTotal() {
+        val preview = buildBatchPreview(
+            "https://example.com/a https://bad htp://x.org/y",
+            existingUrls = emptyList(),
+        )
+        org.junit.Assert.assertEquals(listOf("https://example.com/a"), preview.fresh)
+        org.junit.Assert.assertEquals(listOf("https://bad", "htp://x.org/y"), preview.invalid)
+        org.junit.Assert.assertEquals(1, preview.total)
+    }
+}

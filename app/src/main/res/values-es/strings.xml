@@ -618,4 +618,11 @@
     <string name="update_current_version" formatted="true">Versión actual: %1$s</string>
     <string name="filter_failed">Fallidas</string>
     <string name="summary_failed">Fallidas</string>
+    <string name="batch_invalid" formatted="true">%1$d enlaces no válidos se omitirán</string>
+    <string name="tabs_close_all">Cerrar todas las pestañas</string>
+    <string name="tabs_close_all_body">Se cerrarán todas las pestañas abiertas, incluidas las privadas. Se abrirá una pestaña en blanco.</string>
+    <string name="files_search_hint">Buscar archivos</string>
+    <string name="files_view_grid">Vista de cuadrícula</string>
+    <string name="files_view_list">Vista de lista</string>
+    <string name="files_no_results">Ningún archivo coincide</string>
 </resources>
