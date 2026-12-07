@@ -667,6 +667,8 @@
     <string name="privacy_clear_cookies">Cookies löschen</string>
     <string name="privacy_clear_cache">Cache leeren</string>
     <string name="privacy_clear_site_data">Website-Daten löschen (Speicher)</string>
+    <string name="privacy_reset_adblock">Werbeblocker zurücksetzen</string>
+    <string name="privacy_reset_adblock_done">Werbeblocker wird zurückgesetzt, Listen werden neu geladen</string>
     <string name="privacy_cleared">Fertig</string>
     <string name="privacy_dnt_note">„Do Not Track“ ist nur eine Bitte. Websites können sie ignorieren.</string>
     <string name="protection_js_site">JavaScript auf dieser Seite</string>

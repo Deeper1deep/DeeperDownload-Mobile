@@ -667,6 +667,8 @@
     <string name="privacy_clear_cookies">Очистить cookie</string>
     <string name="privacy_clear_cache">Очистить кэш</string>
     <string name="privacy_clear_site_data">Очистить данные сайтов (хранилище)</string>
+    <string name="privacy_reset_adblock">Сбросить блокировщик рекламы</string>
+    <string name="privacy_reset_adblock_done">Блокировщик сбрасывается, списки загружаются заново</string>
     <string name="privacy_cleared">Готово</string>
     <string name="privacy_dnt_note">«Не отслеживать» — лишь просьба. Сайты могут её игнорировать.</string>
     <string name="protection_js_site">JavaScript на этом сайте</string>

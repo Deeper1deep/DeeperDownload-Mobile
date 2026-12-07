@@ -667,6 +667,8 @@
     <string name="privacy_clear_cookies">Effacer les cookies</string>
     <string name="privacy_clear_cache">Vider le cache</string>
     <string name="privacy_clear_site_data">Effacer les données des sites (stockage)</string>
+    <string name="privacy_reset_adblock">Réinitialiser le bloqueur de pubs</string>
+    <string name="privacy_reset_adblock_done">Réinitialisation du bloqueur et nouveau téléchargement des listes</string>
     <string name="privacy_cleared">Terminé</string>
     <string name="privacy_dnt_note">« Ne pas suivre » n\'est qu\'une demande. Les sites peuvent l\'ignorer.</string>
     <string name="protection_js_site">JavaScript sur ce site</string>

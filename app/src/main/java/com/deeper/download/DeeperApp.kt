@@ -83,9 +83,13 @@ class DeeperApp : Application() {
                     runCatching {
                         val view = android.webkit.WebView(this)
                         view.clearCache(true)
+                        // Saved site data (storage that sites keep, where ad code can survive an update). Cookies and logins stay.
+                        android.webkit.WebStorage.getInstance().deleteAllData()
                         view.destroy()
                     }
                 }
+                // The ad lists are downloaded again and the blocker is rebuilt at this start.
+                prefs.edit().putBoolean(com.deeper.download.browser.ProtectionManager.K_RESET_PENDING, true).apply()
             }
             prefs.edit().putLong("last_version_code", now).apply()
         }

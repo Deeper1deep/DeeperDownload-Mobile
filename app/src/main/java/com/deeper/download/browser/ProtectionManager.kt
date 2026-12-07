@@ -262,9 +262,34 @@ class ProtectionManager(
     /** Loads what is on disk, then refreshes the lists in the background when they are older than a day. */
     fun start() {
         scope.launch {
+            // After an app update the lists are treated as stale, so they are downloaded again at once.
+            val state = context.getSharedPreferences("app_state", Context.MODE_PRIVATE)
+            if (state.getBoolean(K_RESET_PENDING, false)) {
+                state.edit().putBoolean(K_RESET_PENDING, false).apply()
+                markListsStale()
+            }
             rebuild()
             val stale = _lists.value.any { System.currentTimeMillis() - it.updatedAt > DAY_MS }
             if (stale) updateNow()
+        }
+    }
+
+    private fun markListsStale() {
+        val e = prefs.edit()
+        _lists.value.forEach { e.putLong(K_UPDATED + it.list.id, 0) }
+        e.apply()
+        _lists.update { all -> all.map { it.copy(updatedAt = 0) } }
+    }
+
+    /**
+     * The "Reset ad blocker" action: rebuilds the engine from the lists on hand right away (the bundled copies
+     * when nothing was downloaded) and downloads every list again. Switches, user rules and allowed sites are kept.
+     */
+    fun resetAdBlocker() {
+        markListsStale()
+        scope.launch {
+            rebuild()
+            updateNow()
         }
     }
 
@@ -460,10 +485,17 @@ class ProtectionManager(
         for (status in _lists.value) {
             val list = status.list
             val file = File(dir, "${list.id}.txt")
-            if (!file.exists()) continue
+            // No downloaded copy: use the copy bundled in the app (built-in lists only), so a fresh install or a reset is never unprotected.
+            val hasBundled = !status.custom && runCatching { context.assets.open("filters/${list.id}.txt").close(); true }.getOrDefault(false)
+            val reader: (() -> java.io.BufferedReader)? = when {
+                file.exists() -> { { file.bufferedReader() } }
+                hasBundled -> { { context.assets.open("filters/${list.id}.txt").bufferedReader() } }
+                else -> null
+            }
+            if (reader == null) continue
             runCatching {
                 var lines = 0
-                file.bufferedReader().useLines { seq ->
+                reader().useLines { seq ->
                     val counted = seq.onEach { if (it.isNotEmpty() && it[0] != '!' && it[0] != '[') lines++ }
                     // A switched-off list is counted for display but kept out of the engine.
                     if (status.enabled) builder.addLines(counted, list.kind) else counted.forEach { }
@@ -489,6 +521,7 @@ class ProtectionManager(
         )
         private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val MAX_LIST_BYTES = 20L * 1024 * 1024
+        const val K_RESET_PENDING = "ads_reset_pending"
         private const val K_ENABLED = "enabled"
         private const val K_COSMETIC = "cosmetic_enabled"
         private const val K_TRACKING = "tracking_protection"

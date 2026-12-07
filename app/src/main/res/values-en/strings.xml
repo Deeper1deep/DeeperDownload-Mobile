@@ -667,6 +667,8 @@
     <string name="privacy_clear_cookies">Clear cookies</string>
     <string name="privacy_clear_cache">Clear cache</string>
     <string name="privacy_clear_site_data">Clear site data (storage)</string>
+    <string name="privacy_reset_adblock">Reset ad blocker</string>
+    <string name="privacy_reset_adblock_done">Resetting the ad blocker and downloading the lists again</string>
     <string name="privacy_cleared">Done</string>
     <string name="privacy_dnt_note">Do Not Track is only a request. Sites can ignore it.</string>
     <string name="protection_js_site">JavaScript on this site</string>
