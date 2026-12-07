@@ -67,7 +67,7 @@ fun LibraryScreen(
                     }
                 }
             }
-            TabRow(selectedTabIndex = tab.ordinal, containerColor = c.background, contentColor = c.primary) {
+            TabRow(selectedTabIndex = tab.ordinal, containerColor = c.background, contentColor = c.primary, divider = { HorizontalDivider(color = c.border) }) {
                 LibraryTab.entries.forEach {
                     Tab(
                         selected = tab == it,
@@ -77,13 +77,12 @@ fun LibraryScreen(
                     )
                 }
             }
-            OutlinedTextField(
-                query, { query = it },
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.search_hint)) },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+            SearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = stringResource(R.string.search_hint),
+                clearDescription = stringResource(R.string.action_close),
+                modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
             )
             when (tab) {
                 LibraryTab.BOOKMARKS -> {

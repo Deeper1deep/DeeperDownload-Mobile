@@ -103,7 +103,7 @@ fun BrowserBottomBar(
     val tabsLabel = stringResource(R.string.tabs_title)
     Column(Modifier.fillMaxWidth().background(if (incognito) c.primaryContainer else c.surface)) {
         HorizontalDivider(color = c.border)
-        Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, enabled = canBack) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
             }
@@ -114,8 +114,8 @@ fun BrowserBottomBar(
                 Icon(Icons.Rounded.Home, contentDescription = stringResource(R.string.browser_home), tint = if (atHome) c.primary else LocalContentColor.current)
             }
             IconButton(onClick = onTabs, modifier = Modifier.semantics { contentDescription = tabsLabel }) {
-                Box(Modifier.size(22.dp).border(2.dp, LocalContentColor.current, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-                    Text(tabCount.toString(), style = MaterialTheme.typography.labelSmall.merge(NumberStyle))
+                Box(Modifier.size(24.dp).border(2.dp, c.primary, RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+                    Text(tabCount.toString(), style = MaterialTheme.typography.labelSmall.merge(NumberStyle), color = c.primary)
                 }
             }
             IconButton(onClick = onMenu) {

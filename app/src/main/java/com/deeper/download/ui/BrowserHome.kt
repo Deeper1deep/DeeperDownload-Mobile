@@ -1,5 +1,6 @@
 package com.deeper.download.ui
 
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,9 +53,9 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
     ) {
         Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(Spacing.xxl))
-            DeeperLogo(64.dp)
-            Spacer(Modifier.height(Spacing.sm))
-            Text("Deeper", style = MaterialTheme.typography.headlineMedium, color = c.textPrimary)
+            Box(Modifier.size(96.dp).clip(CircleShape).background(heroBrush()), contentAlignment = Alignment.Center) { DeeperLogo(60.dp) }
+            Spacer(Modifier.height(Spacing.md))
+            Text("Deeper", style = MaterialTheme.typography.displaySmall.copy(brush = brandBrush(angled = false)))
             Spacer(Modifier.height(Spacing.xl - Spacing.xs))
             OutlinedTextField(
                 value = query,
@@ -63,6 +64,15 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
                 placeholder = { Text(stringResource(R.string.browser_address_hint), maxLines = 1) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 shape = CircleShape,
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = c.surfaceVariant,
+                    unfocusedContainerColor = c.surfaceVariant,
+                    focusedBorderColor = c.primary,
+                    unfocusedBorderColor = c.border,
+                    cursorColor = c.primary,
+                    focusedLeadingIconColor = c.primary,
+                    unfocusedLeadingIconColor = c.textSecondary,
+                ),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = KeyboardType.Uri),
                 keyboardActions = KeyboardActions(onGo = { if (query.isNotBlank()) { onOpen(query); query = "" } }),
@@ -107,15 +117,19 @@ fun BrowserHome(vm: BrowserViewModel, onOpen: (String) -> Unit, onSeeHistory: ()
             Spacer(Modifier.height(Spacing.md))
             DeeperCard(Modifier.fillMaxWidth(), onClick = onProtection) {
                 Row(Modifier.padding(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Shield, null, tint = if (enabled) c.secondary else c.textMuted)
+                    Box(
+                        Modifier.size(44.dp).clip(RoundedCornerShape(Radii.md)).background((if (enabled) c.secondary else c.textMuted).copy(alpha = TintAlpha.strong)),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.Shield, null, tint = if (enabled) c.secondary else c.textMuted) }
                     Spacer(Modifier.width(Spacing.md))
-                    Column {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(stringResource(if (enabled) R.string.protection_on else R.string.protection_off), style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
                         Text(
                             stringResource(R.string.bx_blocked_total, totals.ads + totals.trackers + totals.popups),
-                            style = MaterialTheme.typography.bodySmall, color = c.textSecondary,
+                            style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textSecondary,
                         )
                     }
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.textMuted)
                 }
             }
             Spacer(Modifier.height(Spacing.xl))
@@ -146,8 +160,10 @@ private fun ShortcutTile(shortcut: Shortcut, modifier: Modifier, onOpen: () -> U
                 .padding(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            SiteIcon(shortcut.url, shortcut.title, Modifier.size(56.dp))
-            Spacer(Modifier.height(4.dp))
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(Radii.md)).background(Deeper.colors.surface).border(BorderWidth.hairline, Deeper.colors.border, RoundedCornerShape(Radii.md)), contentAlignment = Alignment.Center) {
+                SiteIcon(shortcut.url, shortcut.title, Modifier.size(40.dp))
+            }
+            Spacer(Modifier.height(6.dp))
             Text(shortcut.title, style = MaterialTheme.typography.labelSmall, color = Deeper.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -162,7 +178,7 @@ private fun AddTile(modifier: Modifier, onClick: () -> Unit) {
     val c = Deeper.colors
     Box(modifier, contentAlignment = Alignment.TopCenter) {
         Column(Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(Radii.sm)).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(Radii.md)).background(c.primary.copy(alpha = TintAlpha.subtle)).border(BorderWidth.hairline, c.primary.copy(alpha = 0.4f), RoundedCornerShape(Radii.md)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Add, contentDescription = null, tint = c.primary)
             }
             Spacer(Modifier.height(4.dp))

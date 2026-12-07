@@ -21,6 +21,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -766,20 +767,25 @@ private fun MediaSheet(vm: BrowserViewModel, onDismiss: () -> Unit, onAdded: () 
                 ) {
                     items(mediaChipOptions, key = { it.first.name }) { (chipKind, label) ->
                         val count = if (chipKind == MediaChip.ALL) items.size else items.count { it.chipKind(infos[it.url]) == chipKind }
-                        FilterChip(
-                            selected = effectiveChip == chipKind,
-                            onClick = { chip = chipKind },
-                            label = { Text(stringResource(label) + " (" + count + ")") },
-                            colors = deeperChipColors(),
+                        val on = effectiveChip == chipKind
+                        Text(
+                            stringResource(label) + " (" + count + ")",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (on) Color.White else c.textSecondary,
+                            modifier = Modifier
+                                .heightIn(min = 36.dp)
+                                .clip(CircleShape)
+                                .background(if (on) brandBrush() else androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.surfaceVariant, c.surfaceVariant)))
+                                .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClick = { chip = chipKind })
+                                .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
                         )
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     items(visible, key = { it.url }) { media ->
                         LaunchedEffect(media.url) { vm.ensureInfo(media) }
                         MediaRow(media, infos[media.url], vm, onAdded, onPreview = { preview = it }, alreadyDownloaded = isDuplicateDownload(media.url, existingUrls))
-                        HorizontalDivider(color = c.border)
                     }
                 }
             }
@@ -819,7 +825,9 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
         YouTubeMediaEntry(media, info, vm, onAdded, onPreview = { onPreview(media) }) { MediaThumbnail(media, vm) }
         return
     }
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(c.surface).border(BorderWidth.hairline, c.border, MaterialTheme.shapes.large).padding(Spacing.md),
+    ) {
         Row(
             Modifier.fillMaxWidth().clickable(enabled = media.kind != MediaKind.FILE) { onPreview(media) },
             verticalAlignment = Alignment.CenterVertically,
@@ -875,7 +883,7 @@ private fun MediaRow(media: DetectedMedia, info: MediaInfo?, vm: BrowserViewMode
             }
             when (info) {
                 null, MediaInfo.Loading -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = c.primary)
-                is MediaInfo.File -> Button(onClick = { if (vm.download(media, nameOverride = vm.nameDraft(fileNameDraftKey(media.url, null)))) onAdded() }) { Text(stringResource(R.string.media_download)) }
+                is MediaInfo.File -> PrimaryButton(stringResource(R.string.media_download), onClick = { if (vm.download(media, nameOverride = vm.nameDraft(fileNameDraftKey(media.url, null)))) onAdded() }, icon = Icons.Rounded.Download)
                 is MediaInfo.Failed, is MediaInfo.StreamFailed -> TextButton(onClick = { vm.retry(media) }) { Text(stringResource(R.string.action_retry)) }
                 else -> Unit
             }

@@ -125,7 +125,7 @@ fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Un
                             Box(Modifier.animateItem()) {
                                 Column(
                                     Modifier.clip(shape)
-                                        .background(if (tab.incognito) c.primaryContainer else c.surface)
+                                        .background(if (tab.incognito) c.primaryContainer else if (tab.id == activeId) c.elevated else c.surface)
                                         .border(if (tab.id == activeId) 2.dp else 1.dp, if (tab.id == activeId) c.primary else c.border, shape)
                                         .combinedClickable(
                                             onClick = { vm.switchTab(tab.id); onClose() },
@@ -183,7 +183,7 @@ fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Un
                                         )
                                         IconButton(onClick = { vm.closeTab(tab.id) }) { Icon(Icons.Rounded.Close, stringResource(R.string.tabs_close)) }
                                     }
-                                    Box(Modifier.fillMaxWidth().height(160.dp).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.fillMaxWidth().height(160.dp).background(if (tab.incognito) androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.surfaceVariant, c.surfaceVariant)) else heroBrush()), contentAlignment = Alignment.Center) {
                                         val preview = vm.previews[tab.id]
                                         if (preview != null && !tab.incognito) {
                                             Image(preview.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
@@ -211,20 +211,31 @@ fun TabsScreen(vm: BrowserViewModel, onClose: () -> Unit, onNewPrivate: () -> Un
                     }
                 }
             }
-            PrimaryButton(
-                stringResource(R.string.tabs_new),
-                onClick = { vm.newTab(); onClose() },
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(Spacing.md),
-                enabled = tabs.size < MAX_TABS,
-                icon = Icons.Rounded.Add,
-            )
+            Row(
+                Modifier.fillMaxWidth().background(c.surface).padding(Spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                SecondaryButton(
+                    stringResource(R.string.tabs_new_incognito),
+                    onClick = onNewPrivate,
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.VisibilityOff,
+                )
+                PrimaryButton(
+                    stringResource(R.string.tabs_new),
+                    onClick = { vm.newTab(); onClose() },
+                    modifier = Modifier.weight(1f),
+                    enabled = tabs.size < MAX_TABS,
+                    icon = Icons.Rounded.Add,
+                )
+            }
         }
     }
 
     if (showRecentlyClosed) {
         AlertDialog(
             onDismissRequest = { showRecentlyClosed = false },
-            containerColor = c.surface,
+            containerColor = c.elevated,
             confirmButton = { TextButton(onClick = { showRecentlyClosed = false }) { Text(stringResource(R.string.action_back)) } },
             title = { Text(stringResource(R.string.tabs_recently_closed)) },
             text = {
