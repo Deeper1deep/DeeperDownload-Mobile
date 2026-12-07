@@ -375,13 +375,7 @@ fun TorrentListScreen(torrentVm: TorrentViewModel) {
                             .padding(vertical = Spacing.xxl + Spacing.lg),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Box(Modifier.size(128.dp).clip(CircleShape).background(heroBrush()), contentAlignment = Alignment.Center) {
-                            Image(
-                                painterResource(R.drawable.ic_logo_mark),
-                                contentDescription = null,
-                                modifier = Modifier.size(72.dp),
-                            )
-                        }
+                        DeeperLogo(size = 120.dp)
                         Spacer(Modifier.height(Spacing.lg))
                         Text(
                             stringResource(R.string.torrent_empty),

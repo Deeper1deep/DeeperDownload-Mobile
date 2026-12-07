@@ -47,6 +47,8 @@ data class YtVideoInfo(
     val isPlaylist: Boolean = false,
     val playlistTitle: String? = null,
     val entries: List<YtPlaylistEntry> = emptyList(),
+    /** The page's description; on Instagram this is the post caption. */
+    val description: String? = null,
 )
 
 /**
@@ -119,5 +121,6 @@ fun parseYtDlpJson(text: String): YtVideoInfo? {
         isPlaylist = isPlaylist,
         playlistTitle = if (isPlaylist) root.jstr("title") else null,
         entries = entries,
+        description = root.jstr("description"),
     )
 }

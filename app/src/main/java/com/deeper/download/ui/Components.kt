@@ -159,7 +159,7 @@ fun Sparkline(samples: List<Long>, modifier: Modifier = Modifier, height: Dp = 5
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val c = Deeper.colors
-    Box(
+    Column(
         modifier
             .clip(MaterialTheme.shapes.large)
             .background(c.surface)

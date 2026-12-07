@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -235,11 +236,27 @@ fun AppRoot(
             }
         },
         bottomBar = {
-            if (!browserFullscreen) DeeperBottomBar(
-                items = Tab.entries.map { t -> BottomBarItem(stringResource(t.label), t.icon, t.selectedIcon) },
-                selected = tab,
-                onSelect = { tab = it },
-            )
+            if (!browserFullscreen) androidx.compose.foundation.layout.Column {
+                // Clipboard offer: a slim bar directly above the navigation bar. It lives in the bottom bar slot so the
+                // Scaffold reserves its height: it never covers content and the + button sits above it.
+                val offer = clipboardOffer
+                if (offer != null && tab == Tab.Downloads.ordinal) {
+                    ClipboardOfferBanner(
+                        link = offer,
+                        onDownload = {
+                            clipboardOffer = null
+                            prefill = offer
+                            showAdd = true
+                        },
+                        onDismiss = { clipboardOffer = null },
+                    )
+                }
+                DeeperBottomBar(
+                    items = Tab.entries.map { t -> BottomBarItem(stringResource(t.label), t.icon, t.selectedIcon) },
+                    selected = tab,
+                    onSelect = { tab = it },
+                )
+            }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -280,18 +297,6 @@ fun AppRoot(
                     Modifier.align(Alignment.TopCenter).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    clipboardOffer?.let { link ->
-                        ClipboardOfferBanner(
-                            link = link,
-                            onDownload = {
-                                clipboardOffer = null
-                                prefill = link
-                                showAdd = true
-                            },
-                            onDismiss = { clipboardOffer = null },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
                     if (updateState.bannerVisible) {
                         val updateManifest = updateState.manifest
                         if (updateManifest != null) {
@@ -352,7 +357,7 @@ fun AppRoot(
 
 }
 
-/** The small "Download this link?" banner shown once when the clipboard holds a new link. */
+/** Slim "Download this link?" bar shown once when the clipboard holds a new link; sits above the bottom navigation. */
 @Composable
 private fun ClipboardOfferBanner(
     link: String,
@@ -361,30 +366,29 @@ private fun ClipboardOfferBanner(
     modifier: Modifier = Modifier,
 ) {
     val c = Deeper.colors
-    Panel(modifier.fillMaxWidth()) {
-        androidx.compose.foundation.layout.Column(
-            Modifier.padding(14.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
-        ) {
-            Text(stringResource(R.string.clipboard_title), style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = c.textPrimary)
+    androidx.compose.foundation.layout.Row(
+        modifier
+            .fillMaxWidth()
+            .background(c.elevated)
+            .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+    ) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.clipboard_title), style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = c.textPrimary, maxLines = 1)
             Text(
                 link,
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                 color = c.textSecondary,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
-            androidx.compose.foundation.layout.Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
-            ) {
-                androidx.compose.material3.TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.clipboard_dismiss))
-                }
-                androidx.compose.material3.Button(onClick = onDownload) {
-                    Text(stringResource(R.string.clipboard_download))
-                }
-            }
+        }
+        androidx.compose.material3.TextButton(onClick = onDismiss) {
+            Text(stringResource(R.string.clipboard_dismiss), color = c.textSecondary)
+        }
+        androidx.compose.material3.TextButton(onClick = onDownload) {
+            Text(stringResource(R.string.clipboard_download), color = c.primary)
         }
     }
 }

@@ -6,6 +6,7 @@ import com.chaquo.python.android.AndroidPlatform
 import com.deeper.download.core.YoutubeUrls
 import com.deeper.download.core.buildYtChoices
 import com.deeper.download.core.parseYtDlpJson
+import com.deeper.download.core.instagramCaptionName
 import com.deeper.download.core.titleFileName
 import com.deeper.download.engine.Analysis
 import com.deeper.download.engine.Candidate
@@ -32,7 +33,7 @@ class YtDlpSource(private val context: Context) : VideoSiteSource {
         if (info.isPlaylist) return null
         val list = buildYtChoices(info.formats)
         if (list.isEmpty()) return null
-        return VideoPageChoices(info.title, info.id, list)
+        return VideoPageChoices(info.title, info.id, list, fileTitle = instagramCaptionName(url, info.description))
     }
 
     override suspend fun page(url: String): Analysis? {
@@ -43,7 +44,7 @@ class YtDlpSource(private val context: Context) : VideoSiteSource {
             val ext = if (c.isStream) "ts" else c.extension.ifBlank { "mp4" }
             Candidate(
                 url = c.url,
-                fileName = titleFileName(info.title, info.id, ext, qualifier = c.label.ifBlank { null }),
+                fileName = titleFileName(info.fileTitle ?: info.title, info.id, ext, qualifier = c.label.ifBlank { null }),
                 mimeType = null,
                 sizeBytes = c.sizeBytes,
                 announcesRanges = false,

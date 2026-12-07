@@ -34,4 +34,10 @@ object VideoSites {
 }
 
 /** What yt-dlp found on one video page. */
-data class VideoPageChoices(val title: String?, val id: String?, val choices: List<YtChoice>)
+data class VideoPageChoices(
+    val title: String?,
+    val id: String?,
+    val choices: List<YtChoice>,
+    /** The name to give the video files when it differs from [title] (an Instagram caption); null otherwise. */
+    val fileTitle: String? = null,
+)
