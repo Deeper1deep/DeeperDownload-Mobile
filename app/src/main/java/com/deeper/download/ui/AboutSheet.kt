@@ -62,15 +62,13 @@ fun AboutSheet(onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                DeeperLogo(44.dp)
-                Column(Modifier.padding(start = 12.dp)) {
-                    Text("Deeper Download", style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
-                    Text(
-                        stringResource(R.string.settings_version) + " " + version,
-                        style = MaterialTheme.typography.bodySmall.merge(NumberStyle),
-                        color = c.textSecondary,
-                    )
+            HeroPanel(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DeeperLogo(64.dp)
+                    Column(Modifier.padding(start = Spacing.lg), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Deeper Download", style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+                        StatusBadge(stringResource(R.string.settings_version) + " " + version, c.primary)
+                    }
                 }
             }
             Text(stringResource(R.string.about_license), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
