@@ -141,20 +141,17 @@ fun DetailsScreen(
                 Text(errorText(item.errorCode), style = MaterialTheme.typography.bodyMedium, color = c.error)
             }
 
-            DeeperCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            HeroPanel(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val pct = if (item.status == DownloadStatus.COMPLETED) 100 else (item.progress * 100).toInt()
                     Text(
                         if (item.totalBytes > 0 || item.status == DownloadStatus.COMPLETED) "$pct%" else "—",
-                        style = MaterialTheme.typography.headlineLarge.merge(NumberStyle),
-                        color = c.textPrimary,
+                        style = MaterialTheme.typography.displaySmall.merge(NumberStyle).copy(brush = brandBrush(angled = false)),
                     )
-                    LinearProgressIndicator(
-                        progress = { if (item.status == DownloadStatus.COMPLETED) 1f else item.progress },
-                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                        color = statusColor(item.status),
-                        trackColor = c.surfaceVariant,
-                        drawStopIndicator = {},
+                    DeeperProgress(
+                        progress = if (item.status == DownloadStatus.COMPLETED) 1f else item.progress,
+                        color = if (item.status == DownloadStatus.DOWNLOADING) null else statusColor(item.status),
+                        height = 8.dp,
                     )
                     val sizeText = if (item.totalBytes > 0) {
                         "${Format.bytes(item.downloadedBytes)} / ${Format.bytes(item.totalBytes)}"

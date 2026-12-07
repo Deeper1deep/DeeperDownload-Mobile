@@ -194,10 +194,7 @@ fun UpdateDialogs(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (fraction != null) {
-                        LinearProgressIndicator(
-                            progress = { fraction },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        DeeperProgress(progress = fraction)
                     } else {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
