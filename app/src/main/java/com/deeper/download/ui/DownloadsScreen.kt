@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -438,20 +439,9 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> U
         IconButton(onClick = onClose) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_close), tint = c.textSecondary)
         }
-        TextField(
-            value = query,
-            onValueChange = onQuery,
-            singleLine = true,
-            placeholder = { Text(stringResource(R.string.search_hint)) },
-            shape = MaterialTheme.shapes.medium,
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = c.surfaceVariant,
-                unfocusedContainerColor = c.surfaceVariant,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
-            modifier = Modifier.weight(1f).focusRequester(focus),
-        )
+        Box(Modifier.weight(1f)) {
+            SearchField(value = query, onValueChange = onQuery, placeholder = stringResource(R.string.search_hint), clearDescription = stringResource(R.string.action_close), focusRequester = focus)
+        }
     }
 }
 
@@ -521,15 +511,14 @@ private fun SummaryCard(items: List<DownloadItem>, history: List<Long>) {
     val completed = items.count { it.status == DownloadStatus.COMPLETED }
     val failed = items.count { it.status == DownloadStatus.FAILED }
     val totalBytes = items.sumOf { if (it.status == DownloadStatus.COMPLETED) it.totalBytes.coerceAtLeast(it.downloadedBytes) else it.downloadedBytes }
-    DeeperCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    HeroPanel(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(stringResource(R.string.summary_current_speed), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
                     Text(
                         Format.speed(speed),
-                        style = MaterialTheme.typography.headlineMedium.merge(NumberStyle),
-                        color = c.textPrimary,
+                        style = MaterialTheme.typography.displaySmall.merge(NumberStyle).copy(brush = brandBrush(angled = false)),
                     )
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -542,7 +531,9 @@ private fun SummaryCard(items: List<DownloadItem>, history: List<Long>) {
                 }
             }
             Sparkline(history)
-            Row(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(c.background.copy(alpha = 0.35f)).padding(vertical = Spacing.sm),
+            ) {
                 SummaryCounter(active, stringResource(R.string.summary_active), Icons.Rounded.Download, c.primary, Modifier.weight(1f))
                 SummaryCounter(queued, stringResource(R.string.summary_queued), Icons.Rounded.Schedule, c.warning, Modifier.weight(1f))
                 SummaryCounter(completed, stringResource(R.string.summary_completed), Icons.Rounded.CheckCircle, c.success, Modifier.weight(1f))
@@ -565,11 +556,18 @@ private fun FilterRow(selected: DownloadFilter, onSelect: (DownloadFilter) -> Un
     )
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
         items(labels, key = { it.first.name }) { (filter, label) ->
-            FilterChip(
-                selected = selected == filter,
-                onClick = { onSelect(filter) },
-                label = { Text(stringResource(label)) },
-                colors = deeperChipColors(),
+            val on = selected == filter
+            Text(
+                stringResource(label),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (on) Color.White else c.textSecondary,
+                modifier = Modifier
+                    .heightIn(min = 36.dp)
+                    .clip(CircleShape)
+                    .background(if (on) brandBrush() else androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.surface, c.surface)))
+                    .border(BorderWidth.hairline, if (on) Color.Transparent else c.border, CircleShape)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClick = { onSelect(filter) })
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
             )
         }
     }
@@ -667,10 +665,15 @@ private fun SectionHeader(section: DownloadSection) {
         )
         else -> ""
     }
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
+    Row(Modifier.fillMaxWidth().padding(top = Spacing.sm, start = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
         Spacer(Modifier.size(8.dp))
-        Text(section.items.size.toString(), style = MaterialTheme.typography.labelMedium.merge(NumberStyle), color = c.textMuted)
+        Text(
+            section.items.size.toString(),
+            style = MaterialTheme.typography.labelMedium.merge(NumberStyle),
+            color = c.textSecondary,
+            modifier = Modifier.clip(CircleShape).background(c.surfaceVariant).padding(horizontal = 8.dp, vertical = 2.dp),
+        )
     }
 }
 
@@ -699,7 +702,7 @@ private fun DownloadCard(
             Modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+                .padding(start = Spacing.lg, top = Spacing.lg, bottom = Spacing.md, end = Spacing.xs),
             verticalAlignment = Alignment.Top,
         ) {
             FileTypeBadge(item.category)
@@ -721,12 +724,9 @@ private fun DownloadCard(
                             trackColor = c.surfaceVariant,
                         )
                     } else {
-                        LinearProgressIndicator(
-                            progress = { animatedProgress },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                            color = color,
-                            trackColor = c.surfaceVariant,
-                            drawStopIndicator = {},
+                        DeeperProgress(
+                            progress = animatedProgress,
+                            color = if (item.status == DownloadStatus.DOWNLOADING || item.status == DownloadStatus.SAVING) null else color,
                         )
                     }
                 }
@@ -801,7 +801,10 @@ private fun DownloadCard(
 @Composable
 private fun CardAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
-        Icon(icon, contentDescription = stringResource(label), tint = Deeper.colors.primary)
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).background(Deeper.colors.primary.copy(alpha = TintAlpha.strong)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, contentDescription = stringResource(label), tint = Deeper.colors.primary, modifier = Modifier.size(IconSizes.md)) }
     }
 }
 

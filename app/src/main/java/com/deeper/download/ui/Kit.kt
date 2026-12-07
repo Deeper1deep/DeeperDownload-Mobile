@@ -54,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -199,6 +200,7 @@ fun SearchField(
     leadingIcon: ImageVector = Icons.Rounded.Search,
     clearDescription: String? = null,
     onSearch: (() -> Unit)? = null,
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val c = Deeper.colors
@@ -219,7 +221,7 @@ fun SearchField(
                 cursorBrush = SolidColor(c.primary),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch?.invoke() }),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = if (focusRequester != null) Modifier.fillMaxWidth().focusRequester(focusRequester) else Modifier.fillMaxWidth(),
             )
         }
         if (value.isNotEmpty() && clearDescription != null) {
