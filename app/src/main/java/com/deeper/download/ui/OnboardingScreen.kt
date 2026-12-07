@@ -1,5 +1,7 @@
 package com.deeper.download.ui
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -95,10 +96,12 @@ fun OnboardingScreen(onDone: () -> Unit) {
             verticalArrangement = Arrangement.Center,
         ) {
             Box(
-                Modifier.size(96.dp).clip(CircleShape).background(c.primaryContainer),
+                Modifier.size(140.dp).clip(CircleShape).background(heroBrush()).border(BorderWidth.hairline, c.primary.copy(alpha = 0.3f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(pageIcon(page), contentDescription = null, tint = c.primary, modifier = Modifier.size(IconSizes.xl))
+                Box(Modifier.size(88.dp).clip(CircleShape).background(brandBrush()), contentAlignment = Alignment.Center) {
+                    Icon(pageIcon(page), contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(IconSizes.xl))
+                }
             }
             Spacer(Modifier.height(28.dp))
             Text(
@@ -121,22 +124,22 @@ fun OnboardingScreen(onDone: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ONBOARDING_PAGES.indices.forEach { i ->
+                val w by androidx.compose.animation.core.animateDpAsState(if (i == pageIndex) 28.dp else 8.dp, androidx.compose.animation.core.tween(250), label = "dot")
                 Box(
-                    Modifier.padding(horizontal = Spacing.xs).size(if (i == pageIndex) 10.dp else 8.dp).clip(CircleShape)
+                    Modifier.padding(horizontal = Spacing.xs).height(8.dp).width(w).clip(CircleShape)
                         .background(if (i == pageIndex) c.primary else c.border),
                 )
             }
         }
         Spacer(Modifier.height(20.dp))
-        Button(
+        PrimaryButton(
+            stringResource(if (last) R.string.onboarding_start else R.string.onboarding_next),
             onClick = {
                 val next = nextOnboardingPage(pageIndex)
                 if (next == null) onDone() else index = next
             },
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(if (last) R.string.onboarding_start else R.string.onboarding_next))
-        }
+        )
         Spacer(Modifier.height(Spacing.lg))
     }
 }

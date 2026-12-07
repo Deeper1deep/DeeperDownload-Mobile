@@ -1,5 +1,10 @@
 package com.deeper.download.ui
 
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -169,12 +172,19 @@ fun AddLinkSheet(
                 .padding(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(stringResource(R.string.add_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(Radii.md)).background(brandBrush()), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White)
+                }
+                Text(stringResource(R.string.add_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { torrentPicker.launch(arrayOf("application/x-bittorrent", "*/*")) }) {
-                    Text("\uD83D\uDCC2 " + stringResource(R.string.torrent_pick_file))
-                }
+                SecondaryButton(
+                    stringResource(R.string.torrent_pick_file),
+                    onClick = { torrentPicker.launch(arrayOf("application/x-bittorrent", "*/*")) },
+                    icon = Icons.Rounded.FolderOpen,
+                )
                 TextButton(onClick = { showBatch = true }) {
                     Text(stringResource(R.string.add_import_many))
                 }
@@ -186,6 +196,15 @@ fun AddLinkSheet(
                 label = { Text(stringResource(R.string.add_url_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(Radii.lg),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = c.surfaceVariant,
+                    unfocusedContainerColor = c.surfaceVariant,
+                    focusedBorderColor = c.primary,
+                    unfocusedBorderColor = c.border,
+                    cursorColor = c.primary,
+                ),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                 trailingIcon = {
                     TextButton(onClick = {
                         val link = clipboard.getText()?.text?.let { extractFirstUrl(it) }
@@ -209,12 +228,12 @@ fun AddLinkSheet(
             if (looksLikeMagnetLink(url)) {
                 Text(stringResource(R.string.add_type_magnet), style = MaterialTheme.typography.labelMedium, color = c.secondary)
                 if (isValidMagnetLink(url)) {
-                    Button(
+                    PrimaryButton(
+                        stringResource(R.string.torrent_add),
                         onClick = { scope.launch { onTorrentOutcome(torrentVm.addMagnet(url), R.string.torrent_invalid_magnet) } },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) {
-                        Text(stringResource(R.string.torrent_add))
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = DeeperIcons.Magnet,
+                    )
                 } else {
                     Text(stringResource(R.string.torrent_invalid_magnet), style = MaterialTheme.typography.bodyMedium, color = c.error)
                 }
@@ -469,22 +488,19 @@ fun AddLinkSheet(
                         onStarted()
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(
+                        PrimaryButton(
+                            if (picked.size > 1) stringResource(R.string.add_start_n, picked.size) else stringResource(R.string.add_start),
                             onClick = { begin(false) },
                             enabled = canStart,
-                            modifier = Modifier.weight(2f).defaultMinSize(minHeight = 52.dp),
-                        ) {
-                            Text(
-                                if (picked.size > 1) stringResource(R.string.add_start_n, picked.size) else stringResource(R.string.add_start),
-                            )
-                        }
-                        OutlinedButton(
+                            modifier = Modifier.weight(2f),
+                            icon = Icons.Rounded.Download,
+                        )
+                        SecondaryButton(
+                            stringResource(R.string.add_later),
                             onClick = { begin(true) },
                             enabled = canStart,
-                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 52.dp),
-                        ) {
-                            Text(stringResource(R.string.add_later))
-                        }
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }

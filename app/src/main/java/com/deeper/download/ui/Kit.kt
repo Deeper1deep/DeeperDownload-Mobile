@@ -38,14 +38,12 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
@@ -174,7 +172,7 @@ fun DeeperProgress(progress: Float, modifier: Modifier = Modifier, color: Color?
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
     val c = Deeper.colors
-    OutlinedButton(
+    androidx.compose.material3.OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp),
@@ -528,3 +526,51 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 
 /** Dp helper so call sites read as intent. */
 val MinTouch: Dp = 48.dp
+
+
+/**
+ * App-wide replacements for Material's Button and OutlinedButton. Declared in this package so every existing call site
+ * (same parameters, same trailing content) picks up the Deeper look without an edit: brand-gradient fill for Button,
+ * accent outline for OutlinedButton, one minimum height, one radius.
+ */
+@Composable
+fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    val c = Deeper.colors
+    val fg = if (enabled) Color.White else c.textMuted
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (enabled) brandBrush() else androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.surfaceVariant, c.surfaceVariant)))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides fg,
+            androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.labelLarge,
+        ) { content() }
+    }
+}
+
+@Composable
+fun OutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium,
+    colors: androidx.compose.material3.ButtonColors = ButtonDefaults.outlinedButtonColors(contentColor = Deeper.colors.primary, disabledContentColor = Deeper.colors.textMuted),
+    border: androidx.compose.foundation.BorderStroke? = androidx.compose.foundation.BorderStroke(BorderWidth.hairline, if (enabled) Deeper.colors.primary.copy(alpha = 0.55f) else Deeper.colors.border),
+    content: @Composable RowScope.() -> Unit,
+) {
+    androidx.compose.material3.OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp),
+        enabled = enabled,
+        shape = shape,
+        colors = colors,
+        border = border,
+        content = content,
+    )
+}
