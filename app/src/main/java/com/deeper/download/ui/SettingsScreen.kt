@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -86,15 +87,17 @@ private fun <T> ChoiceRow(options: List<T>, selected: T, label: @Composable (T) 
     val c = Deeper.colors
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(options, key = { it.toString() }) { option ->
-            FilterChip(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                label = { Text(label(option)) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = c.primaryContainer,
-                    selectedLabelColor = c.onPrimaryContainer,
-                    labelColor = c.textSecondary,
-                ),
+            val on = option == selected
+            Text(
+                label(option),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (on) Color.White else c.textSecondary,
+                modifier = Modifier
+                    .heightIn(min = 40.dp)
+                    .clip(CircleShape)
+                    .background(if (on) brandBrush() else androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.surfaceVariant, c.surfaceVariant)))
+                    .clickable(role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { onSelect(option) })
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
             )
         }
     }
@@ -140,7 +143,7 @@ fun DeeperSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
 private fun SettingBlock(title: String, hint: String? = null, content: @Composable () -> Unit) {
     val c = Deeper.colors
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+        Text(title, style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
         if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         content()
     }
@@ -186,6 +189,15 @@ fun SettingsScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         AppHeader(stringResource(R.string.nav_settings))
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            HeroPanel(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    DeeperLogo(56.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+                        Text(version, style = MaterialTheme.typography.bodySmall.merge(NumberStyle), color = c.textSecondary)
+                    }
+                }
+            }
             SectionTitle(stringResource(R.string.settings_section_downloads))
             Panel(Modifier.fillMaxWidth()) {
                 Column {
@@ -527,7 +539,7 @@ private fun AccentRow(selected: String, onSelect: (String) -> Unit) {
                 AccentSwatch(
                     // The base palettes' own primaries (see Theme.kt), not the
                     // currently accented primary.
-                    color = if (c.isDark) Color(0xFF4C9AFF) else Color(0xFF1769D2),
+                    color = if (c.isDark) Color(0xFF168BFF) else Color(0xFF1769D2),
                     selected = selected == DEFAULT_ACCENT_ID,
                     label = stringResource(R.string.accent_default),
                     onClick = { onSelect(DEFAULT_ACCENT_ID) },

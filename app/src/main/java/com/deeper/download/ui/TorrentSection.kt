@@ -2,6 +2,9 @@ package com.deeper.download.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -133,7 +136,7 @@ fun TorrentCard(
     var menu by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     DeeperCard(Modifier.fillMaxWidth(), onClick = { onShowDetails(record.infoHash) }) {
-        Row(Modifier.padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 6.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.padding(start = Spacing.lg, top = Spacing.lg, bottom = Spacing.md, end = Spacing.xs), verticalAlignment = Alignment.Top) {
             FileTypeBadge(FileCategory.TORRENT)
             Spacer(Modifier.size(Spacing.md))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -153,12 +156,9 @@ fun TorrentCard(
                         record.progress
                     }
                     val animatedProgress by animateFloatAsState(targetValue = progress, animationSpec = tween(400), label = "torrent-progress")
-                    LinearProgressIndicator(
-                        progress = { animatedProgress },
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                        color = torrentPhaseColor(record.phase),
-                        trackColor = c.surfaceVariant,
-                        drawStopIndicator = {},
+                    DeeperProgress(
+                        progress = animatedProgress,
+                        color = if (record.phase == TorrentPhase.DOWNLOADING) null else torrentPhaseColor(record.phase),
                     )
                 }
                 val sizes = when {
@@ -345,6 +345,8 @@ fun TorrentListScreen(torrentVm: TorrentViewModel) {
         scope.launch { snackbar.showSnackbar(context.getString(res)) }
     }
 
+    Column(Modifier.fillMaxSize()) {
+    AppHeader(stringResource(R.string.nav_torrent))
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -352,6 +354,19 @@ fun TorrentListScreen(torrentVm: TorrentViewModel) {
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item(key = "banners") { TorrentBanners(torrentVm) }
+            if (items.isNotEmpty()) {
+                item(key = "overview") {
+                    val activeCount = items.count { it.record.phase == TorrentPhase.DOWNLOADING || it.record.phase == TorrentPhase.FETCHING_METADATA || it.record.phase == TorrentPhase.CHECKING }
+                    val doneCount = items.count { it.record.phase == TorrentPhase.COMPLETED }
+                    HeroPanel(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth()) {
+                            SummaryCounter(items.size, stringResource(R.string.nav_torrent), DeeperIcons.Magnet, c.primary, Modifier.weight(1f))
+                            SummaryCounter(activeCount, stringResource(R.string.summary_active), Icons.Rounded.Download, c.secondary, Modifier.weight(1f))
+                            SummaryCounter(doneCount, stringResource(R.string.summary_completed), Icons.Rounded.CheckCircle, c.success, Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
             if (items.isEmpty()) {
                 item(key = "empty") {
                     Column(
@@ -360,11 +375,13 @@ fun TorrentListScreen(torrentVm: TorrentViewModel) {
                             .padding(vertical = Spacing.xxl + Spacing.lg),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Image(
-                            painterResource(R.drawable.ic_logo_mark),
-                            contentDescription = null,
-                            modifier = Modifier.size(96.dp),
-                        )
+                        Box(Modifier.size(128.dp).clip(CircleShape).background(heroBrush()), contentAlignment = Alignment.Center) {
+                            Image(
+                                painterResource(R.drawable.ic_logo_mark),
+                                contentDescription = null,
+                                modifier = Modifier.size(72.dp),
+                            )
+                        }
                         Spacer(Modifier.height(Spacing.lg))
                         Text(
                             stringResource(R.string.torrent_empty),
@@ -385,11 +402,13 @@ fun TorrentListScreen(torrentVm: TorrentViewModel) {
                 .align(Alignment.BottomEnd)
                 .padding(Spacing.lg),
             containerColor = c.primary,
-            contentColor = c.onPrimary,
+            contentColor = Color.White,
+            shape = RoundedCornerShape(Radii.lg),
         ) {
             Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.torrent_add))
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
     }
 
     if (showAdd) {
