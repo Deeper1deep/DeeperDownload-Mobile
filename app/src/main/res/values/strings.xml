@@ -668,6 +668,8 @@
     <string name="privacy_clear_cookies">مسح ملفات تعريف الارتباط</string>
     <string name="privacy_clear_cache">مسح الذاكرة المؤقتة</string>
     <string name="privacy_clear_site_data">مسح بيانات المواقع (التخزين)</string>
+    <string name="privacy_reset_adblock">إعادة ضبط مانع الإعلانات</string>
+    <string name="privacy_reset_adblock_done">جارٍ إعادة ضبط مانع الإعلانات وتحميل القوائم من جديد</string>
     <string name="privacy_cleared">تم</string>
     <string name="privacy_dnt_note">طلب عدم التتبع مجرد طلب، ويمكن للمواقع تجاهله.</string>
     <string name="protection_js_site">جافاسكربت في هذا الموقع</string>

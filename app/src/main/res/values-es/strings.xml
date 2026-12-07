@@ -667,6 +667,8 @@
     <string name="privacy_clear_cookies">Borrar cookies</string>
     <string name="privacy_clear_cache">Borrar caché</string>
     <string name="privacy_clear_site_data">Borrar datos de sitios (almacenamiento)</string>
+    <string name="privacy_reset_adblock">Restablecer el bloqueador de anuncios</string>
+    <string name="privacy_reset_adblock_done">Restableciendo el bloqueador y descargando las listas de nuevo</string>
     <string name="privacy_cleared">Hecho</string>
     <string name="privacy_dnt_note">No rastrear es solo una petición. Los sitios pueden ignorarla.</string>
     <string name="protection_js_site">JavaScript en este sitio</string>

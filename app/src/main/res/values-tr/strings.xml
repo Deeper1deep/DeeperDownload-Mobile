@@ -667,6 +667,8 @@
     <string name="privacy_clear_cookies">Çerezleri temizle</string>
     <string name="privacy_clear_cache">Önbelleği temizle</string>
     <string name="privacy_clear_site_data">Site verilerini temizle (depolama)</string>
+    <string name="privacy_reset_adblock">Reklam engelleyiciyi sıfırla</string>
+    <string name="privacy_reset_adblock_done">Reklam engelleyici sıfırlanıyor, listeler yeniden indiriliyor</string>
     <string name="privacy_cleared">Tamam</string>
     <string name="privacy_dnt_note">İzlemeyi Reddet yalnızca bir istektir. Siteler yok sayabilir.</string>
     <string name="protection_js_site">Bu sitede JavaScript</string>

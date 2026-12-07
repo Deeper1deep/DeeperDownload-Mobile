@@ -427,6 +427,12 @@ fun SettingsScreen() {
                         com.deeper.download.browser.SiteData.clearSiteData()
                         android.widget.Toast.makeText(context, R.string.privacy_cleared, android.widget.Toast.LENGTH_SHORT).show()
                     }
+                    PrivacyRow(stringResource(R.string.privacy_reset_adblock)) {
+                        com.deeper.download.browser.SiteData.clearSiteData()
+                        com.deeper.download.browser.SiteData.clearCache(browserVm.controller.webView)
+                        protection.resetAdBlocker()
+                        android.widget.Toast.makeText(context, R.string.privacy_reset_adblock_done, android.widget.Toast.LENGTH_LONG).show()
+                    }
                 }
             }
 
