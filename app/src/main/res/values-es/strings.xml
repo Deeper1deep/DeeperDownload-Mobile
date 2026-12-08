@@ -545,7 +545,7 @@
     <string name="error_quality_gone">Esta calidad ya no está disponible. Actualiza los formatos disponibles e inténtalo de nuevo.</string>
     <string name="error_tls">No se pudo conectar de forma segura con el servidor. Comprueba la fecha, la hora y la red, y vuelve a intentarlo.</string>
     <string name="filename_corrected">Se guardará como: %1$s</string>
-    <string name="media_dash_unsupported">Esta es una transmisión DASH, que aún no se puede descargar.</string>
+    <string name="media_dash_unsupported">Este tipo de emisión DASH no se puede descargar.</string>
     <string name="media_empty_player">El video se reproduce dentro del reproductor de la página y no tiene una dirección directa para descargar.</string>
     <string name="media_filename_edit">Editar nombre del archivo</string>
     <string name="media_filename_hint">Nombre del archivo antes de descargar</string>
@@ -724,4 +724,6 @@
     <string name="notif_torrents_active">Torrents activos: %1$d</string>
     <string name="notif_resume_title">Tus descargas están en espera</string>
     <string name="notif_resume_body">Toca para abrir la app y continuarlas.</string>
+    <string name="analysis_protected">Este contenido está protegido (DRM) y no se puede descargar.</string>
+    <string name="analysis_live">Las emisiones DASH en directo no son compatibles.</string>
 </resources>

@@ -545,7 +545,7 @@
     <string name="error_quality_gone">Cette qualité n’est plus disponible. Actualise les formats disponibles, puis réessaie.</string>
     <string name="error_tls">Impossible d’établir une connexion sécurisée avec le serveur. Vérifiez la date, l’heure et le réseau, puis réessayez.</string>
     <string name="filename_corrected">Sera enregistré sous : %1$s</string>
-    <string name="media_dash_unsupported">Ceci est un flux DASH, dont le téléchargement n’est pas encore pris en charge.</string>
+    <string name="media_dash_unsupported">Ce type de flux DASH ne peut pas être téléchargé.</string>
     <string name="media_empty_player">La vidéo est lue dans le lecteur de la page et n’a pas d’adresse directe à télécharger.</string>
     <string name="media_filename_edit">Modifier le nom du fichier</string>
     <string name="media_filename_hint">Nom du fichier avant le téléchargement</string>
@@ -724,4 +724,6 @@
     <string name="notif_torrents_active">Torrents actifs : %1$d</string>
     <string name="notif_resume_title">Vos téléchargements sont en attente</string>
     <string name="notif_resume_body">Touchez pour ouvrir l’application et les reprendre.</string>
+    <string name="analysis_protected">Ce contenu est protégé (DRM) et ne peut pas être téléchargé.</string>
+    <string name="analysis_live">Les directs DASH ne sont pas pris en charge.</string>
 </resources>

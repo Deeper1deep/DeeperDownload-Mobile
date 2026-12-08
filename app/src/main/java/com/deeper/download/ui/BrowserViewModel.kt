@@ -18,7 +18,13 @@ import com.deeper.download.core.streamQualityLabel
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.deeper.download.core.RequestContext
 import com.deeper.download.core.SheetRoute
+import com.deeper.download.core.DashProblem
 import com.deeper.download.core.SheetRouting
+import com.deeper.download.core.dashChoices
+import com.deeper.download.core.dashProblem
+import com.deeper.download.core.dashVariantUrl
+import com.deeper.download.core.isDashKey
+import com.deeper.download.core.parseDashManifest
 import com.deeper.download.core.YouTubeFormats
 import com.deeper.download.core.YouTubePresentation
 import com.deeper.download.core.YouTubeQualityList
@@ -169,7 +175,7 @@ sealed interface MediaInfo {
     ) : MediaInfo
     data class StreamFailed(val reason: FailReason? = null) : MediaInfo
     data object StreamUnsupported : MediaInfo
-    /** The address is a DASH manifest (`.mpd`): routed to the stream path and reported distinctly (D11). DASH downloading is out of scope. */
+    /** A DASH manifest (`.mpd`) in a form that cannot be saved as one complete file (several periods, or unreadable). */
     data object DashUnsupported : MediaInfo
 }
 
@@ -1202,8 +1208,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             got ?: throw last
         }
         val parsed = HlsPlaylist.parse(master.text, master.effectiveUrl)
-            ?: return if (SheetRouting.isDashManifest(master.text)) MediaInfo.DashUnsupported
-            else MediaInfo.StreamFailed(FailReason.NOT_PLAYLIST)
+            ?: return if (SheetRouting.isDashManifest(master.text)) {
+                dashInfo(media.url, master.text, master.effectiveUrl)
+            } else {
+                MediaInfo.StreamFailed(FailReason.NOT_PLAYLIST)
+            }
         return when (parsed) {
             is HlsPlaylist.Media -> {
                 if (!parsed.supported) MediaInfo.StreamUnsupported
@@ -1233,6 +1242,43 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     needsSeparateAudio = parsed.needsSeparateAudio,
                     subtitleCount = parsed.subtitleUrls.size,
                 )
+            }
+        }
+    }
+
+    /** The qualities of a DASH manifest; the download engine fetches the picture and sound and joins them. */
+    private fun dashInfo(mediaUrl: String, xml: String, effectiveUrl: String): MediaInfo {
+        val manifest = parseDashManifest(xml, effectiveUrl) ?: return MediaInfo.DashUnsupported
+        return when (dashProblem(manifest)) {
+            DashProblem.LIVE, DashProblem.PROTECTED -> MediaInfo.StreamUnsupported
+            DashProblem.MULTI_PERIOD, DashProblem.EMPTY -> MediaInfo.DashUnsupported
+            null -> {
+                val variants = dashChoices(manifest).map { choice ->
+                    StreamVariant(
+                        url = dashVariantUrl(mediaUrl, choice.key),
+                        label = choice.label,
+                        estimatedBytes = choice.estimatedBytes,
+                        separateAudio = false,
+                        height = choice.height,
+                        bandwidth = choice.bandwidth,
+                        mimeType = choice.mimeType,
+                        extension = choice.extension,
+                        isAudioOnly = choice.audioOnly,
+                        sourceKey = choice.key,
+                    )
+                }
+                if (variants.isEmpty()) {
+                    MediaInfo.DashUnsupported
+                } else {
+                    MediaInfo.Stream(
+                        variants,
+                        manifest.durationSeconds ?: 0.0,
+                        fragmented = true,
+                        // Hides the "joined TS" note: the result is a normal MP4 or WebM.
+                        directFiles = true,
+                        audioOnly = variants.all { it.isAudioOnly },
+                    )
+                }
             }
         }
     }
@@ -1326,6 +1372,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     chosen.extension
                         ?: FileNames.extensionForMime(chosen.mimeType)
                         ?: if (chosen.mimeType?.contains("opus", ignoreCase = true) == true) "opus" else "mp4"
+                } else if (isDashKey(chosen.sourceKey)) {
+                    chosen.extension ?: "mp4"
                 } else {
                     if (info.fragmented) "mp4" else "ts"
                 }
@@ -1432,7 +1480,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                         Candidate(
                             url = chosen.url,
                             fileName = applyNameOverride(defaultName, if (info.youTube) nameDraft(fileNameDraftKey(media.url, null)) else nameOverride, takenNames),
-                            mimeType = if (info.fragmented) "video/mp4" else "video/mp2t",
+                            mimeType = if (isDashKey(chosen.sourceKey)) chosen.mimeType else if (info.fragmented) "video/mp4" else "video/mp2t",
+                            sourceKey = chosen.sourceKey?.takeIf { isDashKey(it) },
                             sizeBytes = chosen.estimatedBytes,
                             announcesRanges = false,
                             validator = null,

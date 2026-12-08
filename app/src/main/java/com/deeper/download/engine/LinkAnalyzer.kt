@@ -1,5 +1,6 @@
 package com.deeper.download.engine
 
+import com.deeper.download.core.DashProblem
 import com.deeper.download.core.FileCategories
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.FileNames
@@ -9,6 +10,9 @@ import com.deeper.download.core.YouTubeDownloadOption
 import com.deeper.download.core.YouTubeFormats
 import com.deeper.download.core.YouTubeQualityList
 import com.deeper.download.core.YoutubeUrls
+import com.deeper.download.core.dashChoices
+import com.deeper.download.core.dashProblem
+import com.deeper.download.core.dashVariantUrl
 import com.deeper.download.core.isValidLink
 import com.deeper.download.core.pairVideoWithAudio
 import com.deeper.download.core.titleFileName
@@ -84,9 +88,10 @@ class AnalysisException(val kind: Kind, val httpCode: Int = 0, cause: Throwable?
      * [UNAVAILABLE] — the page exists but its video cannot be downloaded
      * anonymously (age-restricted, private, paid, geo-blocked, or
      * sign-in/bot-check). [PLAYLIST] — a YouTube playlist link, which the
-     * app does not expand yet.
+     * app does not expand yet. [PROTECTED] — DRM; [LIVE] and [MULTI_PERIOD]
+     * — DASH forms that cannot be saved as one complete file.
      */
-    enum class Kind { INVALID_LINK, NETWORK, HTTP, NO_MEDIA, STREAM_ONLY, UNAVAILABLE, PLAYLIST }
+    enum class Kind { INVALID_LINK, NETWORK, HTTP, NO_MEDIA, STREAM_ONLY, UNAVAILABLE, PLAYLIST, PROTECTED, LIVE, MULTI_PERIOD }
 }
 
 /** Looks at a link and works out which files can be downloaded from it. */
@@ -157,6 +162,7 @@ class LinkAnalyzer(
         }
         val first = probe(url, readHtml = true, context = context)
         if (!first.isHtml) {
+            if (isDash(first.mime, first.url)) return analyzeDash(url, null, context)
             if (isStream(first.mime, first.url)) throw AnalysisException(AnalysisException.Kind.STREAM_ONLY)
             return Analysis(url, null, listOf(toCandidate(first, null)), isPage = false)
         }
@@ -173,10 +179,55 @@ class LinkAnalyzer(
             .sortedByDescending { it.sizeBytes }
 
         if (candidates.isEmpty()) {
+            page.streamUrls.firstOrNull { isDash(null, it) }?.let { return analyzeDash(it, page.title, context) }
             val kind = if (page.streamUrls.isNotEmpty()) AnalysisException.Kind.STREAM_ONLY else AnalysisException.Kind.NO_MEDIA
             throw AnalysisException(kind)
         }
         return Analysis(url, page.title, candidates, isPage = true)
+    }
+
+    private fun isDash(mime: String?, url: String): Boolean =
+        mime == "application/dash+xml" || HtmlMedia.extensionOf(url) == "mpd"
+
+    /** A DASH manifest: one candidate per quality; the download engine fetches and joins the tracks. */
+    private suspend fun analyzeDash(url: String, pageTitle: String?, context: RequestContext?): Analysis {
+        val manifest = try {
+            fetchDashManifest(client, url, context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SegmentedDownloader.HttpStatusException) {
+            throw AnalysisException(AnalysisException.Kind.HTTP, e.code, e)
+        } catch (e: HlsDownloader.UnsupportedStreamException) {
+            throw AnalysisException(AnalysisException.Kind.NO_MEDIA, cause = e)
+        } catch (e: IOException) {
+            throw AnalysisException(AnalysisException.Kind.NETWORK, cause = e)
+        }
+        when (dashProblem(manifest)) {
+            DashProblem.PROTECTED -> throw AnalysisException(AnalysisException.Kind.PROTECTED)
+            DashProblem.LIVE -> throw AnalysisException(AnalysisException.Kind.LIVE)
+            DashProblem.MULTI_PERIOD -> throw AnalysisException(AnalysisException.Kind.MULTI_PERIOD)
+            DashProblem.EMPTY -> throw AnalysisException(AnalysisException.Kind.NO_MEDIA)
+            null -> Unit
+        }
+        val title = pageTitle
+            ?: url.toHttpUrlOrNull()?.pathSegments?.lastOrNull()?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+        val candidates = dashChoices(manifest).map { choice ->
+            Candidate(
+                url = dashVariantUrl(url, choice.key),
+                fileName = titleFileName(title, null, choice.extension, qualifier = choice.label),
+                mimeType = choice.mimeType,
+                sizeBytes = choice.estimatedBytes,
+                announcesRanges = false,
+                validator = null,
+                isStream = true,
+                referer = context?.pageUrl,
+                isPrivate = context?.incognito == true,
+                sourceKey = choice.key,
+                qualityLabel = choice.label,
+            )
+        }
+        if (candidates.isEmpty()) throw AnalysisException(AnalysisException.Kind.NO_MEDIA)
+        return Analysis(url, title, candidates, isPage = true)
     }
 
     /**

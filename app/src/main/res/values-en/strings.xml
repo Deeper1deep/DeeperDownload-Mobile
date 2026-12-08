@@ -336,7 +336,7 @@
     <string name="media_separate_audio">Audio is a separate stream and needs merging — coming with the FFmpeg step</string>
     <string name="media_needs_separate_audio">Every available quality needs a separate audio track, so it cannot be saved as a complete file yet.</string>
     <string name="media_subtitles_unsupported">This stream includes subtitles, which are not downloaded as a separate file yet.</string>
-    <string name="media_dash_unsupported">This is a DASH stream, which is not supported for download yet.</string>
+    <string name="media_dash_unsupported">This kind of DASH stream can’t be downloaded.</string>
     <string name="media_reason_playlist_too_large">playlist too large</string>
     <string name="media_empty_player">The video plays inside the page player and has no direct address to download.</string>
     <string name="media_incognito_shared_cookies">Downloads from an incognito tab use the app’s shared cookie store.</string>
@@ -724,4 +724,6 @@
     <string name="notif_torrents_active">Active torrents: %1$d</string>
     <string name="notif_resume_title">Your downloads are waiting</string>
     <string name="notif_resume_body">Tap to open the app and continue them.</string>
+    <string name="analysis_protected">This content is protected (DRM) and can’t be downloaded.</string>
+    <string name="analysis_live">Live DASH streams aren’t supported.</string>
 </resources>

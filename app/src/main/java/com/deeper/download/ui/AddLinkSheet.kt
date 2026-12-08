@@ -82,6 +82,9 @@ private fun analysisErrorText(failed: AddState.Failed): String = when (failed.ki
     AnalysisException.Kind.STREAM_ONLY -> stringResource(R.string.analysis_stream_only)
     AnalysisException.Kind.UNAVAILABLE -> stringResource(R.string.analysis_unavailable)
     AnalysisException.Kind.PLAYLIST -> stringResource(R.string.analysis_playlist)
+    AnalysisException.Kind.PROTECTED -> stringResource(R.string.analysis_protected)
+    AnalysisException.Kind.LIVE -> stringResource(R.string.analysis_live)
+    AnalysisException.Kind.MULTI_PERIOD -> stringResource(R.string.media_dash_unsupported)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

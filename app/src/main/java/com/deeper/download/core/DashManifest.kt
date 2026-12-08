@@ -13,6 +13,8 @@ data class DashManifest(
     val minBufferTimeSeconds: Double?,
     val videos: List<DashRepresentation>,
     val audios: List<DashRepresentation>,
+    /** `type="dynamic"`: a live presentation whose segment list keeps changing. */
+    val isLive: Boolean = false,
 )
 
 /** One Representation of the first Period, with everything inherited from its AdaptationSet and Period already applied. */
@@ -29,6 +31,8 @@ data class DashRepresentation(
     /** The representation's BaseURL chain, resolved against the manifest URL — the manifest URL itself when no BaseURL appears anywhere. */
     val baseUrl: String?,
     val segments: DashSegmentInfo,
+    /** The representation is marked with ContentProtection (DRM). */
+    val isProtected: Boolean = false,
 )
 
 /** How a representation's segments are addressed. */
@@ -52,6 +56,8 @@ sealed interface DashSegmentInfo {
     data class SegmentList(
         val initializationUrl: String?,
         val segments: List<DashSegmentUrl>,
+        /** Byte range of the initialization segment, when it is part of a larger file. */
+        val initializationRange: String? = null,
     ) : DashSegmentInfo
 
     /** SegmentBase addressing: one media file (the representation's baseUrl) plus an optional separate initialization segment. */
@@ -98,6 +104,8 @@ private class XmlElement(
  * the five predefined ones plus numeric references, so there is no DTD and
  * no XXE surface at all.
  */
+private const val MAX_DEPTH = 64
+
 private class XmlParser(private val s: String) {
     private var i = 0
 
@@ -148,6 +156,13 @@ private class XmlParser(private val s: String) {
             j++
         }
         throw XmlParseException()
+    }
+
+    private var depth = 0
+
+    private fun parseNested(): XmlElement {
+        if (++depth > MAX_DEPTH) throw XmlParseException()
+        return parseElement().also { depth-- }
     }
 
     private fun parseElement(): XmlElement {
@@ -205,7 +220,7 @@ private class XmlParser(private val s: String) {
                     i = end + 3
                 }
                 s.startsWith("<?", i) -> advancePast("?>")
-                s[i] == '<' -> children += parseElement()
+                s[i] == '<' -> children += parseNested()
                 else -> {
                     val textStart = i
                     while (i < s.length && s[i] != '<') i++
@@ -306,49 +321,56 @@ fun parseIsoDurationSeconds(value: String?): Double? {
     return part(days) * 86400 + part(hours) * 3600 + part(minutes) * 60 + part(seconds)
 }
 
-private fun segmentInfoOf(holder: XmlElement, representationBase: String?): DashSegmentInfo? {
-    firstNamed(holder, "SegmentTemplate")?.let { template ->
-        val timeline = firstNamed(template, "SegmentTimeline")?.let { timelineElement ->
-            var nextStart = 0L
-            childrenNamed(timelineElement, "S").map { s ->
-                val duration = attr(s, "d")?.toLongOrNull() ?: 0L
-                val repeat = attr(s, "r")?.toIntOrNull() ?: 0
-                val start = attr(s, "t")?.toLongOrNull() ?: nextStart
-                nextStart = if (repeat >= 0) start + duration * (repeat + 1) else start + duration
-                DashTimelineEntry(start, duration, repeat)
-            }
-        } ?: emptyList()
-        return DashSegmentInfo.Template(
-            mediaTemplate = attr(template, "media"),
-            initializationTemplate = attr(template, "initialization"),
-            durationUnits = attr(template, "duration")?.toLongOrNull(),
-            timescale = attr(template, "timescale")?.toLongOrNull() ?: 1L,
-            startNumber = attr(template, "startNumber")?.toIntOrNull() ?: 1,
-            presentationTimeOffset = attr(template, "presentationTimeOffset")?.toLongOrNull() ?: 0L,
-            timeline = timeline,
+/**
+ * The segment addressing in force. [levels] go from the most specific (Representation) to the least
+ * (Period). The most specific level that has any segment element decides the kind; attributes that
+ * it leaves out are inherited from the outer elements of the same kind, as the DASH standard says.
+ */
+private fun segmentInfoOf(levels: List<XmlElement>, representationBase: String?): DashSegmentInfo? {
+    val kinds = listOf("SegmentTemplate", "SegmentList", "SegmentBase")
+    val kind = levels.firstNotNullOfOrNull { level -> kinds.firstOrNull { firstNamed(level, it) != null } } ?: return null
+    val elements = levels.mapNotNull { firstNamed(it, kind) }
+    fun inherited(name: String): String? = elements.firstNotNullOfOrNull { attr(it, name) }
+    fun child(name: String): XmlElement? = elements.firstNotNullOfOrNull { firstNamed(it, name) }
+    val initialization = child("Initialization")
+    val initializationUrl = initialization?.let { attr(it, "sourceURL") }?.let { resolveDashUrl(representationBase, it) }
+
+    return when (kind) {
+        "SegmentTemplate" -> {
+            val timeline = child("SegmentTimeline")?.let { timelineElement ->
+                var nextStart = 0L
+                childrenNamed(timelineElement, "S").map { s ->
+                    val duration = attr(s, "d")?.toLongOrNull() ?: 0L
+                    val repeat = attr(s, "r")?.toIntOrNull() ?: 0
+                    val start = attr(s, "t")?.toLongOrNull() ?: nextStart
+                    nextStart = if (repeat >= 0) start + duration * (repeat + 1) else start + duration
+                    DashTimelineEntry(start, duration, repeat)
+                }
+            } ?: emptyList()
+            DashSegmentInfo.Template(
+                mediaTemplate = inherited("media"),
+                initializationTemplate = inherited("initialization"),
+                durationUnits = inherited("duration")?.toLongOrNull(),
+                timescale = inherited("timescale")?.toLongOrNull() ?: 1L,
+                startNumber = inherited("startNumber")?.toIntOrNull() ?: 1,
+                presentationTimeOffset = inherited("presentationTimeOffset")?.toLongOrNull() ?: 0L,
+                timeline = timeline,
+            )
+        }
+        "SegmentList" -> DashSegmentInfo.SegmentList(
+            initializationUrl = initializationUrl,
+            segments = elements.firstOrNull { childrenNamed(it, "SegmentURL").isNotEmpty() }
+                ?.let { childrenNamed(it, "SegmentURL") }.orEmpty()
+                .map { segment ->
+                    DashSegmentUrl(
+                        mediaUrl = attr(segment, "media")?.let { resolveDashUrl(representationBase, it) },
+                        mediaRange = attr(segment, "mediaRange"),
+                    )
+                },
+            initializationRange = initialization?.let { attr(it, "range") },
         )
+        else -> DashSegmentInfo.SegmentBase(initializationUrl = initializationUrl)
     }
-    firstNamed(holder, "SegmentList")?.let { list ->
-        return DashSegmentInfo.SegmentList(
-            initializationUrl = firstNamed(list, "Initialization")?.let {
-                attr(it, "sourceURL")?.let { url -> resolveDashUrl(representationBase, url) }
-            },
-            segments = childrenNamed(list, "SegmentURL").map { segment ->
-                DashSegmentUrl(
-                    mediaUrl = attr(segment, "media")?.let { resolveDashUrl(representationBase, it) },
-                    mediaRange = attr(segment, "mediaRange"),
-                )
-            },
-        )
-    }
-    firstNamed(holder, "SegmentBase")?.let { base ->
-        return DashSegmentInfo.SegmentBase(
-            initializationUrl = firstNamed(base, "Initialization")?.let {
-                attr(it, "sourceURL")?.let { url -> resolveDashUrl(representationBase, url) }
-            },
-        )
-    }
-    return null
 }
 
 /**
@@ -375,7 +397,7 @@ fun parseDashManifest(xml: String, manifestUrl: String): DashManifest? {
             val setBase = resolveChain(periodBase, baseUrlsOf(adaptationSet))
             val setKind = attr(adaptationSet, "contentType")
                 ?: attr(adaptationSet, "mimeType")?.substringBefore('/')
-            val setSegments = segmentInfoOf(adaptationSet, setBase)
+            val setProtected = firstNamed(adaptationSet, "ContentProtection") != null
             for (representation in childrenNamed(adaptationSet, "Representation")) {
                 val mimeType = attr(representation, "mimeType") ?: attr(adaptationSet, "mimeType")
                 val kind = mimeType?.substringBefore('/') ?: setKind
@@ -390,7 +412,8 @@ fun parseDashManifest(xml: String, manifestUrl: String): DashManifest? {
                     height = attr(representation, "height")?.toIntOrNull(),
                     language = attr(representation, "lang") ?: attr(adaptationSet, "lang"),
                     baseUrl = representationBase,
-                    segments = segmentInfoOf(representation, representationBase) ?: setSegments ?: DashSegmentInfo.None,
+                    segments = segmentInfoOf(listOf(representation, adaptationSet, period), representationBase) ?: DashSegmentInfo.None,
+                    isProtected = setProtected || firstNamed(representation, "ContentProtection") != null,
                 )
                 if (kind == "video") videos += parsed else audios += parsed
             }
@@ -398,10 +421,12 @@ fun parseDashManifest(xml: String, manifestUrl: String): DashManifest? {
     }
     return DashManifest(
         periodCount = periods.size,
-        durationSeconds = parseIsoDurationSeconds(attr(root, "mediaPresentationDuration")),
+        durationSeconds = parseIsoDurationSeconds(attr(root, "mediaPresentationDuration"))
+            ?: period?.let { parseIsoDurationSeconds(attr(it, "duration")) },
         minBufferTimeSeconds = parseIsoDurationSeconds(attr(root, "minBufferTime")),
         videos = videos,
         audios = audios,
+        isLive = attr(root, "type") == "dynamic",
     )
 }
 

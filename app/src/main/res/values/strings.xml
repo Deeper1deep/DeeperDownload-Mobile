@@ -337,7 +337,7 @@
     <string name="media_separate_audio">الصوت منفصل ويحتاج دمجًا — يتوفر مع خطوة FFmpeg لاحقًا</string>
     <string name="media_needs_separate_audio">كل الجودات المتاحة تحتاج مسار صوت منفصلًا، ولا يمكن حفظها كملف كامل بعد.</string>
     <string name="media_subtitles_unsupported">يحتوي هذا البث على ترجمة لا تُنزَّل كملف منفصل بعد.</string>
-    <string name="media_dash_unsupported">هذا بث DASH ولا ندعم تنزيله بعد.</string>
+    <string name="media_dash_unsupported">هذا النوع من بث DASH غير مدعوم للتنزيل.</string>
     <string name="media_reason_playlist_too_large">قائمة التشغيل كبيرة جدًا</string>
     <string name="media_empty_player">الفيديو يُشغَّل داخل مشغّل الصفحة ولا يوجد له عنوان مباشر يمكن تنزيله.</string>
     <string name="media_incognito_shared_cookies">التنزيل من علامة تبويب خفية يستخدم مخزن ملفات تعريف الارتباط المشترك في التطبيق.</string>
@@ -725,4 +725,6 @@
     <string name="notif_torrents_active">التورنتات النشطة: %1$d</string>
     <string name="notif_resume_title">تنزيلاتك بانتظار الاستئناف</string>
     <string name="notif_resume_body">اضغط لفتح التطبيق ومتابعة التنزيلات.</string>
+    <string name="analysis_protected">هذا المحتوى محمي بتقنية DRM ولا يمكن تنزيله.</string>
+    <string name="analysis_live">البث المباشر عبر DASH غير مدعوم.</string>
 </resources>

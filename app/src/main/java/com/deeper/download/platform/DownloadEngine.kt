@@ -30,6 +30,8 @@ import com.deeper.download.engine.DownloadStore
 import com.deeper.download.engine.DownloadTarget
 import com.deeper.download.engine.TrackMerger
 import com.deeper.download.engine.FileTarget
+import com.deeper.download.core.isDashKey
+import com.deeper.download.engine.DashDownloader
 import com.deeper.download.engine.HlsDownloader
 import com.deeper.download.engine.Io
 import com.deeper.download.engine.MediaMuxerTrackMuxer
@@ -149,6 +151,7 @@ class DownloadEngine(
     private val lowMemory = ResourceLimits.isLowMemory(Runtime.getRuntime().maxMemory())
     private val downloader = SegmentedDownloader(client)
     private val hls = HlsDownloader(client)
+    private val dash = DashDownloader(client)
 
     private val _items = MutableStateFlow<List<DownloadItem>>(emptyList())
     val items: StateFlow<List<DownloadItem>> = _items.asStateFlow()
@@ -553,6 +556,9 @@ class DownloadEngine(
                 return
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: DashDownloader.QualityGone) {
+                fail(id, "quality_gone")
+                return
             } catch (e: SegmentedDownloader.HttpStatusException) {
                 if (shouldRestartOn416(e.code, get(id)?.downloadedBytes ?: 0, restartedOn416)) {
                     // The partial file no longer fits what the server has: start over, once.
@@ -572,7 +578,10 @@ class DownloadEngine(
                     refreshedOnce = true
                     val current = get(id)
                     val resolver = youTubeKeyResolver
-                    if (current != null && resolver != null && current.sourceKey != null && current.sourcePage != null) {
+                    if (current != null && resolver != null && current.sourceKey != null && current.sourcePage != null &&
+                        // A DASH key names a representation in the manifest, not a YouTube quality.
+                        !isDashKey(current.sourceKey)
+                    ) {
                         val resolved = try {
                             resolver(current.sourcePage, current.sourceKey)
                         } catch (ce: CancellationException) {
@@ -879,6 +888,8 @@ class DownloadEngine(
                 update(id) {
                     it.copy(totalBytes = joinedBytes, downloadedBytes = joinedBytes, resumable = true, speedBps = 0, activeConnections = 0)
                 }
+            } else if (start.isStream && isDashKey(start.sourceKey)) {
+                downloadDash(id, start, limiters, context, report)
             } else if (start.isStream && start.fileName.endsWith(".ts", ignoreCase = true)) {
                 downloadHlsAsMp4(id, start, meta, limiters, context, report)
             } else if (start.isStream) {
@@ -1073,6 +1084,67 @@ class DownloadEngine(
         joined.delete()
         joinedMark.delete()
         return size
+    }
+
+    /**
+     * A DASH presentation: the picture and sound tracks are fetched into the download's work folder,
+     * joined by ffmpeg without re-encoding, and the result is copied into the download's file. A
+     * failed join keeps the tracks, so a retry does not download them again.
+     */
+    private suspend fun downloadDash(
+        id: Long,
+        start: DownloadItem,
+        limiters: List<RateLimiter>,
+        context: RequestContext?,
+        report: (Long, Long, Int) -> Unit,
+    ) {
+        val workDir = mergeWorkDir(id)
+        val tracks = dash.download(
+            DashDownloader.Params(
+                manifestUrl = start.url,
+                key = start.sourceKey.orEmpty(),
+                workDir = workDir,
+                connections = connectionsFor(start.connections),
+                limiters = limiters,
+                context = context,
+            ),
+            report,
+        )
+        updateRunning(id) { it.copy(status = DownloadStatus.SAVING, speedBps = 0, activeConnections = 0) }
+        val webm = start.fileName.endsWith(".webm", ignoreCase = true)
+        val container = if (webm) FfmpegTool.Container.WEBM else FfmpegTool.Container.MP4
+        val joined = File(workDir, "joined." + container.format)
+        val video = tracks.video
+        val audio = tracks.audio
+        if (video != null && audio != null) {
+            FfmpegTool.join(video, audio, joined, container)
+        } else {
+            FfmpegTool.copy(video ?: audio ?: throw MergeException("No tracks"), joined, container)
+        }
+        val size = joined.length()
+        try {
+            withContext(Io.dispatcher) {
+                openTarget(id).use { target ->
+                    target.setLength(0)
+                    val buffer = ByteArray(COPY_BUFFER_BYTES)
+                    var offset = 0L
+                    joined.inputStream().use { input ->
+                        while (true) {
+                            ensureActive()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            target.write(buffer, read, offset)
+                            offset += read
+                        }
+                    }
+                    target.sync()
+                }
+            }
+        } catch (e: IOException) {
+            throw StorageException(e)
+        }
+        workDir.deleteRecursively()
+        update(id) { it.copy(totalBytes = size, downloadedBytes = size, resumable = true, speedBps = 0, activeConnections = 0) }
     }
 
     /**
@@ -1484,6 +1556,7 @@ class DownloadEngine(
     companion object {
         const val HISTORY_SIZE = 60
         private const val MAX_AUTO_RETRIES = 5
+        private const val COPY_BUFFER_BYTES = 256 * 1024
 
         /** How long a download waits for Android to confirm the network before it tries anyway. */
         private const val UNCONFIRMED_NETWORK_RETRY_MS = 60_000L

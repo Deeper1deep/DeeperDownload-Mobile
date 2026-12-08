@@ -545,7 +545,7 @@
     <string name="error_quality_gone">Bu kalite artık mevcut değil. Kullanılabilir biçimleri yenileyip yeniden deneyin.</string>
     <string name="error_tls">Sunucuya güvenli bağlantı kurulamadı. Tarihi, saati ve ağı kontrol edip yeniden deneyin.</string>
     <string name="filename_corrected">Şu adla kaydedilecek: %1$s</string>
-    <string name="media_dash_unsupported">Bu bir DASH yayını ve indirilmesi henüz desteklenmiyor.</string>
+    <string name="media_dash_unsupported">Bu tür bir DASH yayını indirilemez.</string>
     <string name="media_empty_player">Video sayfa oynatıcısında oynatılıyor ve indirilecek doğrudan bir adresi yok.</string>
     <string name="media_filename_edit">Dosya adını düzenle</string>
     <string name="media_filename_hint">İndirmeden önce dosya adı</string>
@@ -724,4 +724,6 @@
     <string name="notif_torrents_active">Etkin torrentler: %1$d</string>
     <string name="notif_resume_title">İndirmeleriniz bekliyor</string>
     <string name="notif_resume_body">Uygulamayı açıp devam etmek için dokunun.</string>
+    <string name="analysis_protected">Bu içerik korumalı (DRM) ve indirilemez.</string>
+    <string name="analysis_live">Canlı DASH yayınları desteklenmiyor.</string>
 </resources>

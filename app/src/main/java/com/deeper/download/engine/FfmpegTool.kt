@@ -56,6 +56,16 @@ object FfmpegTool {
         out.absolutePath,
     )
 
+    /** Arguments that rewrite one downloaded track (DASH segments joined end to end) as a proper file. */
+    internal fun copyArgs(input: File, out: File, container: Container): Array<String> = arrayOf(
+        "-y", "-hide_banner", "-loglevel", "error",
+        "-i", input.absolutePath,
+        "-map", "0:v?", "-map", "0:a?",
+        "-c", "copy",
+        "-f", container.format,
+        out.absolutePath,
+    )
+
     internal fun seconds(ms: Long): String = String.format(java.util.Locale.US, "%d.%03d", ms / 1000, ms % 1000)
 
     suspend fun trim(input: File, out: File, startMs: Long, endMs: Long) {
@@ -67,6 +77,11 @@ object FfmpegTool {
     suspend fun remuxToMp4(input: File, out: File) {
         out.delete()
         run(remuxArgs(input, out), out)
+    }
+
+    suspend fun copy(input: File, out: File, container: Container) {
+        out.delete()
+        run(copyArgs(input, out, container), out)
     }
 
     suspend fun join(video: File, audio: File, out: File, container: Container) {
