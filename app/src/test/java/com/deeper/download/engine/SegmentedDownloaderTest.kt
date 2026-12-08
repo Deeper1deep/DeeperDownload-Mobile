@@ -155,6 +155,23 @@ class SegmentedDownloaderTest {
     }
 
     @Test
+    fun aStreamThatEndsEarlyIsNotAcceptedAsTheWholeFile() {
+        web.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                // The probe learns the full size (no range support); the real body then arrives
+                // without a length and stops half way.
+                return if (request.getHeader("Range") == "bytes=0-0") {
+                    MockResponse().setBody("x".repeat(1000))
+                } else {
+                    MockResponse().setChunkedBody("y".repeat(500), 100)
+                }
+            }
+        }
+        val failure = runCatching { runBlocking { downloader.download(params(connections = 1)) { _, _, _ -> } } }
+        assertTrue("an incomplete file was reported as finished", failure.isFailure)
+    }
+
+    @Test
     fun handlesEmptyFiles() = runBlocking {
         files.data = ByteArray(0)
         val p = params()

@@ -13,6 +13,7 @@ import com.deeper.download.core.cleanFileName
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.prepareEditedName
 import com.deeper.download.core.renamedFileName
+import com.deeper.download.core.retryDelayMs
 import com.deeper.download.core.sanitizedCandidateName
 import com.deeper.download.core.shouldRestartOn416
 import com.deeper.download.core.uniqueFileName
@@ -40,6 +41,7 @@ import com.deeper.download.engine.hostOfUrl
 import com.deeper.download.engine.verifyMergedOutput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -67,6 +69,7 @@ import java.io.IOException
 import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.random.Random
 
 /**
  * Owns the download list. Decides what runs now (queue and concurrency), keeps the list on disk,
@@ -181,13 +184,19 @@ class DownloadEngine(
         _items.value = restored
         // Half-written entries no download refers to any more (the app was killed, a download was
         // removed mid-run) are cleaned up in the background.
-        scope.launch(Io.dispatcher) { runCatching { saver.sweepAbandonedPending(_items.value.mapNotNull { it.targetRef }) } }
+        if (!store.loadWasDamaged) {
+            scope.launch(Io.dispatcher) { runCatching { saver.sweepAbandonedPending(_items.value.mapNotNull { it.targetRef }) } }
+        }
 
         // D32: a previous run may have died mid-download, leaving resume
         // data and half-written files with no live item. Clean them up
         // once, best-effort, without ever failing engine start.
-        scope.launch {
-            withContext(Io.dispatcher) { cleanupOrphans(restored) }
+        // Skipped when the list itself was damaged: files of an entry that could not be read are kept.
+        val startedAt = System.currentTimeMillis()
+        if (!store.loadWasDamaged) {
+            scope.launch {
+                withContext(Io.dispatcher) { cleanupOrphans(restored, startedAt) }
+            }
         }
 
         scope.launch {
@@ -242,11 +251,17 @@ class DownloadEngine(
     fun add(candidates: List<Candidate>, nameOverride: String? = null, startPaused: Boolean = false): List<Long> {
         val now = System.currentTimeMillis()
         val s = settings.settings.value
-        val created: List<DownloadItem>
+        val ids = ArrayList<Long>()
         synchronized(this) {
             val taken = HashSet(_items.value.map { it.fileName })
             val list = ArrayList<DownloadItem>()
             for (c in candidates) {
+                // The same file already queued or running is one job, not two (a double tap, a repeated share).
+                val running = findActiveDuplicate(_items.value + list, c)
+                if (running != null) {
+                    ids += running.id
+                    continue
+                }
                 val name = addFileName(c.fileName, nameOverride.takeIf { candidates.size == 1 }, taken)
                 taken += name
                 list += DownloadItem(
@@ -276,13 +291,14 @@ class DownloadEngine(
                     sourceKey = c.sourceKey,
                     sourcePage = c.sourcePage,
                 )
+                ids += list.last().id
             }
-            created = list
-            _items.update { it + created }
+            _items.update { it + list }
             markDirty()
         }
+        persistSoon()
         pump()
-        return created.map { it.id }
+        return ids
     }
 
     fun pause(ids: Collection<Long>) {
@@ -299,6 +315,7 @@ class DownloadEngine(
             }
             cancelJob(id)
         }
+        persistSoon()
         pump()
     }
 
@@ -312,6 +329,7 @@ class DownloadEngine(
                 }
             }
         }
+        persistSoon()
         pump()
     }
 
@@ -528,6 +546,7 @@ class DownloadEngine(
         var attempt = 0
         var refreshedOnce = false
         var restartedOn416 = false
+        var progressMark = get(id)?.downloadedBytes ?: 0
         while (true) {
             try {
                 transfer(id)
@@ -648,14 +667,18 @@ class DownloadEngine(
                 fail(id, "redirect")
                 return
             } catch (e: IOException) {
+                // A pause or removal closes sockets and files: that is not a failure.
+                currentCoroutineContext().ensureActive()
                 if (isNoSpaceError(e)) {
                     fail(id, "storage")
                     return
                 }
-                // TLS, DNS and timeout failures get their own codes
-                // instead of collapsing into "network" (D23).
-                tlsDnsTimeoutCode(e)?.let { code ->
-                    fail(id, code)
+                // TLS, DNS and timeout failures keep their own codes (D23). Only a rejected
+                // certificate is final: timeouts, failed lookups and dropped TLS connections are
+                // what a weak or changing network looks like, so they are retried first.
+                val code = tlsDnsTimeoutCode(e)
+                if (isRejectedCertificate(e)) {
+                    fail(id, "tls")
                     return
                 }
                 if (!network.online.value) {
@@ -669,13 +692,18 @@ class DownloadEngine(
                     parkUntilNetworkConfirmed(id)
                     return
                 }
+                // Attempts count failures without progress, so a long download on a poor line
+                // is not given up on after a handful of drops spread over hours.
+                val done = get(id)?.downloadedBytes ?: 0
+                if (done > progressMark) attempt = 0
+                progressMark = done
                 attempt++
                 if (attempt > MAX_AUTO_RETRIES) {
-                    fail(id, "network")
+                    fail(id, code ?: "network")
                     return
                 }
                 update(id) { it.withEvent(DownloadEvent.RETRY, attempt.toString()) }
-                delay(2000L * attempt)
+                delay(retryDelayMs(attempt - 1, null, Random.nextDouble()))
             } catch (e: Exception) {
                 fail(id, "unknown")
                 return
@@ -746,6 +774,8 @@ class DownloadEngine(
                 val base = it.copy(targetRef = created.ref, savedPath = created.displayPath)
                 if (fallbackReason != null) base.withEvent(DownloadEvent.SAVE_FOLDER_FALLBACK, fallbackReason) else base
             }
+            // Written down at once: after a kill the half-written file must still belong to its download.
+            persistNow()
             return saver.open(created.ref)
         } catch (e: IOException) {
             throw StorageException(e)
@@ -900,28 +930,42 @@ class DownloadEngine(
             }
         }
 
-        update(id) { it.copy(status = DownloadStatus.SAVING, speedBps = 0, activeConnections = 0) }
+        updateRunning(id) { it.copy(status = DownloadStatus.SAVING, speedBps = 0, activeConnections = 0) }
+        currentCoroutineContext().ensureActive()
         val current = get(id) ?: return
+        if (current.status != DownloadStatus.SAVING) return
         val ref = current.targetRef ?: throw StorageException(IOException("No target file"))
-        val saved = try {
-            withContext(Io.dispatcher) { saver.finish(ref, current.fileName, current.mimeType) }
-        } catch (e: IOException) {
-            throw StorageException(e)
+        // A file whose size does not match what was downloaded is never presented as finished.
+        val onDisk = withContext(Io.dispatcher) { saver.length(ref) }
+        if (!isCompleteOnDisk(current.totalBytes, onDisk)) {
+            discardPartial(id)
+            fail(id, "incomplete")
+            return
         }
-        meta.delete()
-        update(id) {
-            it.copy(
-                status = DownloadStatus.COMPLETED,
-                targetRef = null,
-                headers = emptyMap(),
-                savedUri = saved.uri,
-                savedPath = saved.displayPath,
-                errorCode = null,
-                diagnostics = null,
-            ).withEvent(DownloadEvent.COMPLETED)
+        // Publishing the file and recording it as complete happen together, even if a pause lands now.
+        withContext(NonCancellable) {
+            val saved = try {
+                withContext(Io.dispatcher) { saver.finish(ref, current.fileName, current.mimeType) }
+            } catch (e: IOException) {
+                throw StorageException(e)
+            }
+            meta.delete()
+            update(id) {
+                it.copy(
+                    status = DownloadStatus.COMPLETED,
+                    fileName = saved.fileName ?: it.fileName,
+                    targetRef = null,
+                    headers = emptyMap(),
+                    savedUri = saved.uri,
+                    savedPath = saved.displayPath,
+                    errorCode = null,
+                    holdReason = null,
+                    diagnostics = null,
+                ).withEvent(DownloadEvent.COMPLETED)
+            }
+            persistNow()
+            get(id)?.let { notifier.completed(it) }
         }
-        persistNow()
-        get(id)?.let { notifier.completed(it) }
     }
 
     /**
@@ -952,7 +996,7 @@ class DownloadEngine(
                     url = url,
                     target = { fileTarget(part) },
                     meta = File(metaDir, "$id.${tag}state"),
-                    connections = start.connections,
+                    connections = connectionsFor(start.connections),
                     limiters = limiters,
                     context = context,
                 ),
@@ -1051,7 +1095,7 @@ class DownloadEngine(
                 playlistUrl = start.url,
                 target = { fileTarget(tsFile) },
                 meta = meta,
-                connections = start.connections,
+                connections = connectionsFor(start.connections),
                 limiters = limiters,
                 context = context,
                 preferredVariantUrl = start.url,
@@ -1172,7 +1216,7 @@ class DownloadEngine(
                 url = start.url,
                 target = { FileTarget.open(videoTemp) },
                 meta = videoMeta,
-                connections = start.connections,
+                connections = connectionsFor(start.connections),
                 validator = start.validator,
                 limiters = limiters,
                 context = context,
@@ -1186,7 +1230,7 @@ class DownloadEngine(
                 url = audioUrl,
                 target = { FileTarget.open(audioTemp) },
                 meta = audioMeta,
-                connections = start.connections,
+                connections = connectionsFor(start.connections),
                 validator = null,
                 limiters = limiters,
                 context = context,
@@ -1213,7 +1257,7 @@ class DownloadEngine(
         // step. Pausing during SAVING cancels the job; a resume
         // re-runs the legs (resumed from their own meta files) and
         // the merge.
-        update(id) {
+        updateRunning(id) {
             it.copy(
                 status = DownloadStatus.SAVING,
                 speedBps = 0,
@@ -1259,6 +1303,8 @@ class DownloadEngine(
         } catch (e: IOException) {
             throw StorageException(e)
         }
+        val mergedBytes = mergedTemp.length()
+        update(id) { it.copy(totalBytes = mergedBytes, downloadedBytes = mergedBytes) }
         runCatching { videoTemp.delete() }
         runCatching { audioTemp.delete() }
         runCatching { mergedTemp.delete() }
@@ -1328,7 +1374,7 @@ class DownloadEngine(
     }
 
     /** Start-up cleanup (D32): orphaned resume data and half-written files from a previous run. Runs on an I/O thread; never throws. */
-    private fun cleanupOrphans(items: List<DownloadItem>) {
+    private fun cleanupOrphans(items: List<DownloadItem>, startedAt: Long) {
         val liveIds = items.map { it.id }.toSet()
         runCatching {
             val files = metaDir.listFiles()?.toList().orEmpty()
@@ -1338,11 +1384,15 @@ class DownloadEngine(
                 file.name in orphanNames ||
                     (file.name.endsWith(".meta.tmp") && now - file.lastModified() > ORPHAN_TMP_AGE_MS)
             }.forEach { file -> runCatching { file.delete() } }
-            // Work files of a stream being turned into MP4 ("<id>.hls.ts", "<id>.hls.mp4") whose download is gone.
-            files.filter { f ->
-                (f.name.endsWith(".hls.ts") || f.name.endsWith(".hls.mp4")) &&
-                    f.name.substringBefore('.').toLongOrNull().let { it == null || it !in liveIds }
-            }.forEach { file -> runCatching { file.delete() } }
+            // Work files ("<id>.vpart", "<id>.hls.ts", markers …) whose download is gone.
+            orphanWorkFiles(files.map { it.name }, liveIds, startedAt)
+                .forEach { name -> runCatching { File(metaDir, name).delete() } }
+            // Work folders of removed paired and DASH downloads.
+            val workBase = mergeTempDir ?: File(metaDir, "merge_tmp")
+            workBase.listFiles()?.filter { dir ->
+                val id = dir.name.toLongOrNull()
+                dir.isDirectory && id != null && id !in liveIds && id <= startedAt
+            }?.forEach { dir -> runCatching { dir.deleteRecursively() } }
         }
         val keepRefs = items.mapNotNull { it.targetRef }.toSet()
         val keepNames = items.map { it.fileName }.toSet()
@@ -1351,10 +1401,19 @@ class DownloadEngine(
     }
 
     private fun fail(id: Long, code: String, diagnostics: DownloadDiagnostics? = null) {
+        var applied = false
+        // Only a download that is still running can fail: a late error from a job that was just
+        // paused, parked or re-queued must not overwrite that newer state.
         update(id) {
-            it.copy(status = DownloadStatus.FAILED, errorCode = code, speedBps = 0, activeConnections = 0, diagnostics = diagnostics)
-                .withEvent(DownloadEvent.FAILED, code)
+            applied = it.isRunning
+            if (!it.isRunning) {
+                it
+            } else {
+                it.copy(status = DownloadStatus.FAILED, errorCode = code, speedBps = 0, activeConnections = 0, diagnostics = diagnostics)
+                    .withEvent(DownloadEvent.FAILED, code)
+            }
         }
+        if (!applied) return
         persistNow()
         get(id)?.let { notifier.failed(it) }
     }
@@ -1364,6 +1423,15 @@ class DownloadEngine(
     private fun update(id: Long, change: (DownloadItem) -> DownloadItem) {
         _items.update { list -> list.map { if (it.id == id) change(it) else it } }
         markDirty()
+    }
+
+    /** [update] that only applies while the download is running (not paused, parked or finished meanwhile). */
+    private fun updateRunning(id: Long, change: (DownloadItem) -> DownloadItem) {
+        update(id) { if (it.isRunning) change(it) else it }
+    }
+
+    private fun persistSoon() {
+        scope.launch(Io.dispatcher) { persistNow() }
     }
 
     private fun markDirty() {
@@ -1415,7 +1483,7 @@ class DownloadEngine(
 
     companion object {
         const val HISTORY_SIZE = 60
-        private const val MAX_AUTO_RETRIES = 3
+        private const val MAX_AUTO_RETRIES = 5
 
         /** How long a download waits for Android to confirm the network before it tries anyway. */
         private const val UNCONFIRMED_NETWORK_RETRY_MS = 60_000L
@@ -1504,6 +1572,33 @@ internal fun addFileName(candidateName: String, nameOverride: String?, taken: Se
     val prepared = prepareEditedName(override, correctExt, taken, fallbackName = fallback)
     return uniqueFileName(prepared, taken, ignoreCase = true)
 }
+
+/** The queued or running download that already fetches exactly what [c] asks for, or null. */
+internal fun findActiveDuplicate(items: List<DownloadItem>, c: Candidate): DownloadItem? = items.firstOrNull {
+    (it.isPending || it.status == DownloadStatus.WAITING_NETWORK) &&
+        it.url == c.url && it.audioUrl == c.audioUrl && it.toMp3 == c.toMp3 &&
+        it.trimStartMs == c.trimStartMs && it.trimEndMs == c.trimEndMs &&
+        it.isPrivate == c.isPrivate && it.sourceKey == c.sourceKey
+}
+
+/** True when the file on storage has the downloaded size. Unknown sizes (-1, or an unmeasurable provider) pass. */
+internal fun isCompleteOnDisk(expectedBytes: Long, onDiskBytes: Long): Boolean =
+    expectedBytes <= 0 || onDiskBytes < 0 || onDiskBytes == expectedBytes
+
+/** True when the server's certificate was refused. Retrying cannot change that. */
+internal fun isRejectedCertificate(e: Throwable): Boolean = generateSequence(e) { it.cause }.any {
+    it is java.security.cert.CertificateException || it is javax.net.ssl.SSLPeerUnverifiedException
+}
+
+/**
+ * Work files ("<id>.something") of downloads that no longer exist. Ids are creation times, so files
+ * of downloads added after [startedAt] are never candidates.
+ */
+internal fun orphanWorkFiles(fileNames: List<String>, liveIds: Set<Long>, startedAt: Long): List<String> =
+    fileNames.filter { name ->
+        val id = name.substringBefore('.', "").toLongOrNull()
+        id != null && id !in liveIds && id <= startedAt
+    }
 
 /** Ids [DownloadEngine.pauseAll] pauses (D32): everything except completed, failed, and already-paused. */
 internal fun idsToPauseAll(items: List<DownloadItem>): List<Long> =

@@ -195,6 +195,8 @@ class SegmentedDownloader(private val client: OkHttpClient) {
                 }
             }
             if (length >= 0 && done != length) throw IOException("Connection closed early")
+            // A body without a declared length must still match the size the probe saw.
+            if (length < 0 && probe.total > 0 && done != probe.total) throw IOException("Connection closed early")
             onProgress(done, done, 1)
             done
         } }
@@ -247,14 +249,17 @@ class SegmentedDownloader(private val client: OkHttpClient) {
         }
     }
 
-    private fun saveMeta(p: Params, state: MetaState) {
+    /** The progress numbers as they are right now; take it before [DownloadTarget.sync] so it never claims unsynced bytes. */
+    private fun snapshot(state: MetaState): LongArray = LongArray(state.count) { state.done.get(it) }
+
+    private fun saveMeta(p: Params, state: MetaState, done: LongArray) {
         val json = JSONObject()
             .put("v", META_VERSION)
             .put("total", state.total)
             .put("chunkSize", state.chunkSize)
         state.validator?.let { json.put("validator", it) }
         val arr = JSONArray()
-        for (i in 0 until state.count) arr.put(state.done.get(i))
+        for (value in done) arr.put(value)
         json.put("done", arr)
         val tmp = File(p.meta.path + ".tmp")
         tmp.writeText(json.toString())
@@ -295,8 +300,9 @@ class SegmentedDownloader(private val client: OkHttpClient) {
                         while (isActive) {
                             delay(META_SAVE_MS)
                             withContext(Io.dispatcher) {
+                                val done = snapshot(state)
                                 target.sync()
-                                saveMeta(p, state)
+                                saveMeta(p, state, done)
                             }
                         }
                     }
@@ -318,8 +324,12 @@ class SegmentedDownloader(private val client: OkHttpClient) {
                 }
             } finally {
                 withContext(NonCancellable + Io.dispatcher) {
-                    runCatching { target.sync() }
-                    runCatching { saveMeta(p, state) }
+                    val done = snapshot(state)
+                    // Progress is recorded only for data that reached storage.
+                    runCatching {
+                        target.sync()
+                        saveMeta(p, state, done)
+                    }
                 }
             }
         }
@@ -362,6 +372,8 @@ class SegmentedDownloader(private val client: OkHttpClient) {
                 throw e
             } catch (e: IOException) {
                 currentCoroutineContext().ensureActive()
+                // A full disk does not get better by asking again.
+                if (isDiskFull(e)) throw e
                 if (state.done.get(index) > before) failures = 0
                 failures++
                 if (failures > MAX_CHUNK_RETRIES) throw e
@@ -393,6 +405,9 @@ class SegmentedDownloader(private val client: OkHttpClient) {
             }
             val range = ContentRange.parse(resp.header("Content-Range"))
             if (range == null || range.start != from) throw IOException("Unexpected Content-Range")
+            // The file on the server changed size (no validator caught it): mixing the two would corrupt it.
+            val rangeTotal = range.total
+            if (rangeTotal != null && rangeTotal != state.total) throw RangeIgnoredException()
             val input = (resp.body ?: throw IOException("Empty response")).byteStream()
             var pos = from
             while (pos < end) {
@@ -408,6 +423,9 @@ class SegmentedDownloader(private val client: OkHttpClient) {
             }
         }
     }
+
+    private fun isDiskFull(e: IOException): Boolean = generateSequence<Throwable>(e) { it.cause }
+        .any { it.message?.contains("ENOSPC") == true || it.message?.contains("No space left", ignoreCase = true) == true }
 
     private companion object {
         const val BUFFER_SIZE = 64 * 1024

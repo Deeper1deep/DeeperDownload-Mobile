@@ -39,7 +39,8 @@ import java.io.IOException
 class FileSaver(private val context: Context) {
 
     class Target(val ref: String, val displayPath: String)
-    class Saved(val uri: String, val displayPath: String)
+    /** [fileName] is set only when the file had to get another name than the one asked for. */
+    class Saved(val uri: String, val displayPath: String, val fileName: String? = null)
 
     /** Why the most recent [create] fell back to the app folder, or null when it did not. */
     @Volatile
@@ -81,8 +82,14 @@ class FileSaver(private val context: Context) {
     /** Opens an existing target without cutting what is already written. */
     fun open(ref: String): DownloadTarget {
         if (isContent(ref)) {
-            val pfd = context.contentResolver.openFileDescriptor(Uri.parse(ref), "rw")
-                ?: throw IOException("Cannot open the file")
+            val pfd = try {
+                context.contentResolver.openFileDescriptor(Uri.parse(ref), "rw")
+            } catch (e: SecurityException) {
+                // The folder permission was revoked while the download was paused or running.
+                throw IOException("No access to the file any more", e)
+            } catch (e: IllegalArgumentException) {
+                throw IOException("The file is no longer there", e)
+            } ?: throw IOException("Cannot open the file")
             val stream = FileOutputStream(pfd.fileDescriptor)
             return ChannelTarget(stream.channel) {
                 runCatching { stream.close() }
@@ -180,6 +187,7 @@ class FileSaver(private val context: Context) {
         if (!part.exists()) throw IOException("Target file is gone")
         val targetName = if (part.name.endsWith(PART_SUFFIX)) newName + PART_SUFFIX else newName
         val to = File(part.parentFile, targetName)
+        if (to != part && to.exists()) throw IOException("A file with this name already exists")
         if (to != part && !part.renameTo(to)) throw IOException("Cannot rename the target")
         return to.absolutePath
     }
@@ -265,13 +273,18 @@ class FileSaver(private val context: Context) {
             return finishScoped(ref, fileName)
         }
         val part = File(ref)
-        val finalFile = File(part.parentFile, part.name.removeSuffix(PART_SUFFIX))
-        if (part != finalFile) {
-            if (finalFile.exists()) finalFile.delete()
+        val wanted = File(part.parentFile, part.name.removeSuffix(PART_SUFFIX))
+        var finalFile = wanted
+        if (part != wanted) {
+            // A file with this name may have appeared since the download started: it is the user's, keep it.
+            if (wanted.exists()) {
+                val taken = part.parentFile?.list()?.toSet().orEmpty()
+                finalFile = File(part.parentFile, uniqueFileName(wanted.name, taken, ignoreCase = true))
+            }
             if (!part.renameTo(finalFile)) throw IOException("Cannot rename ${part.name}")
         }
         MediaScannerConnection.scanFile(context, arrayOf(finalFile.path), arrayOf(mimeType), null)
-        return Saved(finalFile.absolutePath, shownPath(finalFile))
+        return Saved(finalFile.absolutePath, shownPath(finalFile), finalFile.name.takeIf { finalFile != wanted })
     }
 
     /**
@@ -301,6 +314,8 @@ class FileSaver(private val context: Context) {
         val from = File(saved)
         if (!from.exists()) throw IOException("The file is no longer there")
         val to = File(from.parentFile, newName)
+        // renameTo silently replaces an existing file on Android; refuse instead.
+        if (to != from && to.exists() && !to.name.equals(from.name, ignoreCase = true)) throw IOException("A file with this name already exists")
         if (to != from && !from.renameTo(to)) throw IOException("Cannot rename the file")
         return Saved(to.absolutePath, shownPath(to))
     }

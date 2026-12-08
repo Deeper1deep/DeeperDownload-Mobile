@@ -8,12 +8,21 @@ import java.io.File
 /** Keeps the download list on disk so it survives restarts. Live values (speed) are not saved. */
 class DownloadStore(private val file: File) {
 
+    /** True when the last [load] could not read the whole list, so some entries may be missing. */
+    var loadWasDamaged = false
+        private set
+
     fun load(): List<DownloadItem> {
+        loadWasDamaged = false
         if (!file.exists()) return emptyList()
-        val text = runCatching { file.readText() }.getOrNull() ?: return emptyList()
+        val text = runCatching { file.readText() }.getOrNull() ?: run {
+            loadWasDamaged = true
+            return emptyList()
+        }
         // The common case: the whole array parses (a single bad entry is
         // skipped, as before).
         runCatching { parseArray(text) }.getOrNull()?.let { return it }
+        loadWasDamaged = true
         // One corrupt file must not lose the whole list (D39): keep the
         // unreadable file for inspection, fall back to the previous good
         // copy, and salvage individual entries from the corrupt text as
@@ -28,7 +37,9 @@ class DownloadStore(private val file: File) {
 
     private fun parseArray(text: String): List<DownloadItem> {
         val arr = JSONArray(text)
-        return (0 until arr.length()).mapNotNull { i -> runCatching { fromJson(arr.getJSONObject(i)) }.getOrNull() }
+        val items = (0 until arr.length()).mapNotNull { i -> runCatching { fromJson(arr.getJSONObject(i)) }.getOrNull() }
+        if (items.size != arr.length()) loadWasDamaged = true
+        return items
     }
 
     /**
