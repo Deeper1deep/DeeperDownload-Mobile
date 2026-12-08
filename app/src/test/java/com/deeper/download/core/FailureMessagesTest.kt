@@ -12,6 +12,7 @@ class FailureMessagesTest {
         assertEquals(FailureMessage.NO_NETWORK, failureInfoFor("network").message)
         assertEquals(FailureMessage.STORAGE_FULL, failureInfoFor("storage").message)
         assertEquals(FailureMessage.STREAM_ERROR, failureInfoFor("stream").message)
+        assertEquals(FailureMessage.REDIRECT_BLOCKED, failureInfoFor("redirect").message)
         assertEquals(FailureMessage.UNKNOWN, failureInfoFor(null).message)
         assertEquals(FailureMessage.UNKNOWN, failureInfoFor("incomplete").message)
         assertEquals(FailureMessage.UNKNOWN, failureInfoFor("something-else").message)

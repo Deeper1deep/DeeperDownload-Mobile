@@ -127,6 +127,8 @@ dependencies {
     // This is a client library: it does NOT contain or update the Chromium engine, which the device provides.
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("androidx.browser:browser:1.8.0")
+    // Restarts unfinished downloads after the system kills the process (best effort).
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // YouTube extraction: NewPipe Extractor v0.27.1 (GPL-3.0, same licence as
     // this app — see THIRD_PARTY_NOTICES.md). Via JitPack; see settings.gradle.kts.

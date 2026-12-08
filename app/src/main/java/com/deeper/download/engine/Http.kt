@@ -4,6 +4,8 @@ import android.webkit.CookieManager
 import com.deeper.download.core.CookieSource
 import com.deeper.download.core.RateLimiter
 import com.deeper.download.core.RequestContextProvider
+import com.deeper.download.core.RequestSecurity
+import com.deeper.download.core.ResourceLimits
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -18,14 +20,24 @@ import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
-import java.util.concurrent.Executors
+import java.io.IOException
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-/** Threads for blocking network and disk work. Grows as needed so many parallel connections never starve each other. */
+/**
+ * Threads for blocking network and disk work. The pool is bounded (see [ResourceLimits.ioThreads]):
+ * it holds one thread for every connection the downloader may open plus a few spare, so parallel
+ * connections never starve each other, but a long queue cannot create threads without limit.
+ * Idle threads time out.
+ */
 object Io {
-    val dispatcher: CoroutineDispatcher = Executors.newCachedThreadPool { runnable ->
-        Thread(runnable, "deeper-io").apply { isDaemon = true }
-    }.asCoroutineDispatcher()
+    val dispatcher: CoroutineDispatcher = run {
+        val size = ResourceLimits.ioThreads(ResourceLimits.isLowMemory(Runtime.getRuntime().maxMemory()))
+        ThreadPoolExecutor(size, size, 30, TimeUnit.SECONDS, LinkedBlockingQueue()) { runnable ->
+            Thread(runnable, "deeper-io").apply { isDaemon = true }
+        }.apply { allowCoreThreadTimeOut(true) }.asCoroutineDispatcher()
+    }
 }
 
 object Http {
@@ -84,6 +96,7 @@ object Http {
         .addInterceptor { chain ->
             chain.proceed(RequestContextInterceptor.applyUserAgent(chain.request(), provider?.current))
         }
+        .guardRedirects()
         .addNetworkInterceptor(RequestContextInterceptor(provider, cookieSource))
         .build()
 }
@@ -127,4 +140,61 @@ internal fun throttle(limiters: List<RateLimiter>, bytes: Int, job: Job) {
         Thread.sleep(slice)
         wait -= slice
     }
+}
+
+/** A redirect the app refused to follow (see [RequestSecurity.checkRedirect]). Not retried: the answer would be the same. */
+class BlockedRedirectException(val reason: RequestSecurity.RedirectVerdict) : IOException("Redirect blocked: $reason")
+
+/** Remembers the address a call started at, so a later redirect hop can tell whether the host changed. */
+private class CallOrigin(val url: String)
+
+/**
+ * Enforces [RequestSecurity] on every hop of a call, redirects included. Cookies themselves are added
+ * by the per-hop request-context interceptor (HTTPS only); this guard adds the rest:
+ *
+ * - on plain HTTP, and after a redirect to another host, `Cookie`, `Authorization` and
+ *   `Proxy-Authorization` are removed;
+ * - a redirect that downgrades to HTTP, leaves http(s) or points a public host at a local address
+ *   throws [BlockedRedirectException].
+ */
+fun OkHttpClient.Builder.guardRedirects(): OkHttpClient.Builder {
+    addInterceptor { chain ->
+        val request = chain.request()
+        chain.proceed(
+            if (request.tag(CallOrigin::class.java) != null) {
+                request
+            } else {
+                request.newBuilder().tag(CallOrigin::class.java, CallOrigin(request.url.toString())).build()
+            },
+        )
+    }
+    addNetworkInterceptor { chain ->
+        val request = chain.request()
+        val url = request.url.toString()
+        val origin = request.tag(CallOrigin::class.java)?.url
+        val otherHost = origin != null && !RequestSecurity.sameHost(origin, url)
+        val outgoing =
+            if (!RequestSecurity.mayCarryCredentials(url) || otherHost) {
+                val builder = request.newBuilder()
+                RequestSecurity.CREDENTIAL_HEADERS.forEach { builder.removeHeader(it) }
+                builder.build()
+            } else {
+                request
+            }
+        val response = chain.proceed(outgoing)
+        if (response.isRedirect) {
+            val location = response.header("Location")
+            // HttpUrl.resolve returns null for non-web schemes; check the raw target so those are blocked too.
+            val target = location?.let { request.url.resolve(it)?.toString() ?: it }
+            if (target != null) {
+                val verdict = RequestSecurity.checkRedirect(url, target)
+                if (verdict != RequestSecurity.RedirectVerdict.ALLOW) {
+                    response.close()
+                    throw BlockedRedirectException(verdict)
+                }
+            }
+        }
+        response
+    }
+    return this
 }

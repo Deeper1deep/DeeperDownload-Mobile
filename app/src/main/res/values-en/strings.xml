@@ -343,6 +343,7 @@
     <string name="media_stream_note">The stream is saved as a TS file by joining its pieces, without re-encoding.</string>
     <string name="media_probe_failed">Couldn’t reach the file. The site may require you to sign in.</string>
     <string name="error_stream">This stream is live or protected and can’t be downloaded.</string>
+    <string name="error_redirect_blocked">The download was stopped because the server redirected it to an unsafe address.</string>
     <string name="protection_title">Protection</string>
     <string name="protection_enabled">Block ads and trackers</string>
     <string name="protection_site_allowed">Allow ads on this site</string>

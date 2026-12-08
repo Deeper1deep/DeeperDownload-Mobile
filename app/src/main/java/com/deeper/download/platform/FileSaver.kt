@@ -15,6 +15,7 @@ import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.deeper.download.core.FileCategory
+import com.deeper.download.core.PendingSweep
 import com.deeper.download.core.uniqueFileName
 import com.deeper.download.core.SAVE_FOLDER_REASON_FAILED
 import com.deeper.download.core.SaveFolderPlan
@@ -333,8 +334,9 @@ class FileSaver(private val context: Context) {
             put(MediaStore.Downloads.MIME_TYPE, mime)
             put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$sub")
             put(MediaStore.Downloads.IS_PENDING, 1)
-            // Pending entries are cleaned up after a week unless they say otherwise.
-            put(MediaStore.MediaColumns.DATE_EXPIRES, System.currentTimeMillis() / 1000 + PENDING_KEEP_SECONDS)
+            // The system deletes a pending entry after this time, so an abandoned half-written file
+            // cannot stay forever. A download left paused longer simply starts again.
+            put(MediaStore.MediaColumns.DATE_EXPIRES, System.currentTimeMillis() / 1000 + PendingSweep.PENDING_KEEP_SECONDS)
         }
         val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: throw IOException("MediaStore refused the new file")
@@ -351,6 +353,51 @@ class FileSaver(private val context: Context) {
         if (context.contentResolver.update(uri, values, null, null) < 1) throw IOException("The file is no longer there")
         val folder = queryRelativePath(uri)?.trimEnd('/') ?: Environment.DIRECTORY_DOWNLOADS
         return Saved(ref, "$folder/${queryName(uri) ?: fileName}")
+    }
+
+    /**
+     * Deletes half-written Downloads entries of this app that no download refers to any more (a
+     * download removed while it ran, or an app killed before it could clean up). Only entries that
+     * are still pending, older than an hour and outside the torrent export folder are touched.
+     * [liveRefs] are the targets of the downloads that still exist. Blocking; returns how many were removed.
+     */
+    fun sweepAbandonedPending(liveRefs: Collection<String>): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return 0
+        return runCatching { sweepScoped(liveRefs.mapNotNull(PendingSweep::idOf).toSet()) }.getOrDefault(0)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun sweepScoped(liveIds: Set<Long>): Int {
+        val resolver = context.contentResolver
+        val base = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val columns = arrayOf(
+            MediaStore.Downloads._ID,
+            MediaStore.Downloads.DATE_ADDED,
+            MediaStore.Downloads.IS_PENDING,
+            MediaStore.Downloads.RELATIVE_PATH,
+        )
+        val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val args = android.os.Bundle().apply {
+                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_ONLY)
+            }
+            resolver.query(base, columns, args, null)
+        } else {
+            @Suppress("DEPRECATION")
+            resolver.query(MediaStore.setIncludePending(base), columns, null, null, null)
+        }
+        val rows = ArrayList<PendingSweep.Row>()
+        val exportPrefix = "${Environment.DIRECTORY_DOWNLOADS}/${com.deeper.download.torrent.ExportLocation.ROOT}/"
+        cursor?.use { c ->
+            while (c.moveToNext()) {
+                // Whatever the query returned, only entries that really are pending are candidates.
+                if (c.getInt(2) != 1) continue
+                if (c.getString(3)?.startsWith(exportPrefix) == true) continue
+                rows += PendingSweep.Row(c.getLong(0), c.getLong(1))
+            }
+        }
+        val ids = PendingSweep.abandoned(rows, liveIds, System.currentTimeMillis() / 1000)
+        ids.forEach { resolver.delete(ContentUris.withAppendedId(base, it), null, null) }
+        return ids.size
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -586,9 +633,6 @@ class FileSaver(private val context: Context) {
     companion object {
         const val PART_SUFFIX = ".part"
         private const val MEDIA_AUTHORITY = "media"
-
-        /** Pending MediaStore entries expire after a week (D32): a killed download must not litter the Downloads provider for a year. */
-        internal const val PENDING_KEEP_SECONDS = 7L * 24 * 3600
 
         fun guessMime(fileName: String): String? {
             val ext = fileName.substringAfterLast('.', "").lowercase()

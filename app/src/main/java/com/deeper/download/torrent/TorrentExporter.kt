@@ -41,7 +41,7 @@ data class ExportPlan(val folder: String, val items: List<ExportItem>) {
 /** Pure part of the export: decides names and paths. No Android and no disk, so it is unit-tested. */
 object TorrentExportPlan {
     /** Below the public Download folder. */
-    const val ROOT = "Deeper/Torrents"
+    const val ROOT = ExportLocation.ROOT
 
     /**
      * The folder a torrent is exported into. A multi-file torrent uses its own name. A single-file
@@ -121,7 +121,10 @@ class TorrentExporter(private val context: Context) {
 
         val scoped = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val legacy = if (scoped) null else legacyBase()
-        val folder = if (legacy != null) uniqueFolder(legacy.dir, plan.folder) else plan.folder
+        // The info-hash in the name keeps two same-named torrents in separate folders on every
+        // Android version; the legacy check below only guards against re-exporting the same one.
+        val wanted = ExportLocation.uniqueFolderName(plan.folder, record.infoHash)
+        val folder = if (legacy != null) uniqueFolder(legacy.dir, wanted) else wanted
 
         val created = ArrayList<Created>()
         try {
@@ -158,31 +161,47 @@ class TorrentExporter(private val context: Context) {
     /**
      * Deletes what [export] copied for [record], best effort. Blocking: call it from a background
      * thread. Does nothing for a torrent that was never exported.
+     *
+     * Only the folder recorded in [TorrentRecord.exportedPath] is touched, and only if it passes
+     * the checks in [ExportLocation]. The folder name carries the torrent's info-hash, so another
+     * torrent's files are never matched.
      */
     fun deleteExported(record: TorrentRecord) {
-        val exported = record.exportedPath ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val folder = "${Environment.DIRECTORY_DOWNLOADS}/${TorrentExportPlan.ROOT}/${TorrentExportPlan.folderName(record)}/"
-            val resolver = context.contentResolver
-            val uri = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-            val ids = ArrayList<Long>()
-            // LIKE treats '%' and '_' in a name as wildcards, so every row is checked again exactly.
-            resolver.query(
-                uri,
-                arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.RELATIVE_PATH),
-                "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?",
-                arrayOf("$folder%"),
-                null,
-            )?.use { c ->
-                while (c.moveToNext()) {
-                    if (c.getString(1)?.startsWith(folder) == true) ids += c.getLong(0)
-                }
-            }
-            ids.forEach { resolver.delete(ContentUris.withAppendedId(uri, it), null, null) }
+        val location = ExportLocation.parse(record.exportedPath) ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && location is ExportLocation.Parsed.Public) {
+            deleteScoped(location.folder)
         } else {
-            val dir = if (exported.startsWith("/")) File(exported) else File(legacyBase().dir, exported.removePrefix("${Environment.DIRECTORY_DOWNLOADS}/"))
-            if (dir.path.contains(TorrentExportPlan.ROOT)) dir.deleteRecursively()
+            val publicRoot = File(
+                @Suppress("DEPRECATION") Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                ExportLocation.ROOT,
+            )
+            val ownRoots = listOfNotNull(
+                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+                context.filesDir,
+            ).map { File(it, ExportLocation.ROOT) }
+            val dir = ExportLocation.legacyDeleteDir(record.exportedPath, publicRoot, ownRoots) ?: return
+            ExportLocation.deleteTree(dir)
         }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun deleteScoped(folder: String) {
+        val resolver = context.contentResolver
+        val uri = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val ids = ArrayList<Long>()
+        // LIKE treats '%' and '_' as wildcards, so the name is escaped and every row is checked again.
+        resolver.query(
+            uri,
+            arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.RELATIVE_PATH),
+            "${MediaStore.Downloads.RELATIVE_PATH} LIKE ? ESCAPE '\\'",
+            arrayOf(ExportLocation.escapeLike(ExportLocation.relativePathOf(folder)) + "%"),
+            null,
+        )?.use { c ->
+            while (c.moveToNext()) {
+                if (ExportLocation.belongsToFolder(c.getString(1), folder)) ids += c.getLong(0)
+            }
+        }
+        ids.forEach { resolver.delete(ContentUris.withAppendedId(uri, it), null, null) }
     }
 
     // ---- copying ----

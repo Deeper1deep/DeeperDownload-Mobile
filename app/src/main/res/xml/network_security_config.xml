@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  A browser and a link downloader must be able to open plain http:// addresses the user types, so cleartext
-  stays allowed for arbitrary sites. It is refused for the addresses the app itself depends on (filter lists
-  and app updates), so those can never be downgraded to http. Only the system's certificate authorities are
-  trusted; there is no user-certificate or debug override.
+  Plain HTTP stays allowed because many legitimate download links and sites are HTTP-only. It is
+  scoped instead: the app never sends cookies or credentials over HTTP and refuses HTTPS-to-HTTP
+  redirects (see RequestSecurity), and it never uses HTTP for its own fixed endpoints below.
+  Only the system certificate store is trusted; there is no code that bypasses certificate checks.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">

@@ -11,6 +11,7 @@ enum class FailureMessage {
     SERVER_ERROR,
     HTTP_ERROR,
     STREAM_ERROR,
+    REDIRECT_BLOCKED,
     UNKNOWN,
     /** `http:401`: the server wants the user signed in. Distinct from "link expired": a fresh link will not help. */
     SIGN_IN_REQUIRED,
@@ -53,6 +54,7 @@ data class FailureInfo(val message: FailureMessage, val httpCode: Int = 0, val t
  * - `stream` → STREAM_ERROR
  * - `tls` → TLS_ERROR, `dns` → DNS_ERROR, `timeout` → TIMEOUT_ERROR
  * - `merge` → MERGE_FAILED, `quality_gone` → QUALITY_GONE
+ * - `redirect` → REDIRECT_BLOCKED (the server sent the app somewhere unsafe)
  * - anything else (including null and `incomplete`) → UNKNOWN
  *
  * [wifiOnlyBlocked] wins over every code: when the Wi-Fi-only setting is
@@ -76,6 +78,7 @@ fun failureInfoFor(
         errorCode == "timeout" -> FailureInfo(FailureMessage.TIMEOUT_ERROR)
         errorCode == "merge" -> FailureInfo(FailureMessage.MERGE_FAILED)
         errorCode == "quality_gone" -> FailureInfo(FailureMessage.QUALITY_GONE)
+        errorCode == "redirect" -> FailureInfo(FailureMessage.REDIRECT_BLOCKED)
         errorCode.startsWith("http:") -> {
             val code = errorCode.removePrefix("http:").toIntOrNull() ?: 0
             // D18: a 403/401 while third-party cookies are blocked carries the hint flag; the

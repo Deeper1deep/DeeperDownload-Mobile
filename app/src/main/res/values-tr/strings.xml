@@ -321,6 +321,7 @@
     <string name="media_stream_note">Akış, parçaları yeniden kodlamadan birleştirilerek TS dosyası olarak kaydedilir.</string>
     <string name="media_probe_failed">Dosyaya ulaşılamadı. Site oturum açmanızı isteyebilir.</string>
     <string name="error_stream">Bu akış canlı veya korumalı; indirilemez.</string>
+    <string name="error_redirect_blocked">İndirme durduruldu: sunucu güvenli olmayan bir adrese yönlendirdi.</string>
     <string name="protection_title">Koruma</string>
     <string name="protection_enabled">Reklam ve izleyicileri engelle</string>
     <string name="protection_site_allowed">Bu sitede reklamlara izin ver</string>

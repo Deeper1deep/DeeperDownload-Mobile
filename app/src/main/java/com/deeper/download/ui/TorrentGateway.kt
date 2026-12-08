@@ -7,8 +7,8 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import com.deeper.download.torrent.AddResult
+import com.deeper.download.torrent.ExportLocation
 import com.deeper.download.torrent.TorrentEngine
-import com.deeper.download.torrent.TorrentExportPlan
 import com.deeper.download.torrent.TorrentItem
 import com.deeper.download.torrent.TorrentRecord
 import kotlinx.coroutines.flow.StateFlow
@@ -59,11 +59,9 @@ class EngineTorrentGateway(
     override fun resume(infoHash: String) = engine.resume(infoHash)
 
     override fun remove(infoHash: String, deleteExported: Boolean) {
-        val record = engine.items.value.firstOrNull { it.record.infoHash == infoHash }?.record
-        engine.remove(infoHash)
-        if (deleteExported && record?.exportedPath != null) {
-            runCatching { deleteExportedFolder(record) }
-        }
+        // The engine owns deletion: it skips a torrent that is still being exported and deletes only
+        // the folder recorded for this torrent (see ExportLocation).
+        engine.remove(infoHash, deleteFiles = deleteExported)
     }
 
     override fun openExported(record: TorrentRecord): Boolean {
@@ -88,7 +86,8 @@ class EngineTorrentGateway(
     /** The MediaStore URI of the first file inside the torrent's exported folder (Android 10+). */
     private fun firstExportedUri(record: TorrentRecord): Uri? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-        val relative = "Download/${TorrentExportPlan.ROOT}/${TorrentExportPlan.folderName(record)}/"
+        val folder = (ExportLocation.parse(record.exportedPath) as? ExportLocation.Parsed.Public)?.folder ?: return null
+        val relative = ExportLocation.relativePathOf(folder)
         val projection = arrayOf(MediaStore.Downloads._ID)
         app.contentResolver.query(
             MediaStore.Downloads.EXTERNAL_CONTENT_URI,
@@ -103,26 +102,5 @@ class EngineTorrentGateway(
             }
         }
         return null
-    }
-
-    /** Deletes every exported file of [record] (MediaStore on Android 10+, the folder itself below). */
-    private fun deleteExportedFolder(record: TorrentRecord) {
-        val exported = record.exportedPath ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val relative = "Download/${TorrentExportPlan.ROOT}/${TorrentExportPlan.folderName(record)}/"
-            app.contentResolver.delete(
-                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                "${MediaStore.Downloads.RELATIVE_PATH} = ?",
-                arrayOf(relative),
-            )
-            // Files in subfolders carry their own relative path; delete those too.
-            app.contentResolver.delete(
-                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?",
-                arrayOf("$relative%"),
-            )
-        } else if (exported.startsWith("/")) {
-            File(exported).deleteRecursively()
-        }
     }
 }

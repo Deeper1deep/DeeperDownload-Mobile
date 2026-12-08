@@ -321,6 +321,7 @@
     <string name="media_stream_note">Le flux est enregistré en fichier TS en assemblant ses morceaux, sans réencodage.</string>
     <string name="media_probe_failed">Fichier inaccessible. Le site peut exiger une connexion.</string>
     <string name="error_stream">Ce flux est en direct ou protégé et ne peut pas être téléchargé.</string>
+    <string name="error_redirect_blocked">Le téléchargement a été arrêté : le serveur l’a redirigé vers une adresse non sécurisée.</string>
     <string name="protection_title">Protection</string>
     <string name="protection_enabled">Bloquer pubs et traqueurs</string>
     <string name="protection_site_allowed">Autoriser les pubs sur ce site</string>
