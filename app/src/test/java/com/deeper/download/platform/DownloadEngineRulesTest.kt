@@ -1,5 +1,6 @@
 package com.deeper.download.platform
 
+import com.deeper.download.core.FileCategory
 import com.deeper.download.engine.Candidate
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
@@ -32,7 +33,10 @@ class DownloadEngineRulesTest {
     )
 
     private fun item(status: DownloadStatus, id: Long = 1, url: String = "https://example.com/a.mp4") =
-        DownloadItem(id = id, url = url, fileName = "a.mp4", status = status)
+        DownloadItem(
+            id = id, url = url, fileName = "a.mp4", mimeType = "video/mp4", category = FileCategory.VIDEO,
+            totalBytes = 10, downloadedBytes = 0, status = status, connections = 4, createdAt = id,
+        )
 
     @Test
     fun anUnfinishedDownloadOfTheSameFileIsADuplicate() {

@@ -35,7 +35,10 @@ class NetworkAndServiceRulesTest {
     }
 
     private fun download(status: DownloadStatus, hold: String? = null) =
-        DownloadItem(id = 1, url = "https://example.com/a", fileName = "a", status = status, holdReason = hold)
+        DownloadItem(
+            id = 1, url = "https://example.com/a", fileName = "a", mimeType = null, category = FileCategory.OTHER,
+            totalBytes = 10, downloadedBytes = 0, status = status, connections = 4, createdAt = 1, holdReason = hold,
+        )
 
     @Test
     fun theDownloadServiceStaysForAShortOutageButNotForTheWifiRule() {
