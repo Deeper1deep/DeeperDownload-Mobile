@@ -43,11 +43,20 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleDebug
 
-      - name: Make test site
+      - name: Install ffmpeg
+        timeout-minutes: 8
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          tools/emulator/make_media.sh "$RUNNER_TEMP/site"
-          nohup python3 tools/emulator/serve.py "$RUNNER_TEMP/site" "$RUNNER_TEMP/served" 8080 > "$RUNNER_TEMP/server.log" 2>&1 &
+          command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; }
+          ffmpeg -version | head -1
+
+      - name: Make test media
+        timeout-minutes: 5
+        run: bash -x tools/emulator/make_media.sh "$RUNNER_TEMP/site" < /dev/null
+
+      - name: Start test site
+        timeout-minutes: 2
+        run: |
+          nohup python3 tools/emulator/serve.py "$RUNNER_TEMP/site" "$RUNNER_TEMP/served" 8080 > "$RUNNER_TEMP/server.log" 2>&1 < /dev/null &
           sleep 2
           curl -sf http://127.0.0.1:8080/index.html >/dev/null
 
