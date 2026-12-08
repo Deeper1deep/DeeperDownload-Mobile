@@ -92,16 +92,20 @@ android {
 }
 
 // yt-dlp (finds the video and its qualities on video pages) runs in Python 3.11 inside the app.
-// The newest yt-dlp of the day of the build is installed.
+// The packages and their exact versions are listed below.
 chaquopy {
     defaultConfig {
         version = "3.11"
         pip {
-            install("yt-dlp")
-            install("certifi")
-            install("requests")
-            install("urllib3")
-            install("websockets")
+            // Every package is pinned (these are the versions shipped in 1.5.1) so a build never
+            // changes by itself. To update: see docs/DEPENDENCIES.md.
+            install("yt-dlp==2026.12.6")
+            install("certifi==2026.11.20")
+            install("charset-normalizer==3.5.3")
+            install("idna==3.21")
+            install("requests==2.34.2")
+            install("urllib3==2.8.0")
+            install("websockets==17.4")
         }
     }
 }

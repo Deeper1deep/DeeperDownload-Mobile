@@ -17,3 +17,7 @@
 keystore.properties
 signing/
 *.base64.txt
+
+# Python caches
+__pycache__/
+*.pyc

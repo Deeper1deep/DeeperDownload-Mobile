@@ -3,6 +3,7 @@ package com.deeper.download.platform
 import android.content.Context
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
+import com.deeper.download.core.BlockingGate
 import com.deeper.download.core.YoutubeUrls
 import com.deeper.download.core.buildYtChoices
 import com.deeper.download.core.parseYtDlpJson
@@ -14,8 +15,7 @@ import com.deeper.download.engine.Io
 import com.deeper.download.engine.VideoPageChoices
 import com.deeper.download.engine.VideoSiteSource
 import com.deeper.download.engine.VideoSites
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /**
@@ -83,21 +83,27 @@ class YtDlpSource(private val context: Context) : VideoSiteSource {
         return Analysis(url, info.playlistTitle ?: info.title, candidates, isPage = true)
     }
 
-    private suspend fun call(function: String, url: String): String? = withContext(Io.dispatcher) {
-        try {
-            if (!Python.isStarted()) Python.start(AndroidPlatform(context))
-            val cache = File(context.cacheDir, "ytdlp").apply { mkdirs() }.absolutePath
-            withTimeout(TIMEOUT_MS) {
+    /** Null when the page cannot be read: no extractor for it, an error, or no answer in time. */
+    private suspend fun call(function: String, url: String): String? = try {
+        withTimeoutOrNull(TIMEOUT_MS) {
+            gate.run {
+                synchronized(YtDlpSource::class.java) {
+                    if (!Python.isStarted()) Python.start(AndroidPlatform(context))
+                }
+                val cache = File(context.cacheDir, "ytdlp").apply { mkdirs() }.absolutePath
                 Python.getInstance().getModule("deeper_video").callAttr(function, url, cache)?.toString()
             }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            null
         }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        null
     }
 
     private companion object {
         const val TIMEOUT_MS = 60_000L
+
+        /** Two readers at once at most: each one can use tens of megabytes. */
+        val gate = BlockingGate(2, Io.dispatcher)
     }
 }

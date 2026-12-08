@@ -46,6 +46,16 @@ jobs:
       - name: Release build check (unsigned, catches R8 problems)
         run: ./gradlew --no-daemon assembleRelease
 
+      - name: Check native libraries (arm64-v8a only)
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          ABIS=$(unzip -Z1 "$APK" 'lib/*' | cut -d/ -f2 | sort -u)
+          echo "ABIs: $ABIS"
+          test "$ABIS" = "arm64-v8a"
+          for lib in libtorrent4j libffmpegkit libpython3.11; do
+            unzip -Z1 "$APK" 'lib/arm64-v8a/*' | grep -q "$lib" || { echo "missing $lib"; exit 1; }
+          done
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
