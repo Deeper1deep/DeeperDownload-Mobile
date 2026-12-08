@@ -1,3 +1,31 @@
+# Release Notes — Deeper Download 1.6.0
+
+**Version:** 1.6.0 (versionCode 160)
+**License:** GNU General Public License v3.0 (GPL-3.0)
+
+## New
+
+- MPEG-DASH (`.mpd`) downloads: pick a quality; picture and sound are joined.
+  Live, DRM-protected and multi-period streams are refused with a message.
+- Torrents run in their own foreground service with a notification, show upload
+  speed and connections, and follow *Wi-Fi only*.
+
+## Fixed
+
+- A passing timeout or DNS failure no longer fails a download for good.
+- Pausing at the last moment no longer leaves a download stuck in "saving".
+- A new file never replaces an existing one with the same name.
+- A damaged download or torrent list no longer leads to files being deleted.
+- A public network's sign-in page is no longer treated as a working connection.
+- Downloads started by a private tab no longer send your normal cookies.
+- Downloads come back after the app is updated.
+
+## Under the hood
+
+yt-dlp and its Python packages are pinned; at most two page readings run at once.
+
+---
+
 # Release Notes — Deeper Download 0.1.0
 
 **Version:** 0.1.0 (versionCode 1)

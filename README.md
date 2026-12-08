@@ -1,78 +1,71 @@
 # Deeper Download
 
-**Deeper Download** is a free Android download manager: resumable downloads, a
-built-in browser that finds the media on a page, HLS stream downloads, and
-torrent support on the way. No account, no ads, no telemetry — your downloads
-stay on your phone.
+**Deeper Download** is a free Android download manager with a built-in
+browser, stream downloads and torrents. No account, no ads, no telemetry —
+your downloads stay on your phone.
 
 The app is translated into 8 languages (Arabic, English, German, Spanish,
-French, Portuguese, Russian, Turkish) and follows your system theme
-(light / dark / system).
+French, Portuguese, Russian, Turkish) and follows your system theme.
 
 العربية: [README.ar.md](README.ar.md)
 
 ## Features
 
-What is in the app today:
+- **Download engine** — up to 32 connections per file, pause and resume that
+  survives network loss, app restarts, updates and reboots, retries with
+  growing delays, a size check before a file is shown as finished, a queue,
+  speed limits and scheduled start windows.
+- **Network rules** — one view of the connection for the whole app. A sign-in
+  (captive portal) page counts as offline. *Wi-Fi only* covers file, stream
+  and torrent transfers.
+- **Browser** — tabs, private tabs (on devices whose WebView supports separate
+  profiles), history, bookmarks, reading list, ad and tracker blocking.
+- **Media detection** and a quality picker; pages of video sites are read by
+  yt-dlp and NewPipe Extractor.
+- **Streams** — HLS (including AES-128) and static MPEG-DASH; picture and sound
+  are joined with FFmpeg. Optional MP3 conversion and trimming.
+- **Torrents** — magnet links and `.torrent` files in their own foreground
+  service, with pause/resume, recovery, and export to `Download/Deeper`.
+  A finished torrent seeds until its share ratio reaches 1.0, then is saved.
+- **Storage** — `Download/Deeper` or a folder you choose; existing files are
+  never overwritten.
 
-- **Download engine** — segmented downloads with up to 32 connections per
-  file, pause and resume that survives network loss and app restarts, a
-  queue with a concurrency limit, per-file and global speed limits, and a
-  foreground service with progress notifications.
-- **Link and page analyzer** — paste a file link or a page link; the app
-  probes it and lists the downloadable files it finds.
-- **Built-in browser** — a real browser tab with Google as home page and
-  search engine, back/forward/reload, and fullscreen video.
-- **History and bookmarks** — the pages you visit are kept in a local
-  history (newest first, with a clear-all option), and a star in the toolbar
-  bookmarks the current page. Both are stored on the device only.
-- **Ad and tracker blocking** — an EasyList/EasyPrivacy-format filter engine
-  with cosmetic hiding, per-site allowances, block counters, and lists that
-  update at runtime.
-- **Media detection** — videos, audio, images and files on a page are
-  detected from its requests and its content, and offered in one sheet,
-  with the page's cookies and referer sent along.
-- **HLS downloads** — playlist parsing with quality (variant) choice,
-  segments joined into a single file, AES-128 decryption, and resume per
-  segment.
-- **Downloads management** — search, filters (active, completed, videos,
-  torrents), multi-select pause/resume/remove, and per-download details.
-- **Batch import** — paste many links at once, or any text containing
-  links: the app shows the valid unique links it found, warns about and
-  skips the ones already in your downloads, and adds the rest in one go.
-  The single-link flow warns about duplicates too.
-- **8 languages** and light/dark/system themes.
+## Limitations
 
-Planned (not in the app yet):
-
-- **Torrent** — magnet links and `.torrent` files (the Torrent tab is
-  currently a "coming soon" screen).
-- **Browser tabs.**
-- **Scheduled downloads** — start a download at a chosen time.
-- **Expired-link refresh** — re-resolving links that fail with HTTP 403/410.
-- **yt-dlp integration and audio merge** for sites and streams the built-in
-  engine cannot handle alone.
+- Phones with 64-bit ARM (`arm64-v8a`) only; Android 7.0 or newer.
+- No DRM-protected content. No live DASH, and no DASH with more than one
+  period: both are refused with a message, not saved incomplete.
+- Android and phone makers can stop background work. The app restores its
+  downloads when the system lets it run again; it cannot promise to run
+  without interruption. On Android 15 and newer the system limits how long a
+  download may run in the background, and after a reboot you may have to tap
+  the notification to continue.
+- Private tabs' downloads are made without your normal cookies, so a file that
+  needs a sign-in done in a private tab may be refused by the server.
 
 Project status in detail: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-## Building
+## Building and testing
 
-You need Android Studio (or a standalone Android SDK) with:
-
-- JDK 17
-- Android SDK platform 35 and build tools
-
-Then:
+JDK 17, Android SDK 35 and Python 3.11 (for the embedded yt-dlp).
 
 ```sh
-./gradlew assembleDebug
+./gradlew testDebugUnitTest lintDebug   # tests and lint
+./gradlew assembleDebug                 # debug APK
 ```
 
-Run the unit tests with:
+In GitHub Actions:
 
-```sh
-./gradlew testDebugUnitTest
-```
+- **Build and check** — unit and integration tests, lint, debug and release
+  builds, native library check.
+- **Emulator test** — drives the app on an Android 14 emulator, including
+  DASH, recovery after closing, updating and rebooting, network loss,
+  Wi-Fi only and the torrent service.
+- **Release** — builds the signed APK with the repository's signing secrets,
+  verifies it and publishes it to
+  [DeeperDownload-Updates](https://github.com/Deeper1deep/DeeperDownload-Updates/releases).
+
+Pinned packages and how to update yt-dlp: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
 ## License
 
