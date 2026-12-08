@@ -102,7 +102,7 @@ class DownloadEngine(
      */
     private val refreshUrl: (suspend (DownloadItem) -> String?)? = null,
     /** Picks the file to download for a video page (playlist entries are added as pages and resolved when they start). */
-    private val resolvePage: (suspend (String) -> Candidate?)? = null,
+    private val resolvePage: (suspend (pageUrl: String, isPrivate: Boolean) -> Candidate?)? = null,
     /**
      * Where paired-download temp files (video/audio legs, merged
      * output) live. Null (the default) uses a `merge_tmp` subfolder of
@@ -805,7 +805,7 @@ class DownloadEngine(
         // A playlist entry is added as a page: pick its file now, then go on as for any other download.
         val start = if (initial.resolveLater) {
             val picked = try {
-                resolvePage?.invoke(initial.url)
+                resolvePage?.invoke(initial.url, initial.isPrivate)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

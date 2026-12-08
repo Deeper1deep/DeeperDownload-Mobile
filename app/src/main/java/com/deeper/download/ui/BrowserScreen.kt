@@ -169,7 +169,7 @@ fun BrowserScreen(
     vm: BrowserViewModel,
     snackbar: SnackbarHostState,
     /** The page asked to download this link. */
-    onLinkDownload: (String) -> Unit,
+    onLinkDownload: (String, Boolean) -> Unit,
     /** Called after something was added to the downloads, to ask for storage access if needed. */
     onAdded: () -> Unit,
     onFullscreen: (Boolean) -> Unit,
@@ -239,7 +239,7 @@ fun BrowserScreen(
         }
         onDispose { controller.setActive(false) }
     }
-    LaunchedEffect(Unit) { vm.downloadLinks.collect { onLinkDownload(it) } }
+    LaunchedEffect(Unit) { vm.downloadLinks.collect { onLinkDownload(it.url, it.isPrivate) } }
     LaunchedEffect(fullscreenView) { onFullscreen(fullscreenView != null) }
 
     BackHandler(enabled = fullscreenView != null || controller.canGoBack || (homeOverPage && !blank)) {

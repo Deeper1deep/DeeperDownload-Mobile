@@ -113,6 +113,7 @@ fun AppRoot(
     var showFiles by rememberSaveable { mutableStateOf(false) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var prefill by rememberSaveable { mutableStateOf("") }
+    var privatePrefill by rememberSaveable { mutableStateOf<String?>(null) }
     var browserFullscreen by remember { mutableStateOf(false) }
     val browserVm: BrowserViewModel = viewModel()
     val updateVm: AppUpdateViewModel = viewModel()
@@ -228,7 +229,7 @@ fun AppRoot(
         floatingActionButton = {
             if (tab == Tab.Downloads.ordinal && selection.isEmpty()) {
                 FloatingActionButton(
-                    onClick = { prefill = ""; showAdd = true },
+                    onClick = { prefill = ""; privatePrefill = null; showAdd = true },
                     containerColor = c.primary,
                     contentColor = androidx.compose.ui.graphics.Color.White,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(Radii.lg),
@@ -265,14 +266,14 @@ fun AppRoot(
                     vm = vm,
                     listState = downloadsList,
                     snackbar = snackbar,
-                    onAddLink = { prefill = ""; showAdd = true },
+                    onAddLink = { prefill = ""; privatePrefill = null; showAdd = true },
                     onOpenDetails = { detailsId = it },
                     onOpenFiles = { showFiles = true },
                 )
                 Tab.Browser -> BrowserScreen(
                     vm = browserVm,
                     snackbar = snackbar,
-                    onLinkDownload = { link -> prefill = link; showAdd = true },
+                    onLinkDownload = { link, isPrivate -> prefill = link; privatePrefill = link.takeIf { isPrivate }; showAdd = true },
                     onAdded = {
                         val fallback = handleDownloadStarted()
                         scope.launch {
@@ -334,6 +335,8 @@ fun AppRoot(
     }
 
     if (showAdd) {
+        // Set before the sheet probes the link (its effects run after this composition).
+        vm.privateLink = privatePrefill?.takeIf { it == prefill }
         AddLinkSheet(
             vm = vm,
             initialUrl = prefill,

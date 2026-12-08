@@ -71,6 +71,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deeper.download.R
+import com.deeper.download.core.readAtMost
 import com.deeper.download.core.AddressSuggestion
 import com.deeper.download.core.BackupParse
 import com.deeper.download.core.BrowserBackupData
@@ -632,8 +633,7 @@ private fun BackupSheet(vm: BrowserViewModel, extras: BrowserExtras, snackbar: S
             val text = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openInputStream(uri)?.use { input ->
-                        val bytes = input.readBytes()
-                        if (bytes.size > MAX_BACKUP_BYTES) null else String(bytes, Charsets.UTF_8)
+                        readAtMost(input, MAX_BACKUP_BYTES)?.let { String(it, Charsets.UTF_8) }
                     }
                 }.getOrNull()
             }

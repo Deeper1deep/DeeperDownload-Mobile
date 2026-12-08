@@ -68,6 +68,10 @@ sealed interface ApkDownloadResult {
  */
 class AppUpdateChecker(private val client: OkHttpClient) {
 
+    private companion object {
+        const val MAX_MANIFEST_BYTES = 256L * 1024
+    }
+
     /**
      * Fetches and parses the manifest, or null when anything is wrong:
      * offline, timeout, HTTP error, a redirect away from the manifest
@@ -81,8 +85,8 @@ class AppUpdateChecker(private val client: OkHttpClient) {
                 if (!response.isSuccessful) return@executeCancellable null
                 val finalUrl = response.request.url
                 if (finalUrl.scheme != "https" || finalUrl.host != UPDATE_MANIFEST_HOST) return@executeCancellable null
-                val text = response.body?.string() ?: return@executeCancellable null
-                parseReleaseManifest(text)
+                // A manifest is a few hundred bytes; never read an unbounded answer into memory.
+                parseReleaseManifest(response.peekBody(MAX_MANIFEST_BYTES).string())
             }
         } catch (e: CancellationException) {
             throw e

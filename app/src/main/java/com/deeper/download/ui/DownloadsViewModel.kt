@@ -168,6 +168,9 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
     val addState: StateFlow<AddState> = _addState.asStateFlow()
     private var analyzeJob: Job? = null
 
+    /** A link a private tab asked to download: it is probed and downloaded without the normal profile's cookies. */
+    var privateLink: String? = null
+
     fun analyze(raw: String) {
         analyzeJob?.cancel()
         val link = raw.trim()
@@ -184,7 +187,9 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
             _addState.value = try {
                 // Add-Link has no page context: pass it explicitly
                 // (pageUrl = null) so probes never inherit a page (D33).
-                AddState.Ready(analyzer.analyze(link, RequestContext(pageUrl = null, userAgent = null)))
+                val isPrivate = link == privateLink?.trim()
+                val found = analyzer.analyze(link, RequestContext(pageUrl = null, userAgent = null, incognito = isPrivate))
+                AddState.Ready(if (isPrivate) found.asPrivate() else found)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AnalysisException) {
@@ -236,3 +241,6 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+/** The same analysis with every choice marked as coming from a private tab. */
+internal fun Analysis.asPrivate(): Analysis = copy(candidates = candidates.map { it.copy(isPrivate = true) })

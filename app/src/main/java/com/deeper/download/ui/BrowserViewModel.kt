@@ -179,6 +179,9 @@ sealed interface MediaInfo {
     data object DashUnsupported : MediaInfo
 }
 
+/** A link a page asked to download, and whether it was a private tab's page. */
+data class PageDownloadLink(val url: String, val isPrivate: Boolean)
+
 class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val deeper = app.deeperApp
     val protection = deeper.protection
@@ -213,10 +216,10 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (activeIsPrivate()) privateSession.cookieHeaderFor(url)
         else runCatching { android.webkit.CookieManager.getInstance().getCookie(url) }.getOrNull()
 
-    private val _downloadLinks = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    private val _downloadLinks = MutableSharedFlow<PageDownloadLink>(extraBufferCapacity = 4)
 
     /** Links the page itself asked to download (a tapped download link). */
-    val downloadLinks: SharedFlow<String> = _downloadLinks.asSharedFlow()
+    val downloadLinks: SharedFlow<PageDownloadLink> = _downloadLinks.asSharedFlow()
 
     // ---- Tabs ----
     // Each tab owns a BrowserController (and its WebView); controllers are
@@ -265,12 +268,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             check(privateSupported) { "Private profiles are not supported by this WebView" }
             val session = privateSession
             BrowserController(
-                getApplication(), protection, { _downloadLinks.tryEmit(it) },
+                getApplication(), protection, { _downloadLinks.tryEmit(PageDownloadLink(it, isPrivate = true)) },
                 profileName = session.profileName(),
                 cookieManager = session.cookieManager() ?: error("No private cookie store"),
             )
         } else {
-            BrowserController(getApplication(), protection, { _downloadLinks.tryEmit(it) })
+            BrowserController(getApplication(), protection, { _downloadLinks.tryEmit(PageDownloadLink(it, isPrivate = false)) })
         }
         if (tab?.incognito == true) created.applyIncognitoSettings()
         if (tab != null) {

@@ -60,7 +60,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun readLink(intent: Intent?) {
         when (intent?.action) {
-            ACTION_OPEN_PAGE -> incomingPage = intent.dataString
+            // This activity is exported, so any app can send this action: web addresses only.
+            ACTION_OPEN_PAGE -> incomingPage = intent.dataString?.takeIf {
+                it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+            }
             Intent.ACTION_SEND -> if (intent.type == "text/plain") {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
                 extractSharedLink(text)?.let { incomingLink = it }

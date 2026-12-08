@@ -176,12 +176,15 @@ class DeeperApp : Application() {
             wake = ScheduleAlarm(this)::arm,
             client = httpClient,
             // Playlist entries are added as pages; their file is picked when they start.
-            resolvePage = { pageUrl ->
+            resolvePage = { pageUrl, isPrivate ->
                 com.deeper.download.engine.LinkAnalyzer(
                     httpClient,
                     com.deeper.download.engine.NewPipeYouTubeSource(httpClient, requestContextProvider),
                     videoSites = videoSites,
-                ).analyze(pageUrl, null).candidates.firstOrNull()
+                ).analyze(
+                    pageUrl,
+                    if (isPrivate) RequestContext(pageUrl = null, userAgent = null, incognito = true) else null,
+                ).candidates.firstOrNull()
             },
             mergeTempDir = File(cacheDir, "merge_tmp"),
         )
