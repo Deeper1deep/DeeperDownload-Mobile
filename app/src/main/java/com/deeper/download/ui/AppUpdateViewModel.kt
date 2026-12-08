@@ -14,7 +14,6 @@ import com.deeper.download.platform.ApkDownloadResult
 import com.deeper.download.platform.AppUpdateChecker
 import com.deeper.download.platform.AppUpdateInstall
 import com.deeper.download.platform.LinkState
-import com.deeper.download.platform.NetworkMonitor
 import com.deeper.download.platform.deleteUpdateApk
 import com.deeper.download.platform.newUpdateHttpClient
 import com.deeper.download.platform.updateApkFile
@@ -70,7 +69,7 @@ data class UpdateState(
  */
 class AppUpdateViewModel(app: Application) : AndroidViewModel(app) {
     private val settingsRepo = app.deeperApp.settings
-    private val networkMonitor = NetworkMonitor(app)
+    private val networkMonitor = app.deeperApp.network
     private val checker = AppUpdateChecker(newUpdateHttpClient())
 
     /** The current network, for the mobile-data warning in the confirmation dialog. */

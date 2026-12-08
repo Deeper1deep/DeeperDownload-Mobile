@@ -717,4 +717,11 @@
     <string name="settings_section_storage">Depolama</string>
     <string name="settings_section_advanced">Gelişmiş</string>
     <string name="summary_total_downloaded">Toplam indirilen</string>
+    <string name="torrent_waiting_wifi">Wi-Fi bekleniyor</string>
+    <string name="torrent_waiting_network">Bağlantı bekleniyor</string>
+    <string name="torrent_connections">Bağlantılar</string>
+    <string name="torrent_uploaded">Yüklenen</string>
+    <string name="notif_torrents_active">Etkin torrentler: %1$d</string>
+    <string name="notif_resume_title">İndirmeleriniz bekliyor</string>
+    <string name="notif_resume_body">Uygulamayı açıp devam etmek için dokunun.</string>
 </resources>

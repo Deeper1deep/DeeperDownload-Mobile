@@ -1,5 +1,6 @@
 package com.deeper.download.torrent
 
+import com.deeper.download.core.NetworkGate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,8 @@ data class TorrentItem(
     val etaSeconds: Long?,
     /** Bytes copied so far while the finished files are exported, otherwise 0. */
     val exportedBytes: Long,
+    /** Why a live torrent is not transferring right now ([NetworkGate.OPEN] when nothing holds it). */
+    val held: NetworkGate = NetworkGate.OPEN,
 )
 
 /** The answer to adding a torrent. Messages are short English text meant for a log or a fallback. */
@@ -74,8 +77,11 @@ sealed interface AddResult {
  *   it), so "paused" always means paused by the user.
  * - Call [start] once when the app starts and [shutdown] when the process is about to end.
  *
- * The native library is touched only after [start] runs on a background thread, so building this
- * object is cheap and safe anywhere. If the library cannot be loaded, [startError] says so and the
+ * Every network transfer obeys [setNetworkGate]: while it is closed the whole session is paused and
+ * peer discovery is switched off, without changing which torrents the user paused.
+ *
+ * The torrent session (and its native library) is created only when a torrent needs it, on a
+ * background thread, so building this object is cheap and safe anywhere. If the library cannot be loaded, [startError] says so and the
  * list stays readable.
  */
 class TorrentEngine(
@@ -84,6 +90,7 @@ class TorrentEngine(
     private val exporter: TorrentExporter,
     private val scope: CoroutineScope,
     private val clock: () -> Long = { System.currentTimeMillis() },
+    private val connectionsLimit: Int = CONNECTIONS_LIMIT,
 ) {
     private val lock = Any()
     private val records = LinkedHashMap<String, TorrentRecord>()
@@ -108,6 +115,13 @@ class TorrentEngine(
 
     @Volatile
     private var manager: SessionManager? = null
+    private val sessionLock = Any()
+
+    @Volatile
+    private var gate = NetworkGate.OPEN
+
+    /** Whether the running session is currently allowed on the network. Guarded by [sessionLock]. */
+    private var sessionOpen = true
 
     @Volatile
     private var stopping = false
@@ -131,7 +145,7 @@ class TorrentEngine(
                 bringUp()
                 true
             } catch (t: Throwable) {
-                _startError.value = "The torrent library could not start: ${t.message ?: t.javaClass.simpleName}"
+                _startError.value = "The torrent list could not be opened: ${t.message ?: t.javaClass.simpleName}"
                 false
             }
             publish()
@@ -171,8 +185,53 @@ class TorrentEngine(
         val deadline = clock() + SHUTDOWN_WAIT_MS
         while (pendingSaves.get() > 0 && clock() < deadline) delay(50)
         synchronized(lock) { store.save(records.values.toList()) }
-        manager = null
+        synchronized(sessionLock) { manager = null }
         mgr.stop()
+    }
+
+    /** Called with every change of the network or the Wi-Fi-only setting. Cheap enough for any thread but the main one. */
+    fun setNetworkGate(next: NetworkGate) {
+        if (gate == next) return
+        gate = next
+        applyNetworkState()
+        publish()
+    }
+
+    /** Pauses the session while the gate is closed or no torrent is running, so nothing uses the network then. */
+    private fun applyNetworkState() {
+        synchronized(sessionLock) {
+            val mgr = manager ?: return
+            val open = gate == NetworkGate.OPEN && synchronized(lock) { records.values.any { it.phase.isLive } }
+            if (open == sessionOpen) return
+            sessionOpen = open
+            if (open) {
+                mgr.applySettings(SettingsPack().apply { setEnableDht(true); setEnableLsd(true) })
+                mgr.resume()
+            } else {
+                mgr.pause()
+                mgr.applySettings(SettingsPack().apply { setEnableDht(false); setEnableLsd(false) })
+            }
+        }
+    }
+
+    /** The torrent session, created on first use. Null while shutting down or if the library cannot load. */
+    private fun session(): SessionManager? = synchronized(sessionLock) {
+        manager?.let { return it }
+        if (stopping) return null
+        try {
+            val mgr = SessionManager()
+            mgr.addListener(alertListener())
+            mgr.start(SessionParams(settings()))
+            // Starts closed when the network is not allowed, so nothing leaks before the first check.
+            sessionOpen = gate == NetworkGate.OPEN
+            if (!sessionOpen) mgr.pause()
+            manager = mgr
+            _startError.value = null
+            mgr
+        } catch (t: Throwable) {
+            _startError.value = "The torrent library could not start: ${t.message ?: t.javaClass.simpleName}"
+            null
+        }
     }
 
     private fun bringUp() {
@@ -181,18 +240,14 @@ class TorrentEngine(
             store.load().forEach { records.putIfAbsent(it.infoHash, it) }
             records.values.forEach { lastSaved[it.infoHash] = it }
         }
-        val mgr = SessionManager()
-        mgr.addListener(alertListener())
-        mgr.start(SessionParams(settings()))
-        manager = mgr
     }
 
     private fun settings(): SettingsPack {
         val sp = SettingsPack()
         sp.setString(settings_pack.string_types.user_agent.swigValue(), USER_AGENT)
-        sp.setEnableDht(true)
-        sp.setEnableLsd(true)
-        sp.connectionsLimit(CONNECTIONS_LIMIT)
+        sp.setEnableDht(gate == NetworkGate.OPEN)
+        sp.setEnableLsd(gate == NetworkGate.OPEN)
+        sp.connectionsLimit(connectionsLimit)
         return sp
     }
 
@@ -208,11 +263,15 @@ class TorrentEngine(
                 r.phase == TorrentPhase.EXPORTING -> launchExport(r.infoHash)
             }
         }
-        val known = all.map { it.infoHash }.toSet()
-        store.removeOrphans(known)
-        workRoot.listFiles()?.forEach { f ->
-            val orphan = f.isDirectory && TorrentStore.isValidInfoHash(f.name) && f.name !in known
-            if (orphan) f.deleteRecursively()
+        // A damaged list must never lead to deleting what its unreadable entries downloaded.
+        if (store.isCleanupSafe()) {
+            // Read again: a torrent added while the others were being restored is not an orphan.
+            val known = synchronized(lock) { records.keys.toSet() }
+            store.removeOrphans(known)
+            workRoot.listFiles()?.forEach { f ->
+                val orphan = f.isDirectory && TorrentStore.isValidInfoHash(f.name) && synchronized(lock) { f.name !in records }
+                if (orphan) f.deleteRecursively()
+            }
         }
         publish()
     }
@@ -224,7 +283,7 @@ class TorrentEngine(
         val link = MagnetLink.parse(raw) ?: return@withContext AddResult.Invalid("This is not a valid magnet link")
         synchronized(lock) { records[link.infoHash] }?.let { return@withContext AddResult.Duplicate(it) }
         val record = TorrentRecord.fromMagnet(link, raw, clock())
-        insert(record)
+        insert(record)?.let { return@withContext AddResult.Duplicate(it) }
         begin(record)
         AddResult.Added(record)
     }
@@ -243,19 +302,22 @@ class TorrentEngine(
         }
         store.saveTorrentFile(meta.infoHash, bytes)
         val record = TorrentRecord.fromTorrent(meta, clock())
-        insert(record)
+        insert(record)?.let { return@withContext AddResult.Duplicate(it) }
         begin(record)
         AddResult.Added(record)
     }
 
-    private fun insert(record: TorrentRecord) {
+    /** Adds the record unless the same torrent got there first; returns that one, or null when added. */
+    private fun insert(record: TorrentRecord): TorrentRecord? {
         synchronized(lock) {
+            records[record.infoHash]?.let { return it }
             records[record.infoHash] = record
             lastSaved[record.infoHash] = record
             lastSavedAt[record.infoHash] = clock()
             store.save(records.values.toList())
         }
         publish()
+        return null
     }
 
     private fun begin(record: TorrentRecord) {
@@ -282,6 +344,14 @@ class TorrentEngine(
             }
         }
     }
+
+    /** Pauses every running torrent (the notification action and the system's time limit). */
+    fun pauseAll() {
+        synchronized(lock) { records.values.filter { it.phase.isLive }.map { it.infoHash } }.forEach { pause(it) }
+    }
+
+    /** True once the saved list has been loaded. */
+    suspend fun awaitLoaded(): Boolean = ready.await()
 
     /** Continues a paused torrent, and retries one that stopped with an error. */
     fun resume(infoHash: String) {
@@ -353,8 +423,15 @@ class TorrentEngine(
     // ---- session ----
 
     private fun addToSession(r: TorrentRecord) {
-        val mgr = manager ?: return
         val hash = r.infoHash
+        val mgr = session() ?: run {
+            awaitingStart.remove(hash)
+            mutate(hash, force = true) { it.failed("The torrent library is not available") }
+            return
+        }
+        // A second add of a torrent already in the session would make a duplicate.
+        if (mgr.find(Sha1Hash.parseHex(hash)) != null) return
+        applyNetworkState()
         val dir = workDir(hash)
         dir.mkdirs()
         awaitingStart[hash] = clock()
@@ -470,9 +547,15 @@ class TorrentEngine(
     // ---- the once-a-second reading ----
 
     private fun tick(round: Long) {
-        val mgr = manager ?: return
+        val mgr = manager ?: run {
+            // No session (only an export is running): its progress still has to reach the screen.
+            if (exporting.isNotEmpty()) publish()
+            return
+        }
+        applyNetworkState()
         val now = clock()
         val live = synchronized(lock) { records.values.filter { it.phase.isLive }.toList() }
+        if (live.isEmpty() && exporting.isEmpty()) return
         for (r in live) {
             val hash = r.infoHash
             val since = awaitingStart[hash]
@@ -534,6 +617,8 @@ class TorrentEngine(
         seeds = st.numSeeds(),
         uploadedBytes = st.allTimeUpload(),
         downloadedBytes = st.allTimeDownload(),
+        uploadRate = st.uploadPayloadRate().toLong(),
+        connections = st.numConnections(),
     )
 
     private fun errorText(st: TorrentStatus): String {
@@ -650,23 +735,26 @@ class TorrentEngine(
                     speed = speed,
                     etaSeconds = live?.let { TorrentProgress.etaSeconds(it.remainingBytes, speed) },
                     exportedBytes = exportedBytes[r.infoHash] ?: 0L,
+                    held = if (r.phase.isLive) gate else NetworkGate.OPEN,
                 )
             }
         }
         _items.value = list
     }
 
-    private companion object {
-        const val USER_AGENT = "DeeperDownload"
+    companion object {
         const val CONNECTIONS_LIMIT = 200
-        const val TICK_MS = 1_000L
-        const val AWAIT_MS = 30_000L
-        const val SHUTDOWN_WAIT_MS = 4_000L
-        const val REMOVE_WAIT_SECONDS = 10L
-        const val RESUME_SAVE_ROUNDS = 30L
-        const val META_RETRY_ROUNDS = 5L
+        const val LOW_MEMORY_CONNECTIONS_LIMIT = 80
+
+        private const val USER_AGENT = "DeeperDownload"
+        private const val TICK_MS = 1_000L
+        private const val AWAIT_MS = 30_000L
+        private const val SHUTDOWN_WAIT_MS = 4_000L
+        private const val REMOVE_WAIT_SECONDS = 10L
+        private const val RESUME_SAVE_ROUNDS = 30L
+        private const val META_RETRY_ROUNDS = 5L
 
         /** "No space left on device" on Android and Linux. */
-        const val ENOSPC = 28
+        private const val ENOSPC = 28
     }
 }

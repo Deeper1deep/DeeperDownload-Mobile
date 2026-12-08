@@ -48,6 +48,32 @@ class TorrentStoreTest {
     }
 
     @Test
+    fun cleanupIsRefusedOnceTheListWasDamaged() {
+        val dir = tempDir()
+        val store = TorrentStore(dir)
+        assertFalse("no list yet: nothing may be treated as an orphan", store.isCleanupSafe())
+        store.save(listOf(record(hashA)))
+        store.load()
+        assertTrue(store.isCleanupSafe())
+
+        File(dir, "torrents.json").writeText("[{broken")
+        store.load()
+        store.save(listOf(record(hashB)))
+        // Still unsafe after a fresh list was written: the damaged one may have named other torrents.
+        assertFalse(store.isCleanupSafe())
+    }
+
+    @Test
+    fun oneUnreadableEntryAlsoBlocksCleanup() {
+        val dir = tempDir()
+        val store = TorrentStore(dir)
+        File(dir, "torrents.json").writeText("[{\"infoHash\":\"nonsense\"}]")
+        assertTrue(store.load().isEmpty())
+        store.save(emptyList())
+        assertFalse(store.isCleanupSafe())
+    }
+
+    @Test
     fun missingFileLoadsEmpty() {
         assertTrue(TorrentStore(tempDir()).load().isEmpty())
     }

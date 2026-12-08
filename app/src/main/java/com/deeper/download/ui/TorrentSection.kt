@@ -67,6 +67,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.deeper.download.R
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.Format
+import com.deeper.download.core.NetworkGate
 import com.deeper.download.torrent.TorrentExportPlan
 import com.deeper.download.torrent.TorrentItem
 import com.deeper.download.torrent.TorrentPhase
@@ -144,7 +145,11 @@ fun TorrentCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     TorrentPhaseChip(record.phase)
                     val peersText = item.live?.let { stringResource(R.string.torrent_peers_seeds, it.peers, it.seeds) }
-                    val meta = torrentMetaLine(item, peersText)
+                    val meta = when (item.held) {
+                        NetworkGate.WIFI_ONLY -> stringResource(R.string.torrent_waiting_wifi)
+                        NetworkGate.OFFLINE -> stringResource(R.string.torrent_waiting_network)
+                        NetworkGate.OPEN -> torrentMetaLine(item, peersText)
+                    }
                     if (meta.isNotEmpty()) {
                         Text(meta, style = MaterialTheme.typography.labelMedium.merge(NumberStyle), color = c.textSecondary)
                     }
@@ -241,11 +246,13 @@ private fun torrentMetaLine(item: TorrentItem, peersText: String?): String {
     val parts = ArrayList<String>()
     if (item.record.phase == TorrentPhase.DOWNLOADING || item.record.phase == TorrentPhase.FETCHING_METADATA) {
         if (item.speed > 0) {
-            var speed = Format.speed(item.speed)
+            var speed = "↓ " + Format.speed(item.speed)
             val eta = item.etaSeconds
             if (eta != null) speed += " · " + Format.eta(eta)
             parts += speed
         }
+        val upload = item.live?.uploadRate ?: 0L
+        if (upload > 0) parts += "↑ " + Format.speed(upload)
         if (peersText != null) parts += peersText
     }
     return parts.joinToString("  ")
@@ -298,6 +305,10 @@ fun TorrentDetailsSheet(item: TorrentItem, onDismiss: () -> Unit) {
             item.live?.let { live ->
                 DetailLine(stringResource(R.string.torrent_peers), live.peers.toString())
                 DetailLine(stringResource(R.string.torrent_seeds), live.seeds.toString())
+                DetailLine(stringResource(R.string.torrent_connections), live.connections.toString())
+                DetailLine(stringResource(R.string.torrent_down_speed), Format.speed(item.speed))
+                DetailLine(stringResource(R.string.torrent_up_speed), Format.speed(live.uploadRate))
+                DetailLine(stringResource(R.string.torrent_uploaded), Format.bytes(live.uploadedBytes))
             }
             DetailLine(
                 stringResource(R.string.torrent_save_path),

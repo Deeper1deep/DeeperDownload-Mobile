@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.deeper.download.core.OfflineDebounce
@@ -16,9 +17,34 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * [online] means a network that claims internet access exists. [validated] means Android has also
  * checked that the internet really works over it; a Wi-Fi without internet or behind a login page
- * is online but not validated.
+ * is online but not validated. A detected login page ([captivePortal]) counts as not [online]:
+ * nothing real can be downloaded through it, and saving its pages would corrupt files.
  */
-data class LinkState(val online: Boolean, val onWifi: Boolean, val metered: Boolean, val validated: Boolean = online)
+data class LinkState(
+    val online: Boolean,
+    val onWifi: Boolean,
+    val metered: Boolean,
+    val validated: Boolean = online,
+    val captivePortal: Boolean = false,
+    val cellular: Boolean = false,
+)
+
+/** The [LinkState] for a network with these properties. */
+internal fun linkStateOf(
+    hasInternet: Boolean,
+    validated: Boolean,
+    captivePortal: Boolean,
+    wifi: Boolean,
+    cellular: Boolean,
+    notMetered: Boolean,
+): LinkState = LinkState(
+    online = hasInternet && !captivePortal,
+    onWifi = wifi,
+    metered = !notMetered,
+    validated = validated && !captivePortal,
+    captivePortal = captivePortal,
+    cellular = cellular,
+)
 
 /**
  * Tells the rest of the app whether the device currently has an internet-capable network.
@@ -30,11 +56,11 @@ data class LinkState(val online: Boolean, val onWifi: Boolean, val metered: Bool
 class NetworkMonitor(context: Context) {
     private val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val handler = Handler(Looper.getMainLooper())
-    private val state = MutableStateFlow(currentlyOnline())
-    val online: StateFlow<Boolean> = state.asStateFlow()
-
     private val link = MutableStateFlow(currentLink())
     val linkState: StateFlow<LinkState> = link.asStateFlow()
+
+    private val state = MutableStateFlow(currentlyOnline())
+    val online: StateFlow<Boolean> = state.asStateFlow()
 
     private val debounce = OfflineDebounce(
         graceMs = OFFLINE_GRACE_MS,
@@ -50,53 +76,51 @@ class NetworkMonitor(context: Context) {
     init {
         runCatching {
             manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                // Since Android 8 the capabilities always follow onAvailable; only older versions need a query here.
                 override fun onAvailable(network: Network) {
-                    raw(true)
-                    link.value = currentLink()
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) update(currentLink())
                 }
 
                 override fun onLost(network: Network) {
-                    raw(false)
-                    link.value = currentLink()
+                    update(OFFLINE)
                 }
 
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                    raw(caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
-                    link.value = caps.toLinkState()
+                    update(caps.toLinkState())
                 }
             })
         }
     }
 
     /** Callbacks arrive on a system thread; the debounce runs on the main thread. */
-    private fun raw(online: Boolean) {
-        handler.post { debounce.onRaw(online) }
+    private fun update(next: LinkState) {
+        link.value = next
+        handler.post { debounce.onRaw(next.online) }
     }
 
-    private fun currentlyOnline(): Boolean = try {
-        val net = manager.activeNetwork
-        net != null && manager.getNetworkCapabilities(net)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-    } catch (e: Exception) {
-        true
-    }
+    private fun currentlyOnline(): Boolean = currentLink().online
 
     private fun currentLink(): LinkState = try {
         val net = manager.activeNetwork
         val caps = net?.let { manager.getNetworkCapabilities(it) }
-        caps?.toLinkState() ?: LinkState(online = false, onWifi = false, metered = true, validated = false)
+        caps?.toLinkState() ?: OFFLINE
     } catch (e: Exception) {
         LinkState(online = true, onWifi = false, metered = true, validated = true)
     }
 
-    private fun NetworkCapabilities.toLinkState(): LinkState = LinkState(
-        online = hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-        onWifi = hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
-        metered = !hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+    private fun NetworkCapabilities.toLinkState(): LinkState = linkStateOf(
+        hasInternet = hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
         validated = hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+        captivePortal = hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
+        wifi = hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+        cellular = hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+        notMetered = hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
     )
 
     private companion object {
         /** How long a lost network may stay lost before downloads treat it as gone. */
         const val OFFLINE_GRACE_MS = 3000L
+
+        val OFFLINE = LinkState(online = false, onWifi = false, metered = true, validated = false)
     }
 }

@@ -717,4 +717,11 @@
     <string name="settings_section_storage">Хранилище</string>
     <string name="settings_section_advanced">Дополнительно</string>
     <string name="summary_total_downloaded">Всего загружено</string>
+    <string name="torrent_waiting_wifi">Ожидание Wi-Fi</string>
+    <string name="torrent_waiting_network">Ожидание подключения</string>
+    <string name="torrent_connections">Соединения</string>
+    <string name="torrent_uploaded">Отдано</string>
+    <string name="notif_torrents_active">Активные торренты: %1$d</string>
+    <string name="notif_resume_title">Загрузки ждут продолжения</string>
+    <string name="notif_resume_body">Нажмите, чтобы открыть приложение и продолжить.</string>
 </resources>

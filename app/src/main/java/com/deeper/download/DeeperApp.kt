@@ -9,7 +9,13 @@ import com.deeper.download.core.VolatileRequestContextProvider
 import com.deeper.download.core.YouTubeExtractionCache
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStore
+import com.deeper.download.core.NetworkGate
 import com.deeper.download.core.RecoveryPolicy
+import com.deeper.download.core.ServiceNeed
+import com.deeper.download.core.networkGate
+import com.deeper.download.core.torrentRecoveryNeed
+import com.deeper.download.core.torrentServiceNeed
+import com.deeper.download.platform.TorrentService
 import com.deeper.download.engine.Http
 import com.deeper.download.engine.NewPipeYouTubeSource
 import com.deeper.download.engine.YouTubeKeyResolver
@@ -19,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import com.deeper.download.platform.DownloadEngine
@@ -49,6 +56,9 @@ class DeeperApp : Application() {
     lateinit var engine: DownloadEngine
         private set
     lateinit var torrentEngine: com.deeper.download.torrent.TorrentEngine
+        private set
+    /** The single view of the network that every part of the app uses. */
+    lateinit var network: NetworkMonitor
         private set
     lateinit var httpClient: OkHttpClient
         private set
@@ -143,10 +153,11 @@ class DeeperApp : Application() {
         // the sheet and Add-Link flows keep their own sources.
         val youTubeCache = YouTubeExtractionCache()
         val youTubeSource = NewPipeYouTubeSource(httpClient, requestContextProvider, youTubeCache)
+        network = NetworkMonitor(this)
         engine = DownloadEngine(
             settings = settings,
             saver = FileSaver(this),
-            network = NetworkMonitor(this),
+            network = network,
             notifier = notifier,
             store = DownloadStore(File(filesDir, "downloads.json")),
             metaDir = partDir,
@@ -186,13 +197,6 @@ class DeeperApp : Application() {
                 forget = { url -> youTubeCache.forget(url) },
             ).let { resolved -> resolved.videoUrl to resolved.audioUrl }
         }
-        // While downloads are unfinished, keep one WorkManager job scheduled as a safety net for
-        // process death (see DownloadRecovery); it is cancelled when nothing is left to do.
-        appScope.launch {
-            combine(engine.items, engine.clockWaiting) { items, waiting -> RecoveryPolicy.need(items, waiting) }
-                .distinctUntilChanged()
-                .collect { runCatching { DownloadRecovery.apply(this@DeeperApp, it) } }
-        }
         // Torrents: the engine is cheap to build (the native library loads
         // only inside start(), on its own thread, and a failure lands in
         // its startError flow instead of crashing the app).
@@ -201,8 +205,42 @@ class DeeperApp : Application() {
             store = com.deeper.download.torrent.TorrentStore(File(filesDir, "torrent-data")),
             exporter = com.deeper.download.torrent.TorrentExporter(this),
             scope = appScope,
+            connectionsLimit = if (getSystemService(android.app.ActivityManager::class.java).isLowRamDevice) {
+                com.deeper.download.torrent.TorrentEngine.LOW_MEMORY_CONNECTIONS_LIMIT
+            } else {
+                com.deeper.download.torrent.TorrentEngine.CONNECTIONS_LIMIT
+            },
         )
+        // The network rule is in place before any torrent is restored, then follows every change.
+        torrentEngine.setNetworkGate(currentGate())
         torrentEngine.start()
+        appScope.launch {
+            combine(network.online, network.linkState, settings.settings) { _, _, _ -> currentGate() }
+                .distinctUntilChanged()
+                .collect { torrentEngine.setNetworkGate(it) }
+        }
+        // The torrent service runs while torrents have work. Android may refuse a start from the
+        // background, so it is asked again whenever the app comes to the front.
+        appScope.launch {
+            combine(torrentEngine.items.map { torrentServiceNeed(it) }.distinctUntilChanged(), inForeground) { need, _ -> need }
+                .collect { if (it == ServiceNeed.ACTIVE) TorrentService.start(this@DeeperApp) }
+        }
+        // While work is unfinished, keep one WorkManager job scheduled as a safety net for process
+        // death (see DownloadRecovery); it is cancelled when nothing is left to do.
+        appScope.launch {
+            // An empty list that is merely still loading must not cancel the scheduled work.
+            torrentEngine.awaitLoaded()
+            combine(engine.items, engine.clockWaiting, torrentEngine.items) { items, waiting, torrents ->
+                RecoveryPolicy.combine(RecoveryPolicy.need(items, waiting), torrentRecoveryNeed(torrents))
+            }
+                .distinctUntilChanged()
+                .collect { runCatching { DownloadRecovery.apply(this@DeeperApp, it) } }
+        }
+    }
+
+    private fun currentGate(): NetworkGate {
+        val link = network.linkState.value
+        return networkGate(network.online.value, link.onWifi, link.metered, settings.settings.value.wifiOnly)
     }
 
     companion object {

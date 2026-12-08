@@ -18,6 +18,9 @@ import com.deeper.download.R
 import com.deeper.download.core.FailureMessage
 import com.deeper.download.core.failureInfoFor
 import com.deeper.download.core.Format
+import com.deeper.download.core.NetworkGate
+import com.deeper.download.torrent.TorrentItem
+import com.deeper.download.torrent.TorrentPhase
 import com.deeper.download.engine.DownloadItem
 import com.deeper.download.engine.DownloadStatus
 
@@ -84,6 +87,71 @@ class Notifier(private val context: Context) {
         )
         return b.build()
     }
+
+    /** The ongoing notification of the torrent service. */
+    fun torrents(items: List<TorrentItem>): Notification {
+        val live = items.filter { it.record.phase.isLive }
+        val saving = items.count { it.record.phase == TorrentPhase.EXPORTING }
+        val held = live.firstOrNull { it.held != NetworkGate.OPEN }?.held
+        val title = when {
+            held == NetworkGate.WIFI_ONLY -> context.getString(R.string.torrent_waiting_wifi)
+            held == NetworkGate.OFFLINE -> context.getString(R.string.torrent_waiting_network)
+            live.isEmpty() && saving > 0 -> context.getString(R.string.torrent_phase_exporting)
+            live.size == 1 -> context.getString(R.string.notif_downloading_one, live[0].record.name)
+            else -> context.getString(R.string.notif_torrents_active, live.size)
+        }
+        val down = live.sumOf { it.speed }
+        val up = live.sumOf { it.live?.uploadRate ?: 0L }
+        val total = live.sumOf { it.record.totalBytes }
+        val done = live.sumOf { it.record.doneBytes }
+        val b = NotificationCompat.Builder(context, CH_PROGRESS)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setContentTitle(title)
+            .setContentIntent(openApp())
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        if (live.isNotEmpty() && held == null) {
+            b.setContentText("↓ ${Format.speed(down)}   ↑ ${Format.speed(up)}")
+            if (total > 0 && live.all { it.record.totalBytes > 0 }) {
+                b.setProgress(100, (done * 100 / total).toInt().coerceIn(0, 100), false)
+            } else {
+                b.setProgress(0, 0, true)
+            }
+        }
+        if (live.isNotEmpty()) {
+            b.addAction(
+                0,
+                context.getString(R.string.notif_pause_all),
+                PendingIntent.getService(
+                    context,
+                    2,
+                    Intent(context, TorrentService::class.java).setAction(TorrentService.ACTION_PAUSE_ALL),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+        }
+        return b.build()
+    }
+
+    /** Shown after a reboot on Android versions that do not let the downloads continue by themselves. */
+    fun resumeAfterRestart() {
+        if (!mayPost()) return
+        val notification = NotificationCompat.Builder(context, CH_DONE)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setContentTitle(context.getString(R.string.notif_resume_title))
+            .setContentText(context.getString(R.string.notif_resume_body))
+            .setContentIntent(openApp())
+            .setAutoCancel(true)
+            .build()
+        @Suppress("MissingPermission")
+        runCatching { NotificationManagerCompat.from(context).notify(ID_RESUME, notification) }
+    }
+
+    private fun mayPost(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     fun completed(item: DownloadItem) {
         val open = FileActions.openIntent(context, item)
@@ -162,11 +230,7 @@ class Notifier(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     private fun post(item: DownloadItem, notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
+        if (!mayPost()) return
         runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_BASE + (item.id % 100_000).toInt(), notification) }
     }
 
@@ -174,6 +238,8 @@ class Notifier(private val context: Context) {
         const val CH_PROGRESS = "progress"
         const val CH_DONE = "done"
         const val ID_PROGRESS = 1
+        const val ID_TORRENT = 3
+        private const val ID_RESUME = 4
         private const val NOTIFICATION_BASE = 2000
         private const val RETRY_REQUEST_BASE = 300_000
     }

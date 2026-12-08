@@ -1,20 +1,17 @@
 package com.deeper.download.ui
 
 import android.app.Application
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.deeper.download.core.isValidMagnetLink
+import com.deeper.download.core.wifiHoldApplies
 import com.deeper.download.deeperApp
 import com.deeper.download.torrent.AddResult
 import com.deeper.download.torrent.TorrentItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /** What the UI should tell the user after an add attempt. */
@@ -22,10 +19,9 @@ enum class TorrentAddOutcome { ADDED, DUPLICATE, INVALID, WIFI_BLOCKED }
 
 /**
  * The torrent list's view model: a thin adapter over the app's torrent
- * engine (through [TorrentGateway]). The Wi-Fi-only setting is enforced
- * here at the UI level — adds are refused with a clear message while it
- * is on and the device is not on Wi-Fi; engine-level enforcement is the
- * reviewer's follow-up, as agreed.
+ * engine (through [TorrentGateway]). The engine itself enforces the
+ * Wi-Fi-only setting on every transfer; here adds are also refused with
+ * a clear message while it holds.
  */
 class TorrentViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -37,34 +33,16 @@ class TorrentViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _wifiBlocked = MutableStateFlow(false)
 
-    /** True while the stored Wi-Fi-only setting is on and the current network is not Wi-Fi. */
+    /** True while the Wi-Fi-only setting holds transfers back on the current network. */
     val wifiBlocked: StateFlow<Boolean> = _wifiBlocked.asStateFlow()
 
     init {
-        val manager = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        fun refresh() {
-            val wifiOnly = settings.settings.value.wifiOnly
-            _wifiBlocked.value = wifiOnly && !isOnWifi(manager)
+        val network = app.deeperApp.network
+        viewModelScope.launch {
+            combine(network.linkState, settings.settings) { link, current ->
+                wifiHoldApplies(current.wifiOnly, link.onWifi, link.metered)
+            }.collect { _wifiBlocked.value = it }
         }
-        runCatching {
-            manager.registerNetworkCallback(
-                NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),
-                object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: Network) = refresh()
-                    override fun onLost(network: Network) = refresh()
-                    override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = refresh()
-                },
-            )
-        }
-        viewModelScope.launch { settings.settings.collect { refresh() } }
-        refresh()
-    }
-
-    private fun isOnWifi(manager: ConnectivityManager): Boolean = try {
-        val caps = manager.getNetworkCapabilities(manager.activeNetwork)
-        caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-    } catch (e: Exception) {
-        false
     }
 
     /** Adds a magnet link after the pure validation; the engine stays the final judge. */

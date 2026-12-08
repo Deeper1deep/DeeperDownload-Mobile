@@ -717,4 +717,11 @@
     <string name="settings_section_storage">Storage</string>
     <string name="settings_section_advanced">Advanced</string>
     <string name="summary_total_downloaded">Total downloaded</string>
+    <string name="torrent_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="torrent_waiting_network">Waiting for a connection</string>
+    <string name="torrent_connections">Connections</string>
+    <string name="torrent_uploaded">Uploaded</string>
+    <string name="notif_torrents_active">Active torrents: %1$d</string>
+    <string name="notif_resume_title">Your downloads are waiting</string>
+    <string name="notif_resume_body">Tap to open the app and continue them.</string>
 </resources>

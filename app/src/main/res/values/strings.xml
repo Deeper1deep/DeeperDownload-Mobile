@@ -718,4 +718,11 @@
     <string name="settings_section_storage">التخزين</string>
     <string name="settings_section_advanced">متقدم</string>
     <string name="summary_total_downloaded">إجمالي المُنزَّل</string>
+    <string name="torrent_waiting_wifi">بانتظار شبكة Wi-Fi</string>
+    <string name="torrent_waiting_network">بانتظار الاتصال بالإنترنت</string>
+    <string name="torrent_connections">الاتصالات</string>
+    <string name="torrent_uploaded">المرفوع</string>
+    <string name="notif_torrents_active">التورنتات النشطة: %1$d</string>
+    <string name="notif_resume_title">تنزيلاتك بانتظار الاستئناف</string>
+    <string name="notif_resume_body">اضغط لفتح التطبيق ومتابعة التنزيلات.</string>
 </resources>

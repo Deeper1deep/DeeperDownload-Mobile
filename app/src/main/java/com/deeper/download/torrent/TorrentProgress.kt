@@ -41,6 +41,10 @@ data class TorrentLive(
     val uploadedBytes: Long = 0,
     /** Payload bytes received from peers in total. Kept across restarts like [uploadedBytes]. */
     val downloadedBytes: Long = 0,
+    /** Bytes per second being sent to peers. */
+    val uploadRate: Long = 0,
+    /** Open connections, including ones still being set up ([peers] counts the working ones). */
+    val connections: Int = 0,
 ) {
     val remainingBytes: Long get() = (wantedBytes - wantedDoneBytes).coerceAtLeast(0)
 

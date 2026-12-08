@@ -717,4 +717,11 @@
     <string name="settings_section_storage">Stockage</string>
     <string name="settings_section_advanced">Avancé</string>
     <string name="summary_total_downloaded">Total téléchargé</string>
+    <string name="torrent_waiting_wifi">En attente du Wi-Fi</string>
+    <string name="torrent_waiting_network">En attente d’une connexion</string>
+    <string name="torrent_connections">Connexions</string>
+    <string name="torrent_uploaded">Envoyé</string>
+    <string name="notif_torrents_active">Torrents actifs : %1$d</string>
+    <string name="notif_resume_title">Vos téléchargements sont en attente</string>
+    <string name="notif_resume_body">Touchez pour ouvrir l’application et les reprendre.</string>
 </resources>

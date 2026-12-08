@@ -13,6 +13,16 @@ const val HOLD_REASON_WIFI_ONLY = "wifi_only"
 fun wifiHoldApplies(wifiOnly: Boolean, onWifi: Boolean, metered: Boolean): Boolean =
     wifiOnly && !(onWifi && !metered)
 
+/** Whether network transfers may run, and if not, why. */
+enum class NetworkGate { OPEN, OFFLINE, WIFI_ONLY }
+
+/** The one rule every download engine (files, streams and torrents) uses. */
+fun networkGate(online: Boolean, onWifi: Boolean, metered: Boolean, wifiOnly: Boolean): NetworkGate = when {
+    wifiHoldApplies(wifiOnly, onWifi, metered) -> NetworkGate.WIFI_ONLY
+    !online -> NetworkGate.OFFLINE
+    else -> NetworkGate.OPEN
+}
+
 /** Machine code: the chosen save folder's write permission is gone. */
 const val SAVE_FOLDER_REASON_PERMISSION = "folder_permission_lost"
 

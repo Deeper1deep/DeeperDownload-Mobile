@@ -54,6 +54,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import com.deeper.download.core.readAtMost
+import com.deeper.download.torrent.TorrentMeta
 import com.deeper.download.R
 import com.deeper.download.core.FileCategory
 import com.deeper.download.core.TrimInput
@@ -67,7 +69,9 @@ import com.deeper.download.core.isValidMagnetLink
 import com.deeper.download.core.looksLikeMagnetLink
 import com.deeper.download.engine.AnalysisException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 private fun analysisErrorText(failed: AddState.Failed): String = when (failed.kind) {
@@ -115,7 +119,12 @@ fun AddLinkSheet(
     val torrentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
-                val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                // Read off the main thread and bounded: the picker accepts any file, however large.
+                val bytes = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { readAtMost(it, TorrentMeta.MAX_BYTES) }
+                    }.getOrNull()
+                }
                 if (bytes == null) {
                     torrentNote = R.string.torrent_invalid_file
                 } else {

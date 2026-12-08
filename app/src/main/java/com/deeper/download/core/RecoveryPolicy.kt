@@ -22,6 +22,14 @@ object RecoveryPolicy {
         UNMETERED_NETWORK,
     }
 
+    /** The need of two engines together: the least demanding network that lets any of them progress. */
+    fun combine(a: Need, b: Need): Need = when {
+        a == Need.NONE -> b
+        b == Need.NONE -> a
+        a == Need.ANY_NETWORK || b == Need.ANY_NETWORK -> Need.ANY_NETWORK
+        else -> Need.UNMETERED_NETWORK
+    }
+
     /**
      * Work counts as unfinished when it is queued, running, saving or waiting for the network.
      * Queued work that only waits for the schedule window is left to the schedule alarm.

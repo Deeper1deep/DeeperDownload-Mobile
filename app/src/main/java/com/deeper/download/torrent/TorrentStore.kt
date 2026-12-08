@@ -18,6 +18,13 @@ class TorrentStore(private val dir: File) {
 
     private val listFile get() = File(dir, LIST_NAME)
 
+    /**
+     * False when the saved list is missing or was ever damaged. Files that look like they belong to
+     * no torrent must then be kept: their entry may be one that could not be read.
+     */
+    @Synchronized
+    fun isCleanupSafe(): Boolean = listFile.isFile && !File(listFile.path + ".bad").exists()
+
     @Synchronized
     fun load(): List<TorrentRecord> {
         val file = listFile
@@ -25,9 +32,11 @@ class TorrentStore(private val dir: File) {
         return try {
             val arr = JSONArray(file.readText())
             val seen = HashSet<String>()
-            (0 until arr.length())
+            val parsed = (0 until arr.length())
                 .mapNotNull { i -> runCatching { fromJson(arr.getJSONObject(i)) }.getOrNull() }
-                .filter { seen.add(it.infoHash) }
+            // Some entries are unreadable: keep a copy before the next save drops them for good.
+            if (parsed.size != arr.length()) runCatching { file.copyTo(File(file.path + ".bad"), overwrite = true) }
+            parsed.filter { seen.add(it.infoHash) }
         } catch (e: Exception) {
             // Keep the unreadable file for inspection instead of silently overwriting it.
 

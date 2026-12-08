@@ -10,12 +10,16 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.deeper.download.DeeperApp
+import com.deeper.download.core.SERVICE_NETWORK_WAIT_MS
+import com.deeper.download.core.ServiceNeed
+import com.deeper.download.core.downloadServiceNeed
 import com.deeper.download.engine.DownloadStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -26,6 +30,7 @@ import kotlinx.coroutines.launch
 class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var watcher: Job? = null
+    private var giveUp: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var bubble: FloatingBubble? = null
     private var bubbleWatcher: Job? = null
@@ -69,17 +74,30 @@ class DownloadService : Service() {
             }
         }
         if (watcher == null) {
-            acquireWakeLock()
             watcher = scope.launch {
                 var lastShown = 0L
                 combine(engine.items, engine.clockWaiting) { items, clockWaiting -> items to clockWaiting }.collect { (items, clockWaiting) ->
-                    // Queued work that only waits for its schedule window is the alarm's job, not the service's.
-                    val active = items.any {
-                        (it.status == DownloadStatus.QUEUED && !clockWaiting) || it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.SAVING
-                    }
-                    if (!active) {
-                        stopSelf()
-                        return@collect
+                    when (downloadServiceNeed(items, clockWaiting)) {
+                        ServiceNeed.ACTIVE -> {
+                            giveUp?.cancel()
+                            giveUp = null
+                            holdWakeLock()
+                        }
+                        // A short outage: stay in the foreground so the downloads can continue by
+                        // themselves (Android refuses to restart the service from the background).
+                        ServiceNeed.WAITING -> {
+                            releaseWakeLock()
+                            if (giveUp == null) {
+                                giveUp = scope.launch {
+                                    delay(SERVICE_NETWORK_WAIT_MS)
+                                    stopSelf()
+                                }
+                            }
+                        }
+                        ServiceNeed.NONE -> {
+                            stopSelf()
+                            return@collect
+                        }
                     }
                     val now = System.currentTimeMillis()
                     if (now - lastShown >= 1000) {
@@ -117,7 +135,12 @@ class DownloadService : Service() {
         false
     }
 
-    private fun acquireWakeLock() {
+    private fun releaseWakeLock() {
+        runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
+    }
+
+    private fun holdWakeLock() {
+        if (wakeLock?.isHeld == true) return
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "deeper:download").apply {
             setReferenceCounted(false)
@@ -130,8 +153,9 @@ class DownloadService : Service() {
         bubble = null
         scope.cancel()
         watcher = null
+        giveUp = null
         bubbleWatcher = null
-        runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
+        releaseWakeLock()
         super.onDestroy()
     }
 

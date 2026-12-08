@@ -10,8 +10,9 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.deeper.download.core.RecoveryPolicy
+import com.deeper.download.core.torrentRecoveryNeed
 import com.deeper.download.deeperApp
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
 
@@ -29,12 +30,19 @@ import java.util.concurrent.TimeUnit
 object DownloadRecovery {
     private const val WORK_NAME = "download-recovery"
 
+    private const val KEY_NEED = "need"
+
     /** The first check comes this long after unfinished work appears: normally the service is already running. */
     private const val FIRST_CHECK_MINUTES = 5L
 
     /** Brings the scheduled work in line with [need]: scheduled while work is unfinished, cancelled otherwise. */
     fun apply(context: Context, need: RecoveryPolicy.Need) {
         val work = WorkManager.getInstance(context)
+        val prefs = context.getSharedPreferences("recovery", Context.MODE_PRIVATE)
+        // Replacing cancels a worker that is running right now (it may be the one that woke this
+        // process), so existing work is only replaced when the network it waits for changes.
+        val sameNetwork = prefs.getString(KEY_NEED, null) == need.name
+        prefs.edit().putString(KEY_NEED, need.name).apply()
         if (need == RecoveryPolicy.Need.NONE) {
             work.cancelUniqueWork(WORK_NAME)
             return
@@ -45,8 +53,7 @@ object DownloadRecovery {
             .setInitialDelay(FIRST_CHECK_MINUTES, TimeUnit.MINUTES)
             .setBackoffCriteria(BackoffPolicy.LINEAR, FIRST_CHECK_MINUTES, TimeUnit.MINUTES)
             .build()
-        // REPLACE so a change of the network requirement takes effect; callers only call this when the need changes.
-        work.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+        work.enqueueUniqueWork(WORK_NAME, if (sameNetwork) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE, request)
     }
 }
 
@@ -54,15 +61,22 @@ object DownloadRecovery {
 class RecoveryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        // Reading the engine builds the app's engine if the process is new, which restores saved downloads.
-        val engine = applicationContext.deeperApp.engine
-        fun unfinished() = RecoveryPolicy.need(engine.items.value, engine.clockWaiting.value) != RecoveryPolicy.Need.NONE
+        // Reading the engines builds them if the process is new, which restores the saved lists.
+        val app = applicationContext.deeperApp
+        val engine = app.engine
+        val torrentEngine = app.torrentEngine
+        torrentEngine.awaitLoaded()
+        fun downloadsNeed() = RecoveryPolicy.need(engine.items.value, engine.clockWaiting.value)
+        fun torrentsNeed() = torrentRecoveryNeed(torrentEngine.items.value)
+        fun unfinished() = RecoveryPolicy.combine(downloadsNeed(), torrentsNeed()) != RecoveryPolicy.Need.NONE
         if (!unfinished()) return Result.success()
-        val serviceStarted = DownloadService.start(applicationContext)
-        if (!serviceStarted) {
-            // No foreground service allowed from here: stay alive while the queue runs, but stay inside the job time limit.
+        var refused = false
+        if (downloadsNeed() != RecoveryPolicy.Need.NONE) refused = !DownloadService.start(applicationContext)
+        if (torrentsNeed() != RecoveryPolicy.Need.NONE) refused = !TorrentService.start(applicationContext) || refused
+        if (refused) {
+            // No foreground service allowed from here: stay alive while the queues run, but stay inside the job time limit.
             withTimeoutOrNull(WORK_WINDOW_MS) {
-                engine.items.first { RecoveryPolicy.need(it, engine.clockWaiting.value) == RecoveryPolicy.Need.NONE }
+                while (unfinished()) delay(POLL_MS)
             }
         }
         // Still unfinished: ask to be run again later (the system backs off between runs).
@@ -71,5 +85,6 @@ class RecoveryWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     private companion object {
         const val WORK_WINDOW_MS = 8L * 60 * 1000
+        const val POLL_MS = 2_000L
     }
 }
