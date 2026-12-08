@@ -19,3 +19,15 @@ cat > "$OUT/index.html" <<'HTML'
 <p><a href="hls/master.m3u8">Stream (HLS)</a></p>
 </body></html>
 HTML
+
+# A static MPEG-DASH stream: separate picture and sound, SegmentTemplate with a timeline.
+mkdir -p "$OUT/dash"
+ffmpeg -loglevel error -y -f lavfi -i "testsrc=size=320x240:rate=15" -f lavfi -i "sine=frequency=550" -t 8 \
+  -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 30 -c:a aac -f dash -seg_duration 2 \
+  -use_template 1 -use_timeline 1 -adaptation_sets "id=0,streams=v id=1,streams=a" "$OUT/dash/dashclip.mpd"
+
+# Files for the interruption tests (random, so a wrongly joined file cannot pass the checksum).
+for name in killed offline wifionly updated rebooted; do
+  head -c $((12 * 1024 * 1024)) /dev/urandom > "$OUT/$name.bin"
+done
+head -c $((300 * 1024 * 1024)) /dev/urandom > "$OUT/large.bin"

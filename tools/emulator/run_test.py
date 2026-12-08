@@ -371,6 +371,11 @@ def redesign_screens():
 
 step("redesigned screens open", redesign_screens)
 
+STATS = os.environ.get("STATS_DIR", os.path.join(OUT, "served"))
+TORRENT_ADD = "Add torrent"
+import lifecycle
+lifecycle.run(sys.modules[__name__])
+
 with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
     log_raw = adb("logcat", "-d", check=False)
     f.write(log_raw)

@@ -16,7 +16,7 @@ permissions:
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -47,12 +47,14 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           tools/emulator/make_media.sh "$RUNNER_TEMP/site"
-          (cd "$RUNNER_TEMP/site" && nohup python3 -m http.server 8080 --bind 0.0.0.0 > "$RUNNER_TEMP/server.log" 2>&1 &)
+          nohup python3 tools/emulator/serve.py "$RUNNER_TEMP/site" "$RUNNER_TEMP/served" 8080 > "$RUNNER_TEMP/server.log" 2>&1 &
           sleep 2
           curl -sf http://127.0.0.1:8080/index.html >/dev/null
 
       - name: Run app on emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          STATS_DIR: ${{ runner.temp }}/served
         with:
           api-level: 34
           arch: x86_64
