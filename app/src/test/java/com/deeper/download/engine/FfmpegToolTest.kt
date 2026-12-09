@@ -32,4 +32,10 @@ class FfmpegToolTest {
         val open = FfmpegTool.trimArgs(File("/t/i.mp4"), File("/t/o.mp4"), 0, 0).toList()
         assertTrue("-ss" !in open && "-t" !in open)
     }
+
+    @Test
+    fun `a merge that writes nothing for the stall limit counts as stuck`() {
+        assertTrue(!FfmpegTool.isStalled(lastChangeMs = 1_000, nowMs = 1_000 + FfmpegTool.STALL_MS - 1))
+        assertTrue(FfmpegTool.isStalled(lastChangeMs = 1_000, nowMs = 1_000 + FfmpegTool.STALL_MS))
+    }
 }

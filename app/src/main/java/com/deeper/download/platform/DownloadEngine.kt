@@ -1116,10 +1116,30 @@ class DownloadEngine(
         val joined = File(workDir, "joined." + container.format)
         val video = tracks.video
         val audio = tracks.audio
-        if (video != null && audio != null) {
-            FfmpegTool.join(video, audio, joined, container)
-        } else {
-            FfmpegTool.copy(video ?: audio ?: throw MergeException("No tracks"), joined, container)
+        // Android's own muxer first (H.264/AAC, no extra library); ffmpeg for everything else (VP9, WebM …).
+        val single = if (video != null && audio != null) null else (video ?: audio ?: throw MergeException("No tracks"))
+        val nativeDone = withContext(Io.dispatcher) {
+            try {
+                when {
+                    video != null && audio != null && !webm && TrackMerger.canJoinNatively(video, audio) ->
+                        TrackMerger.merge(video, audio, joined) { isActive }
+                    single != null && !webm && TrackMerger.canRemuxNatively(single) ->
+                        TrackMerger.remux(single, joined) { isActive }
+                    else -> return@withContext false
+                }
+                true
+            } catch (e: MergeException) {
+                joined.delete()
+                false
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        if (!nativeDone) {
+            if (video != null && audio != null) {
+                FfmpegTool.join(video, audio, joined, container)
+            } else {
+                FfmpegTool.copy(single!!, joined, container)
+            }
         }
         val size = joined.length()
         try {
@@ -1177,7 +1197,19 @@ class DownloadEngine(
         var source = tsFile
         var remuxed = false
         try {
-            FfmpegTool.remuxToMp4(tsFile, mp4File)
+            val native = withContext(Io.dispatcher) {
+                try {
+                    TrackMerger.canRemuxNatively(tsFile) && run {
+                        TrackMerger.remux(tsFile, mp4File) { isActive }
+                        true
+                    }
+                } catch (e: MergeException) {
+                    mp4File.delete()
+                    false
+                }
+            }
+            currentCoroutineContext().ensureActive()
+            if (!native) FfmpegTool.remuxToMp4(tsFile, mp4File)
             source = mp4File
             remuxed = true
         } catch (e: Throwable) {

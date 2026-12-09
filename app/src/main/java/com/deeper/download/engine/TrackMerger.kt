@@ -105,6 +105,75 @@ object TrackMerger {
         if (!out.isFile || out.length() == 0L) throw MergeException("the joined file is empty")
     }
 
+    /** True when every track of [input] is H.264/H.265 picture or AAC sound, which Android's MP4 muxer takes as it is. */
+    fun canRemuxNatively(input: File): Boolean {
+        val x = MediaExtractor()
+        return try {
+            x.setDataSource(input.absolutePath)
+            x.trackCount > 0 && (0 until x.trackCount).all {
+                x.getTrackFormat(it).getString(MediaFormat.KEY_MIME) in NATIVE_MIMES
+            }
+        } catch (e: Exception) {
+            false
+        } finally {
+            runCatching { x.release() }
+        }
+    }
+
+    /**
+     * Copies all tracks of [input] (a transport stream or fragmented MP4 written piece by piece) into
+     * a proper MP4 at [out] with Android's own muxer. Nothing is re-encoded.
+     * @param isActive polled between samples; return false to stop.
+     */
+    fun remux(input: File, out: File, isActive: () -> Boolean) {
+        val extractor = MediaExtractor()
+        var muxer: MediaMuxer? = null
+        var started = false
+        try {
+            extractor.setDataSource(input.absolutePath)
+            if (extractor.trackCount == 0) throw MergeException("no tracks")
+            out.delete()
+            muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val mapped = HashMap<Int, Int>()
+            for (i in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(i)
+                if (format.containsKey(MediaFormat.KEY_ROTATION) && format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
+                    muxer.setOrientationHint(format.getInteger(MediaFormat.KEY_ROTATION))
+                }
+                mapped[i] = muxer.addTrack(format)
+                extractor.selectTrack(i)
+            }
+            muxer.start()
+            started = true
+            val buffer = ByteBuffer.allocateDirect(BUFFER_BYTES)
+            val info = MediaCodec.BufferInfo()
+            while (true) {
+                if (!isActive()) throw MergeException("stopped")
+                buffer.clear()
+                val size = extractor.readSampleData(buffer, 0)
+                if (size < 0) break
+                val track = mapped[extractor.sampleTrackIndex] ?: break
+                val key = extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0
+                info.set(0, size, extractor.sampleTime, if (key) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                muxer.writeSampleData(track, buffer, info)
+                extractor.advance()
+            }
+        } catch (e: MergeException) {
+            out.delete()
+            throw e
+        } catch (e: Exception) {
+            out.delete()
+            throw MergeException(e.message ?: "copying failed", e)
+        } finally {
+            runCatching { if (started) muxer?.stop() }
+            runCatching { muxer?.release() }
+            runCatching { extractor.release() }
+        }
+        if (!out.isFile || out.length() == 0L) throw MergeException("the file is empty")
+    }
+
+    private val NATIVE_MIMES = setOf("video/avc", "video/hevc", "audio/mp4a-latm")
+
     private fun firstTrack(extractor: MediaExtractor, prefix: String): Int {
         for (i in 0 until extractor.trackCount) {
             val mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: continue

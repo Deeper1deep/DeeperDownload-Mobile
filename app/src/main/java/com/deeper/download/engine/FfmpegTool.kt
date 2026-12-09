@@ -4,6 +4,7 @@ import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.ReturnCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import java.io.File
 
 /**
@@ -66,6 +67,12 @@ object FfmpegTool {
         out.absolutePath,
     )
 
+    internal const val STALL_MS = 300_000L
+    private const val WATCH_INTERVAL_MS = 2_000L
+
+    /** True when nothing was written for [STALL_MS]. */
+    internal fun isStalled(lastChangeMs: Long, nowMs: Long): Boolean = nowMs - lastChangeMs >= STALL_MS
+
     internal fun seconds(ms: Long): String = String.format(java.util.Locale.US, "%d.%03d", ms / 1000, ms % 1000)
 
     suspend fun trim(input: File, out: File, startMs: Long, endMs: Long) {
@@ -103,7 +110,30 @@ object FfmpegTool {
             done.complete(ok)
         }
         val ok = try {
-            done.await()
+            // A library that stops answering must not hold a download in "saving" for ever:
+            // when the output file has not changed for STALL_MS, ffmpeg is stopped and the job fails.
+            var lastSize = -1L
+            var lastChange = System.currentTimeMillis()
+            var stalled = false
+            while (!done.isCompleted) {
+                delay(WATCH_INTERVAL_MS)
+                val size = out.length()
+                val now = System.currentTimeMillis()
+                if (size != lastSize) {
+                    lastSize = size
+                    lastChange = now
+                } else if (isStalled(lastChange, now)) {
+                    stalled = true
+                    break
+                }
+            }
+            if (stalled) {
+                runCatching { FFmpegKit.cancel(session.sessionId) }
+                android.util.Log.w("DeeperFfmpeg", "ffmpeg made no progress for ${STALL_MS / 1000}s; stopped")
+                false
+            } else {
+                done.await()
+            }
         } catch (e: CancellationException) {
             runCatching { FFmpegKit.cancel(session.sessionId) }
             out.delete()
