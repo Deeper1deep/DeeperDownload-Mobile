@@ -27,8 +27,12 @@ import javax.crypto.spec.SecretKeySpec
  *
  * Pieces are fetched several at a time but written in order, straight into the target, so the file
  * grows as it goes and nothing is kept elsewhere. Progress is a segment number and a byte offset in a
- * small file, so a stopped download continues from the next piece. The result is a `.ts` file (or `.mp4`
- * for streams made of fragmented MP4); it is a plain join of the pieces, not a re-encode.
+ * small file, so a stopped download continues from the next piece. Servers that sign their piece
+ * addresses re-sign them on every playlist fetch, so resume data and mid-download refreshes match the
+ * stream by its structure (piece count, sequence, durations, address without the query), never by an
+ * exact signed URL: a retry or a pause and resume keeps the pieces already written. The result is a
+ * `.ts` file (or `.mp4` for streams made of fragmented MP4); it is a plain join of the pieces, not a
+ * re-encode.
  */
 class HlsDownloader(private val client: OkHttpClient) {
 
@@ -81,11 +85,13 @@ class HlsDownloader(private val client: OkHttpClient) {
         // and segment requests of this download only, via the tag.
         val scopedStore = p.context?.scopedCookies ?: com.deeper.download.core.ScopedCookieStore()
         val q = if (p.context != null) p.copy(context = p.context.copy(scopedCookies = scopedStore)) else p
-        val loaded = fetchPlaylist(q)
-        val playlist = loaded.media
-        val playlistUrl = loaded.playlistUrl
-        val segments = playlist.segments
-        val key = loadKey(q, playlist, playlistUrl)
+        val firstLoad = fetchPlaylist(q)
+        var playlist = firstLoad.media
+        var playlistUrl = firstLoad.playlistUrl
+        var key = loadKey(q, playlist, playlistUrl)
+        // Signed piece addresses expire while a long download runs: how often
+        // this run has re-fetched the playlist for fresh ones.
+        var urlRefreshes = 0
 
         // The container actually seen in the bytes (D29): the init
         // section first, else the first segment written in this run.
@@ -105,7 +111,7 @@ class HlsDownloader(private val client: OkHttpClient) {
             }
             if (next == 0) {
                 playlist.initSegmentUrl?.let { initUrl ->
-                    val fetched = fetchWithRetry(q, initUrl, playlistUrl, STAGE_INIT)
+                    val fetched = fetchPiece(q, initUrl, playlistUrl, STAGE_INIT)
                     val bytes = fetched.bytes
                     if (observedExtension == null) observedExtension = sniffHlsContainer(bytes)
                     target.write(bytes, bytes.size, offset)
@@ -114,30 +120,47 @@ class HlsDownloader(private val client: OkHttpClient) {
             }
 
             val window = q.connections.coerceIn(1, MAX_PARALLEL_PIECES)
-            val inFlight = ArrayDeque<Deferred<ByteArray>>()
-            var started = next
             var committed: Committed? = null
             val firstOfRun = next
             val job = currentCoroutineContext().job
             try {
-                coroutineScope {
-                    while (next < segments.size) {
-                        while (inFlight.size < window && started < segments.size) {
-                            val index = started
-                            inFlight.addLast(async(Io.dispatcher) { piece(q, playlist, playlistUrl, index, key) })
-                            started++
+                // When a piece's signed address expires mid-download the
+                // playlist is re-fetched for fresh addresses and the run
+                // goes on from the same piece, never from zero. A re-fetched
+                // playlist that is not the same stream rethrows the error.
+                while (next < playlist.segments.size) {
+                    try {
+                        coroutineScope {
+                            val inFlight = ArrayDeque<Deferred<ByteArray>>()
+                            var started = next
+                            while (next < playlist.segments.size) {
+                                while (inFlight.size < window && started < playlist.segments.size) {
+                                    val index = started
+                                    inFlight.addLast(async(Io.dispatcher) { piece(q, playlist, playlistUrl, index, key) })
+                                    started++
+                                }
+                                val bytes = inFlight.removeFirst().await()
+                                if (observedExtension == null) observedExtension = sniffHlsContainer(bytes)
+                                throttle(q.limiters, bytes.size, job)
+                                target.write(bytes, bytes.size, offset)
+                                offset += bytes.size
+                                next++
+                                committed = Committed(next, offset)
+                                val doneInRun = next - firstOfRun
+                                val estimate = if (doneInRun > 0) offset * playlist.segments.size / next else offset
+                                onProgress(offset, estimate, inFlight.size + 1)
+                                if (doneInRun % META_EVERY == 0) writeMeta(q.meta, playlist, next, offset)
+                            }
                         }
-                        val bytes = inFlight.removeFirst().await()
-                        if (observedExtension == null) observedExtension = sniffHlsContainer(bytes)
-                        throttle(q.limiters, bytes.size, job)
-                        target.write(bytes, bytes.size, offset)
-                        offset += bytes.size
-                        next++
-                        committed = Committed(next, offset)
-                        val doneInRun = next - firstOfRun
-                        val estimate = if (doneInRun > 0) offset * segments.size / next else offset
-                        onProgress(offset, estimate, inFlight.size + 1)
-                        if (doneInRun % META_EVERY == 0) writeMeta(q.meta, playlist, next, offset)
+                    } catch (e: ExpiredAddressException) {
+                        currentCoroutineContext().ensureActive()
+                        urlRefreshes++
+                        if (urlRefreshes > MAX_URL_REFRESHES) throw e.origin
+                        val fresh = fetchPlaylist(q)
+                        if (!sameStream(playlist, fresh.media)) throw e.origin
+                        playlist = fresh.media
+                        playlistUrl = fresh.playlistUrl
+                        key = loadKey(q, playlist, playlistUrl)
                     }
                 }
             } finally {
@@ -152,8 +175,8 @@ class HlsDownloader(private val client: OkHttpClient) {
             // The resume data is deleted only after this passes, so a
             // short or corrupt run is never marked complete and can
             // resume instead of looking finished.
-            if (next != segments.size || offset <= 0) {
-                throw UnsupportedStreamException("Incomplete stream: ${next} of ${segments.size} pieces written")
+            if (next != playlist.segments.size || offset <= 0) {
+                throw UnsupportedStreamException("Incomplete stream: ${next} of ${playlist.segments.size} pieces written")
             }
             val finalLength = runCatching { target.length() }.getOrNull()
             if (finalLength != null && finalLength != offset) {
@@ -228,7 +251,7 @@ class HlsDownloader(private val client: OkHttpClient) {
     }
 
     private suspend fun piece(p: Params, playlist: HlsPlaylist.Media, playlistUrl: String, index: Int, key: ByteArray?): ByteArray {
-        val fetched = fetchWithRetry(p, playlist.segments[index].url, playlistUrl, STAGE_SEGMENT)
+        val fetched = fetchPiece(p, playlist.segments[index].url, playlistUrl, STAGE_SEGMENT)
         val raw = fetched.bytes
         if (key == null) return raw
         val iv = ivFor(playlist, index)
@@ -241,6 +264,19 @@ class HlsDownloader(private val client: OkHttpClient) {
             throw IOException("Could not decrypt piece $index", e)
         }
     }
+
+    /**
+     * Fetches media bytes, translating an expired signed address (401/403/410) into
+     * [ExpiredAddressException] so the download loop can re-fetch the playlist for fresh
+     * addresses instead of failing the piece. Every other status propagates unchanged.
+     */
+    private suspend fun fetchPiece(p: Params, url: String, chainUrl: String?, stage: String): Fetched =
+        try {
+            fetchWithRetry(p, url, chainUrl, stage)
+        } catch (e: SegmentedDownloader.HttpStatusException) {
+            if (e.code == 401 || e.code == 403 || e.code == 410) throw ExpiredAddressException(e)
+            throw e
+        }
 
     private suspend fun fetchWithRetry(p: Params, url: String, chainUrl: String? = null, stage: String): Fetched {
         var failures = 0
@@ -348,11 +384,13 @@ class HlsDownloader(private val client: OkHttpClient) {
 
     private class Saved(val next: Int, val offset: Long)
 
+    /** A piece's signed address expired mid-download; [origin] is the server's answer. */
+    private class ExpiredAddressException(val origin: SegmentedDownloader.HttpStatusException) : IOException(origin)
+
     private fun writeMeta(file: File, playlist: HlsPlaylist.Media, next: Int, offset: Long) {
         val json = JSONObject()
-            .put("v", 1)
-            .put("count", playlist.segments.size)
-            .put("first", playlist.segments.first().url)
+            .put("v", 2)
+            .put("fp", streamFingerprint(playlist))
             .put("next", next)
             .put("offset", offset)
         file.parentFile?.mkdirs()
@@ -368,8 +406,17 @@ class HlsDownloader(private val client: OkHttpClient) {
         if (!file.exists()) return null
         return try {
             val json = JSONObject(file.readText())
-            if (json.getInt("v") != 1 || json.getInt("count") != playlist.segments.size) return null
-            if (json.getString("first") != playlist.segments.first().url) return null
+            val matches = when (json.getInt("v")) {
+                // The same stream may come back with re-signed piece
+                // addresses: the fingerprint compares structure, not URLs.
+                2 -> json.getString("fp") == streamFingerprint(playlist)
+                // Resume data written before fingerprints still counts when
+                // the first piece's address is unchanged.
+                1 -> json.getInt("count") == playlist.segments.size &&
+                    json.getString("first") == playlist.segments.first().url
+                else -> false
+            }
+            if (!matches) return null
             val next = json.getInt("next")
             val offset = json.getLong("offset")
             if (next !in 0..playlist.segments.size || offset < 0) null else Saved(next, offset)
@@ -385,11 +432,42 @@ class HlsDownloader(private val client: OkHttpClient) {
         private const val MAX_PIECE_BYTES = 64 * 1024 * 1024
         private const val META_EVERY = 5
         private const val MAX_MASTER_LEVELS = 3
+        private const val MAX_URL_REFRESHES = 3
         internal const val STAGE_MASTER = "master"
         internal const val STAGE_VARIANT = "variant"
         internal const val STAGE_KEY = "key"
         internal const val STAGE_INIT = "init"
         internal const val STAGE_SEGMENT = "segment"
+
+        /** The part of a piece's address that survives re-signing: everything before the query string. */
+        internal fun unsignedUrl(url: String): String = url.substringBefore('?')
+
+        /**
+         * A fingerprint of what a media playlist points to, stable across re-signed addresses:
+         * the piece count, the first sequence number, the per-piece durations and the first
+         * piece's address without its query. Two playlists with the same fingerprint describe
+         * the same stream even when their query tokens differ; a different quality, an
+         * edited playlist or another title fingerprints differently.
+         */
+        internal fun streamFingerprint(playlist: HlsPlaylist.Media): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            for (segment in playlist.segments) {
+                var ms = (segment.durationSeconds * 1000).toLong()
+                val bytes = ByteArray(8)
+                for (i in 7 downTo 0) {
+                    bytes[i] = (ms and 0xff).toByte()
+                    ms = ms shr 8
+                }
+                digest.update(bytes)
+            }
+            val durations = digest.digest().joinToString("") { "%02x".format(java.util.Locale.US, it) }
+            val first = playlist.segments.firstOrNull()?.let { unsignedUrl(it.url) }.orEmpty()
+            return "${playlist.segments.size}|${playlist.firstSequence}|$durations|$first"
+        }
+
+        /** True when two media playlists describe the same stream, ignoring re-signed query tokens. */
+        internal fun sameStream(a: HlsPlaylist.Media, b: HlsPlaylist.Media): Boolean =
+            streamFingerprint(a) == streamFingerprint(b)
 
         /**
          * The container a segment's first bytes prove (D29, minimal safe
