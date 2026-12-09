@@ -108,6 +108,13 @@ def save_failure(name):
         print("--- app lines:")
         for l in app_log_now(80):
             print("   ", l)
+        # What the app itself recorded (debug builds allow run-as), its work files and its own log lines.
+        print("--- saved downloads:", shell(f"run-as {PKG} cat files/downloads.json", check=False)[-4000:])
+        print("--- work files:", shell(f"ls -lR /sdcard/Android/data/{PKG}/files/progress /data/data/{PKG}/cache/merge_tmp 2>&1; run-as {PKG} ls -lR cache/merge_tmp 2>&1", check=False)[-3000:])
+        pid = shell(f"pidof {PKG}", check=False).strip().split()
+        if pid:
+            print("--- app process log:")
+            print(shell(f"logcat -d --pid={pid[0]} *:I | grep -iE 'ffmpeg|exception|error|deeper' | grep -vE 'ImeTracker|FrameTracker' | tail -n 60", check=False))
     except Exception as e:
         print("logcat failed:", e)
 
@@ -301,8 +308,25 @@ def download_hls():
     tap(buttons[1])  # best quality (480p) comes first among the stream's levels
     time.sleep(2)
     shot("09_after_hls_tap")
-    p = wait_for_file(".ts", hls_size, timeout=120)
-    print("hls saved at", p)
+    # The app wraps the pieces into an MP4: check the streams and the length of what was saved.
+    before = os.path.join(OUT, "hls_result.mp4")
+    end = time.time() + 120
+    saved = None
+    while time.time() < end and not saved:
+        for path, size in device_files().items():
+            if path.lower().endswith(".mp4") and size > 10000 and size != mp4_size and not os.path.basename(path).startswith("."):
+                saved = path
+        time.sleep(2)
+    assert saved, f"no HLS result; files {device_files()}"
+    time.sleep(3)
+    adb("pull", saved, before, timeout=120)
+    info = json.loads(subprocess.check_output(
+        ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", before]))
+    kinds = sorted(s["codec_type"] for s in info["streams"])
+    assert kinds == ["audio", "video"], f"streams: {kinds}"
+    assert any(s.get("width") == 640 for s in info["streams"]), "not the 480p level"
+    assert 7.0 < float(info["format"]["duration"]) < 9.5, info["format"]["duration"]
+    print("hls saved at", saved)
 
 def downloads_list():
 
