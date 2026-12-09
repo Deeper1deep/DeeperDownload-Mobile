@@ -7,6 +7,8 @@
 
 - MPEG-DASH (`.mpd`) downloads: pick a quality; picture and sound are joined.
   Live, DRM-protected and multi-period streams are refused with a message.
+- Picture and sound pieces (HLS, DASH, YouTube) are joined with Android's own muxer when they are
+  H.264/AAC; ffmpeg handles the rest and is stopped if it stalls.
 - Torrents run in their own foreground service with a notification, show upload
   speed and connections, and follow *Wi-Fi only*.
 

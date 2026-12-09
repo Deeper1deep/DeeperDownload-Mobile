@@ -17,10 +17,12 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   UPDATES_REPO: Deeper1deep/DeeperDownload-Updates
+  # Certificate of the existing release key (the one every installed app was signed with).
+  EXPECTED_CERT_SHA256: 19af7a0aabe15366d30a7c6322a4e6aebf3a6b9cab21c847da54eeae38bb5794
 
 jobs:
   release:
@@ -94,6 +96,13 @@ jobs:
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/verify.txt" \
             || grep -q "Verified using v3 scheme" "$RUNNER_TEMP/verify.txt" \
             || { echo "::error::APK is not properly signed"; exit 1; }
+          CERT_CHECK=$(grep -m1 "certificate SHA-256 digest" "$RUNNER_TEMP/verify.txt" | awk '{print $NF}')
+          [ "$CERT_CHECK" = "$EXPECTED_CERT_SHA256" ] || { echo "::error::APK is signed with a different key than the official one"; exit 1; }
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n1)
+          "$AAPT2" dump badging "$APK" | head -n1 | tee "$RUNNER_TEMP/badging.txt"
+          grep -q "name='com.deeper.download'" "$RUNNER_TEMP/badging.txt" || { echo "::error::Wrong package id"; exit 1; }
+          grep -q "versionCode='${VERSION_CODE}'" "$RUNNER_TEMP/badging.txt" || { echo "::error::Wrong versionCode"; exit 1; }
+          grep -q "versionName='${VERSION_NAME}'" "$RUNNER_TEMP/badging.txt" || { echo "::error::Wrong versionName"; exit 1; }
           OUT="DeeperDownload-${VERSION_NAME}.apk"
           cp "$APK" "$OUT"
           SHA=$(sha256sum "$OUT" | cut -d' ' -f1)
@@ -142,8 +151,14 @@ jobs:
           }
           EOF
           python3 -c "import json;json.load(open('latest.json'))"
+          {
+            sed -n '/^# Release Notes/,/^---/p' docs/RELEASE_NOTES.md | sed '$d'
+            echo
+            echo "Built from commit ${GITHUB_SHA} of Deeper1deep/DeeperDownload-Mobile."
+            echo "APK SHA-256: ${SHA}"
+          } > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" "$APK" --repo "$UPDATES_REPO" \
-            --title "Deeper Download ${VERSION_NAME}" --notes "Deeper Download ${VERSION_NAME}"
+            --title "Deeper Download ${VERSION_NAME}" --notes-file "$RUNNER_TEMP/notes.md"
           git clone "https://x-access-token:${GH_TOKEN}@github.com/${UPDATES_REPO}.git" updates
           cp latest.json updates/latest.json
           cd updates
@@ -152,6 +167,15 @@ jobs:
           git add latest.json
           git commit -m "Release ${VERSION_NAME} (${VERSION_CODE})"
           git push origin HEAD:main
+
+      - name: Tag the source commit
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          git tag "v${VERSION_NAME}" "$GITHUB_SHA"
+          git push origin "v${VERSION_NAME}"
 
       - name: Remove keystore
         if: always()
