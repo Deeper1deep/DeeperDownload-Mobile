@@ -2,7 +2,7 @@
 """Drives the installed app on an emulator with adb + uiautomator and checks the browser flow.
 Usage: run_test.py <out_dir> <media_dir> [apk]
 Writes screenshots, ui dumps and report.md into <out_dir>. Exits 1 if any step failed."""
-import re, subprocess, sys, time, os, traceback, shlex
+import json, re, subprocess, sys, time, os, traceback, shlex
 import xml.etree.ElementTree as ET
 
 OUT, MEDIA = sys.argv[1], sys.argv[2]
