@@ -96,7 +96,12 @@ object FfmpegTool {
 
     private suspend fun run(args: Array<String>, out: File) {
         val done = CompletableDeferred<Boolean>()
-        val session = FFmpegKit.executeWithArgumentsAsync(args) { s -> done.complete(ReturnCode.isSuccess(s.returnCode)) }
+        val session = FFmpegKit.executeWithArgumentsAsync(args) { s ->
+            val ok = ReturnCode.isSuccess(s.returnCode)
+            // What ffmpeg said is the only way to tell why a merge failed on a given device.
+            if (!ok) android.util.Log.w("DeeperFfmpeg", "ffmpeg failed (${s.returnCode}): ${s.allLogsAsString.orEmpty().takeLast(1500)}")
+            done.complete(ok)
+        }
         val ok = try {
             done.await()
         } catch (e: CancellationException) {
@@ -106,6 +111,7 @@ object FfmpegTool {
         }
         if (!ok || !out.isFile || out.length() == 0L) {
             out.delete()
+            android.util.Log.w("DeeperFfmpeg", "no output after ffmpeg: ok=$ok exists=${out.isFile} size=${out.length()}")
             throw MergeException("ffmpeg could not finish the file")
         }
     }
